@@ -21,16 +21,16 @@ class PaginationTests(unittest.TestCase):
                     WHERE p.wave=? ORDER BY p.pid LIMIT 120''',[wave]).fetchall()
                 self.assertEqual(data.people(wave,120),[data.person_from_row(wave,row) for row in rows])
 
-    def test_cohort_pages_are_not_cacheable_and_reject_invalid_page(self) -> None:
+    def test_trajectory_pages_are_not_cacheable_and_reject_invalid_page(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             client=create_app(Path(root)/'cohorts.sqlite').test_client()
-            page=client.get('/cohort?wave=1&employment=3&follow_wave=2&state=unemployed&page=2')
+            page=client.get('/trajectories/people?wave=1&employment=3&page=2')
             self.assertEqual(page.status_code,200)
             self.assertEqual(page.headers['Cache-Control'],'no-store')
-            self.assertLessEqual(len(page.get_json()['data']['records']),40)
-            self.assertEqual(client.get('/cohort?wave=1&page=0').status_code,400)
+            self.assertLessEqual(len(page.get_json()['people']),40)
+            self.assertEqual(client.get('/trajectories/people?wave=1&page=0').status_code,400)
 
-    def test_cached_histories_and_connections_do_not_share_cohort_members(self) -> None:
+    def test_connections_do_not_share_cohort_members(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             path=Path(root)/'cohorts.sqlite'
             groups={'a'*32:{314585,760135},'b'*32:{301013}}
@@ -45,14 +45,16 @@ class PaginationTests(unittest.TestCase):
 
             def members(identifier: str) -> set[int]:
                 with app.test_client() as client:
-                    response=client.get('/cohort',query_string={'cohort':identifier})
+                    response=client.get('/trajectories/people',query_string={'cohort':identifier})
                     self.assertEqual(response.status_code,200)
-                    return {record['pid'] for record in response.get_json()['data']['records']}
+                    return {pid for pid,_ in response.get_json()['people']}
 
             order=['a'*32,'b'*32,'b'*32,'a'*32]
             with ThreadPoolExecutor(max_workers=2) as pool:
                 actual=list(pool.map(members,order))
-            self.assertEqual(actual,[groups[identifier] for identifier in order])
+            # Person 760135 has no wave-1 record: the trajectories follow only the members observed at the baseline.
+            followed={'a'*32:{314585},'b'*32:{301013}}
+            self.assertEqual(actual,[followed[identifier] for identifier in order])
 
 
 if __name__=='__main__':
