@@ -1706,35 +1706,6 @@ tbody tr:hover {
   background: var(--wash);
   border-radius: 6px;
 }
-.js-enhanced .catalog-search button[type="submit"],
-.js-enhanced .source-section .inline-form button[type="submit"],
-.js-enhanced .sort-form button[type="submit"],
-.js-enhanced #cohort-people .inline-form button[type="submit"],
-.js-enhanced .baseline-panel button[type="submit"] {
-  display: none;
-}
-#live-update-status {
-  position: fixed;
-  right: 18px;
-  bottom: 18px;
-  z-index: 60;
-  background: var(--accent);
-  color: white;
-  border-radius: 5px;
-  padding: 9px 15px;
-  font-size: 0.8rem;
-  box-shadow: 0 4px 18px #182b2730;
-}
-#live-update-status:empty {
-  display: none;
-}
-#live-update-status.update-error {
-  background: #8c362c;
-  max-width: 450px;
-}
-[aria-busy="true"] #main {
-  opacity: 0.75;
-}
 .trajectory-legend {
   display: flex;
   flex-wrap: wrap;
