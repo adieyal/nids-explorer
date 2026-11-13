@@ -25,6 +25,25 @@ Each phase is split into PRs of at most 20 production files. Sizes: S ≈ 1 PR, 
 
 Phases 3 and 4 can run in parallel once phase 2's predicate AST is fixed.
 
+### Delivery order from 2026-11-13
+
+Phases 3 and 4 interleave with the performance and design audits (`docs/audits/performance-2026-11-13.md`, `docs/audits/design-2026-11-13.md`). Work packages are named by source: `perf-`, `design-`, `P3-`, `P4-`.
+
+1. **Backend and foundations, in parallel:**
+   - P3-0 contracts, then P3-A, P3-B and P3-D, then P3-C;
+   - P4-1, P4-2, P4-3, then P4-4 and P4-5;
+   - perf-WP-A, then perf-WP-B;
+   - perf-WP-C;
+   - design-WP1, design-WP2a, design-WP2b and design-WP3;
+   - perf-WP1.
+2. **Pages server-first:** perf-WP2, perf-WP3 and perf-WP4, then perf-WP5.
+3. **Pages redesigned:** design-WP4 (shell), design-WP6, design-WP7, design-WP9 and design-WP11.
+4. **Phase 3 and 4 frontend:**
+   - P3-F1, P3-F2, P3-G and P3-H;
+   - P4-6 and P4-7, then P4-8, then P4-9;
+   - P3-E (legacy removal) last.
+5. **Phases 5–7:** each design is drafted, reviewed and recorded before it is built.
+
 ---
 
 ## Phase 0 — Quick UX fixes

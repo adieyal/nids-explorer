@@ -83,6 +83,13 @@ Packages touch disjoint files except where noted. Each is at most 20 production 
 - Pages receive their data as props. `ExplorerPage`'s `refresh` becomes a Server Action that revalidates the route.
 - The shell reads `meta` (saved cohorts, active cohort) from the same loader, not from a client publish.
 
+**Decided (2026-11-13):**
+
+- The contract above is accepted, together with `docs/audits/design-2026-11-13.md` §3.6: pages await the main view and call `notFound()`; secondary data streams in in-page `<Suspense>` with `Skeleton`; no segment `loading.tsx` above routes that can 404; navigation uses `router.push` in `startTransition`. WP1–WP5 here replace the design audit's WP5. The `cookie` argument stays until phase 4 P4-8 replaces it with the `cohort=` scope.
+- **WP-D is dropped.** Phase 3 replaces the cohort payload with path counts and a paged people endpoint.
+- **WP-C** builds the new database to a separate file, checks it, then swaps it in with an atomic rename; the running app keeps its open file until the user restarts it.
+- Order on shared files: WP-A before WP-B; WP3 (person) before phase 3 PR G; WP4 (overview, charts) before the design audit's WP6 and WP7.
+
 **Suggested order.** WP-A, WP-B, WP-C and WP-D need no frontend contract and can start now, in separate worktrees (WP-A and WP-B both touch `explorer/app.py` and `explorer/protocol.py`, in different functions; merge WP-A first). WP1 can run in parallel with all four. WP2 to WP4 run in parallel after WP1. WP5 closes.
 
 **Biggest win per effort:** WP-A (overview 98 to 35 ms, filtered fan-out 244 to 35 ms, person pages 60 to 150 ms faster) and WP-B (person households 1.3 s to 0.3 s warm) are the cheapest. WP1 plus WP2 to WP4 is the largest in absolute terms: they remove the waterfall and the 217 KB cold download.
