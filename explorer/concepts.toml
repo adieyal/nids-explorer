@@ -744,7 +744,8 @@ waves = [4]
 module = "individual_derived"
 column = "best_gen"
 group = "individual_derived"
-missing = [-3, 999]
+# The wave 4 dictionary does not label -9, but 15 records hold it; it is the survey's "don't know" code in waves 1-3.
+missing = [-9, -3, 999]
 [concept.binding.source.codes]
 1 = "male"
 2 = "female"

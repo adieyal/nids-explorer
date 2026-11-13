@@ -12,6 +12,9 @@ from explorer.modules.concepts import ConceptNotFound, Kind, MissingReason, Surv
 # Its labels say 'Refused/ Not Available', but refusal is an interview outcome here, not a missing answer.
 OUTCOME = 'interview_outcome'
 MISSING_WORDS = ('missing', 'refus', "don't know", 'not applicable', 'not asked', 'dead: no data')
+# Missing codes a wave's dictionary does not label but its data holds: 15 wave 4 genders are -9, "Don't know" in
+# waves 1 to 3.
+UNLABELLED_MISSING = {('gender', 4): {-9}}
 
 
 def missing_label(label: str) -> bool:
@@ -51,6 +54,7 @@ class CuratedConceptTests(unittest.TestCase):
                             assert variable is not None
                             labels = variable.codes
                             missing = {code for code, label in labels.items() if missing_label(label)}
+                            missing |= UNLABELLED_MISSING.get((concept.key, wave), set())
                             self.assertEqual(source.missing, missing)
                             if concept.kind is Kind.CATEGORY:
                                 usable = {code for code, label in labels.items() if code >= 0 and code not in missing}
