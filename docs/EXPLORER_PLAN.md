@@ -1,0 +1,159 @@
+---
+last_updated: 2026-11-13
+---
+
+# Explorer implementation plan
+
+The explorer has about 3,500 source variables. Today it exposes six fixed overview filters (`Filters` in `explorer/data.py`), 16 hand-picked indicators (`DOMAINS` in `explorer/domains.py`) and one longitudinal state, employment (`EmploymentState` in `explorer/cohorts.py`). This plan replaces those three hard-coded structures with user-editable data, in dependency order.
+
+The spine is one idea: **a concept** (a named, wave-harmonised variable) and **a predicate** (a condition over concepts). Filters, domains, transitions, cohorts, rules and life events are all built from these two.
+
+Each phase is split into PRs of at most 20 production files. Sizes: S ≈ 1 PR, M ≈ 2–3 PRs, L ≈ 4+ PRs. Every phase starts with a design agreement; the open questions listed here are the agenda.
+
+## Priority order
+
+| # | Phase | Size | Depends on | Why this position |
+|---|---|---|---|---|
+| 0 | Quick UX fixes | S–M | — | No structural change; can run in parallel with phase 1's design |
+| 1 | Concept layer | L | — | Foundation for everything malleable |
+| 2 | Any concept as filter, chart or domain; new app shell | L | 1 | Biggest visible unlock; introduces the predicate AST |
+| 3 | Transitions for any concept; person timeline | M | 1 | Generalises the strongest existing view |
+| 4 | Cohorts v2 | M | 2 | Dynamic cohorts, set algebra, comparison |
+| 5 | Rule language: text syntax and temporal rules | L | 4 | Same AST as phase 2, plus "across waves" |
+| 6 | Relational rules, life events, household graph | L | 5 | Household/kinship rules; events as built-in rules |
+| 7 | Analysis extras | M each | 1–6 | Weights, attrition, data quality, kinship, search |
+
+Phases 3 and 4 can run in parallel once phase 2's predicate AST is fixed.
+
+---
+
+## Phase 0 — Quick UX fixes
+
+Independent fixes with no new structure.
+
+- Readable, consistent category labels in charts (no `Unemployed_Strict`, consistent capitalisation).
+- Percentages beside counts on overview charts.
+- Source-field tables: "hide not recorded" on by default; count of hidden rows.
+- Remove redundant submit buttons where controls already auto-apply (Apply filters, Use cohort, Sort people, Show people, Show fields). Keep the no-JS fallback if it is still a requirement.
+- Replace "Back to cohort" with breadcrumbs that reflect the actual path.
+- Fix the "Nominal · Individual" label under household income.
+- Saved cohorts: rename and delete.
+- Family diagram canvas sized to its content.
+- Shrink the overview hero so charts sit above the fold.
+
+**Decided:** a no-JavaScript fallback is not a requirement. Retire the Flask HTML responses, templates and static scripts first, so later phases only build the JSON path. Phase 0 also carries the architecture groundwork in `docs/ARCHITECTURE.md` (file-based routes, import contracts).
+
+## Phase 1 — Concept layer
+
+A concept is a named variable with one meaning across waves.
+
+```
+Concept
+  key            "marital"
+  title          "Marital status"
+  entity         person | household
+  kind           category | number | money
+  per wave       (module, column, code map → harmonised states) or "not collected"
+  missing rules  source codes treated as missing; valid range
+  provenance     curated | auto (raw variable, not harmonised)
+```
+
+- One query service: `values(concept, wave, population)` and `distribution(concept, wave, population)`, compiled to DuckDB SQL.
+- Seed curated concepts from what exists: the 16 domain indicators, the overview filter fields (age, gender, employment, outcome, household size, income), plus marital status with its `r_marstt`/`r_mar` split.
+- Every raw variable gets an automatic, wave-specific concept, flagged as not harmonised.
+- `domains.py` indicators reference concepts instead of `Source` tuples. Regression test: every existing domain card returns identical numbers.
+
+**Decided (2026-11-13):**
+
+- Curated concepts live in `explorer/concepts.toml` in the repo; user concepts go in sqlite from phase 2. One schema and parser for both (`tomllib`, no new dependency).
+- Concepts map source codes onto their own named states. Example: marital status uses `a_marstt`/`p_marstt` in waves 1–3 and `best_marstt` in wave 4; divorce and separation are one source code in every wave, so the state is `divorced_separated`.
+- Each binding lists sources in priority order (first source with a record wins, as today) and a `group`; values are compared only within a group (adult vs child health stay separate).
+- Missing values always carry a reason: not collected, no record, missing code, out of range, unmapped.
+- A validator (startup and tests) checks bound columns exist, every non-missing source code is mapped or explicitly dropped, and warns when a column exists in an unbound wave.
+- Automatic concepts are generated on demand from `variable_dictionary`, keyed `module.column`, flagged not harmonised, never stored.
+- Interface: `concept_relation(concept, wave, population)` returns a SQL relation `(id, wave, value, state, missing_reason, source, group)`. Values are computed on the fly; materialisation is a phase 5 decision.
+- Curated concepts are served in the versioned `/metadata` catalogue (see `docs/PROTOCOL_AUDIT.md`).
+- `domains.py` loses `Source` and indicator source/range fields; domains become lists of concept keys. `Filters` and `EmploymentState` stay until phases 2 and 3.
+- Seed: the 16 current indicators plus age, gender, race, employment, interview outcome, household size and household income (~22). Education keeps its 25 source categories; coarse groups come later as a derived concept.
+- A read-only concept catalogue page (sources, code maps, notes, coverage per wave) ships in phase 1 as the review surface for curation.
+- PRs: (1) model, loader, validator, TOML for the 16 indicators; (2) query service and `domains.py` migration with an identical-numbers regression test; (3) remaining seed concepts and the catalogue page.
+
+## Phase 2 — Any concept as filter, chart or domain; new app shell
+
+- **Predicate AST (level 1):** `concept op value [@ wave]`, combined with AND. Replaces `Filters`; URLs encode the AST. Existing filter URLs keep working through a translation.
+- **Filter chips:** add any concept as a filter from a picker; edit or remove chips.
+- **Charts:** user picks which concepts to chart; "split by" another concept (crosstab).
+- **Variable guide:** per-wave distribution for each variable; actions "filter by", "chart", "add to domain".
+- **Custom domains:** a domain is a named, ordered list of concepts, stored in sqlite. Built-in domains become seed data. The person page's domain tabs include user domains.
+- **App shell:** one compact top bar with search; a left sidebar holding the active cohort and its filter chips; content on the right. Replaces the lookup and active-cohort bands.
+
+**Open questions:** AST shape and JSON encoding (it must survive into phases 4–6 unchanged). How to filter on a household concept from a person view (any member / the person's link household). Which charts to support at first (bar, histogram, crosstab) and whether views are saved now or in phase 4. Domain editor UX.
+
+## Phase 3 — Transitions for any concept; person timeline
+
+- Generalise `EmploymentState` and `cohort_history` to any categorical concept (numbers via bins, such as income quintiles). Deceased and no-evidence states stay explicit and take precedence, as today.
+- The dot diagram takes a concept parameter.
+- Add a wave-to-wave transition matrix and a Sankey as alternative views.
+- Person page: a timeline grid (concepts as rows, waves as columns, sparklines for numbers) replacing the four summary cards plus single-wave tabs; the domain picker chooses the rows.
+- Household page: domain cards for household concepts; a four-wave filmstrip of family diagrams.
+
+**Open questions:** Binning rules for numeric concepts (fixed bins, same-wave quantiles, or baseline quantiles). Limits on category count for the dot diagram. Whether the timeline grid replaces or sits beside the percentile cards.
+
+## Phase 4 — Cohorts v2
+
+- AST gains OR, NOT and grouping.
+- Two cohort kinds: **dynamic** (stores the predicate, re-evaluated) and **snapshot** (frozen person IDs, as today). Snapshot from a dynamic cohort at any time.
+- Set algebra: union, intersection, difference of saved cohorts.
+- Edit, duplicate and version cohorts.
+- **Compare:** cohort A vs cohort B shown side by side on every chart, card and transition view.
+- **Saved views:** a named chart or table spec (concept, waves, chart type, split) that can be applied to any cohort.
+- Household cohorts (entity = household-wave).
+
+**Open questions:** Whether a dynamic cohort's baseline wave is part of its definition. How editing a cohort affects views and comparisons that reference it. Storage schema migration from today's `cohorts` table.
+
+## Phase 5 — Rule language: text syntax and temporal rules
+
+- A text syntax that parses to the same AST the chip builder produces; the two stay interchangeable.
+- Live count while typing; show the generated SQL; save as a cohort or as a derived concept.
+- **Temporal (level 2):** wave variables and ordering, such as `exists waves a < b: marital@a in {married} and marital@b in {divorced, separated}`; `in every wave`, `first/last observed`, `consecutive`.
+- **Derived concepts:** expressions over concepts (income per capita, dependency ratio) usable anywhere a concept is.
+- Raw SQL as an escape hatch, read-only.
+
+```
+cohort employed_teens = person where age in 13..19 and employment = employed @ wave 2
+cohort recently_divorced = person where
+  exists waves a < b: marital@a in {married, cohabiting} and marital@b in {divorced, separated}
+```
+
+**Open questions:** Syntax (custom vs a subset of an existing language). How missing values behave in comparisons and quantifiers (a gap must never count as a state change). Error messages and autocomplete. Whether the escape hatch is safe enough given the read-only connection.
+
+## Phase 6 — Relational rules, life events, household graph
+
+- **Relational (level 3):** functions over the household and kinship graph, compiled to SQL over `household_membership`, `household_transitions` and parent/partner IDs: `household@w`, `resident_overlap(h1, h2)`, `moved(a, b)`, `lives_with(relation)`, `mother`, `father`, `partner`.
+- **Life events as a built-in rule library:** birth, death, marriage, divorce or separation, household move, job gained or lost, school entry or exit. Each is an editable rule, so users can see and change the definition.
+- Event timeline on the person page; event counts per cohort.
+- Household continuity network across all four waves (splits and merges), not only adjacent-wave cards.
+
+```
+define moved(a, b) = resident_overlap(household@a, household@b) < 0.5
+cohort divorced_and_moved = recently_divorced where moved(a, b)
+```
+
+**Open questions:** Definition of "moved" (overlap threshold, head change, roster-only cases). How to treat multiple household associations in one wave. Query cost for graph functions on the full sample.
+
+## Phase 7 — Analysis extras
+
+Each is independent once its prerequisites exist; order to be chosen then.
+
+- Survey weights toggle with explicit labelling (needs the correct panel/cross-sectional weight per wave).
+- Attrition view: who drops out and how they differed at baseline.
+- Data-quality flags (education regressing, age jumps, gender changes), written as rules so they are inspectable.
+- Cross-household kinship graph (parents and partners living elsewhere).
+- Command palette (Cmd-K) over people, households, variables, concepts, cohorts and views.
+
+## Risks
+
+- **Harmonisation is manual work.** Curating code maps for all 3,500 variables is not feasible. Curate a few dozen high-value concepts; everything else stays an auto concept, clearly flagged as wave-specific.
+- **A language nobody uses.** The chip builder ships first (phase 2) and the text syntax compiles to the same AST, so the language adds power without being the only way in.
+- **AST churn.** Phases 2 and 4–6 all depend on the predicate AST. Settle its shape fully in phase 2's design, including the temporal and relational extensions, even though they are built later.
+- **Performance.** Generic concept queries over wide tables and temporal rules over the full sample may be slow without a materialised long table; decide in phase 1.
