@@ -7,7 +7,7 @@ import type { CSSProperties, FormEvent, MouseEvent, ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "@/features/shell";
-import { Button, Field as FormField, Sheet, TextInput } from "@/ui";
+import { Button, Checkbox, Field as FormField, Sheet, TextInput } from "@/ui";
 import { formatNumber } from "@/ui/format";
 import styles from "./ui.module.css";
 import {
@@ -294,21 +294,16 @@ export function SourceFields({
         <p className="empty">No record in this source module for this wave.</p>
       ) : (
         <div className="table-wrap">
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={hideEmpty}
-              onChange={(event) => setHideEmpty(event.target.checked)}
-            />
-            Hide fields with no recorded value
-          </label>
-          {hiding && hidden > 0 && (
-            <p className="muted">
-              {hidden.toLocaleString("en-ZA")} of{" "}
-              {fields.length.toLocaleString("en-ZA")} fields with no recorded
-              value hidden.
-            </p>
-          )}
+          <Checkbox
+            label="Hide fields with no recorded value"
+            checked={hideEmpty}
+            onChange={(event) => setHideEmpty(event.target.checked)}
+            description={
+              hiding && hidden > 0
+                ? `${formatNumber(hidden)} of ${formatNumber(fields.length)} fields hidden.`
+                : undefined
+            }
+          />
           <table>
             <thead>
               <tr>

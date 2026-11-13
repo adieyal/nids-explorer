@@ -6,21 +6,21 @@
   gap: var(--space-3);
   margin: var(--space-3) 0;
 }
-.panel {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
-  gap: var(--space-4);
-  width: 100%;
-  padding: var(--space-4);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
-  background: var(--surface);
+/* The sheet: the selected domain, a rule, then the new-domain flow. */
+.sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+.sheet > .block + .block {
+  padding-top: var(--space-5);
+  border-top: 1px solid var(--line);
 }
 .block {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: var(--space-2);
+  gap: var(--space-3);
   min-width: 0;
 }
 .block h3 {
@@ -63,20 +63,16 @@
 }
 .key {
   display: block;
-  color: var(--muted);
+  color: var(--ink-2);
   font-size: var(--text-xs);
 }
 .actions {
   display: flex;
   gap: var(--space-1);
 }
-.actions button {
-  min-height: 30px;
-  padding: 0 var(--space-2);
-}
 .hint {
   margin: 0;
-  color: var(--muted);
+  color: var(--ink-2);
   font-size: var(--text-xs);
 }
 .problem {
@@ -93,15 +89,6 @@
 .confirm p {
   margin: 0;
 }
-.danger {
-  border-color: var(--danger);
-  background: transparent;
-  color: var(--danger);
-}
-.danger:hover {
-  background: var(--danger);
-  color: var(--surface);
-}
 .menuHost {
   display: flex;
   flex-wrap: wrap;
@@ -110,9 +97,10 @@
 }
 .menu {
   flex-basis: 100%;
+  min-width: min(100%, 280px);
   padding: var(--space-2);
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 .menu ul {

@@ -287,7 +287,7 @@ function ColumnDetails({ column }: { column: VariableColumn }) {
             >
               Chart across waves
             </Button>
-            <AddToDomain conceptKey={key} />
+            <AddToDomain conceptKey={key} size="sm" />
           </div>
           <ConceptDistribution conceptKey={key} />
         </div>

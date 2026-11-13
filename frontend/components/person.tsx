@@ -2,7 +2,8 @@ import Link from "next/link";
 import { ConceptCard, DomainEditor } from "@/features/domains";
 import { selectionQuery, type FilterConcept } from "@/features/filters";
 import { domainSchema, href, type View } from "@/lib/api";
-import { Heading, number, QueryLink, SourceFields } from "./ui";
+import { Button, PageHeader, type Crumb } from "@/ui";
+import { number, QueryLink, SourceFields } from "./ui";
 // The person page, rendered on the server; the domain editor and the source
 // field search are its client leaves. `params` is the page URL's query and
 // `concepts` the curated concepts, for the domain editor's concept picker.
@@ -35,46 +36,51 @@ export function PersonProfile({
         return indicator ? [[key, indicator.title]] : [];
       }),
     );
-  return (
-    <>
-      <div className="breadcrumbs">
-        {data.from_household && (
-          <Link
-            href={href(
-              `/households/${data.from_wave}/${data.from_household}`,
-              base,
-              { wave: data.from_wave, residents: data.from_residents },
-            )}
-          >
-            Back to household {data.from_household} (wave {data.from_wave})
-          </Link>
-        )}
-        {cohort.cohort_wave && (
-          <Link
-            href={href(
-              "/cohort",
-              selectionQuery(Number(cohort.cohort_wave), params),
-              {
+  // The way up follows how the person was reached: from a household, from
+  // the cohort page, or from the overview.
+  const overview: Crumb = { label: "Overview", href: href("/", base) },
+    crumbs: Crumb[] = data.from_household
+      ? [
+          overview,
+          {
+            label: `Household ${data.from_household} · wave ${data.from_wave}`,
+            href: href(`/households/${data.from_wave}/${data.from_household}`, base, {
+              wave: data.from_wave,
+              residents: data.from_residents,
+            }),
+          },
+          { label: `Person ${data.pid}` },
+        ]
+      : cohort.cohort_wave
+        ? [
+            overview,
+            {
+              label: "Cohort over time",
+              href: href("/cohort", selectionQuery(Number(cohort.cohort_wave), params), {
                 follow_wave: cohort.cohort_follow,
                 state: cohort.cohort_state,
-              },
-            )}
-          >
-            Back to cohort
-          </Link>
-        )}
-        {!data.from_household && !cohort.cohort_wave && (
-          <Link href={href("/", base)}>
-            Back to overview
-          </Link>
-        )}
-      </div>
-      <Heading
-        eyebrow="Individual history"
+              }),
+            },
+            { label: `Person ${data.pid}` },
+          ]
+        : [overview, { label: `Person ${data.pid}` }];
+  const observed = data.history.filter((observation) => observation.person).length,
+    person = data.current.person,
+    summary = [
+      person?.gender,
+      person && person.age !== null ? `${number(person.age)} in wave ${data.filters.wave}` : null,
+      `${observed} of 4 waves observed`,
+    ]
+      .filter(Boolean)
+      .join(" · ");
+  return (
+    <>
+      <PageHeader
+        breadcrumbs={crumbs}
         title={`Person ${data.pid}`}
-        action={
-          <Link
-            className="button secondary"
+        description={summary}
+        actions={
+          <Button
             href={href(`${path}/households`, params, {
               module: null,
               field: null,
@@ -83,11 +89,9 @@ export function PersonProfile({
             })}
           >
             Households across waves
-          </Link>
+          </Button>
         }
-      >
-        One person, across four waves. Select a wave to inspect the record.
-      </Heading>
+      />
       <div className="timeline" aria-label="Person across waves">
         {data.history.map((observation) => (
           <QueryLink
@@ -217,7 +221,7 @@ export function PersonProfile({
               href={href(`/households/${wave}/${hhid}`, base, { wave })}
             >
               <span className="eyebrow">Wave {wave}</span>
-              <strong>Household {hhid} ↗</strong>
+              <strong>Household {hhid}</strong>
               <span>{residency}</span>
               <span>{relationship}</span>
             </Link>

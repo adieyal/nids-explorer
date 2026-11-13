@@ -8,6 +8,7 @@ import {
 } from "@/features/filters";
 import { useNavigate } from "@/features/shell";
 import { href, type DomainEntry } from "@/lib/api";
+import { Button, Field, SegmentedControl, Sheet, TextInput } from "@/ui";
 import {
   createDomain,
   deleteDomain,
@@ -49,8 +50,9 @@ function Problem({ error }: { error: string }) {
   ) : null;
 }
 
-// The person page's "Edit domains" panel, for the selected domain plus a form
-// for a new one. `titles` names the selected domain's concepts by key.
+// The person page's "Edit domains" side sheet: the selected domain, then one
+// flow for a new domain, empty or copied from the selected one. `titles`
+// names the selected domain's concepts by key.
 export function DomainEditor({
   selected,
   titles,
@@ -64,7 +66,8 @@ export function DomainEditor({
     navigate = useNavigate(),
     pathname = usePathname(),
     search = useSearchParams(),
-    // Shows another domain (null: the default) at the domain tabs.
+    // Shows another domain (null: the default) at the domain tabs. The sheet
+    // stays open on the new selection.
     onSelect = (id: string | null) =>
       navigate(
         href(pathname, new URLSearchParams(search), { domain: id }) +
@@ -73,16 +76,11 @@ export function DomainEditor({
       );
   return (
     <div className={styles.editor}>
-      <button
-        type="button"
-        className="button secondary"
-        aria-expanded={open}
-        onClick={() => setOpen(!open)}
-      >
-        {open ? "Close domain editor" : "Edit domains"}
-      </button>
-      {open && (
-        <section className={styles.panel} aria-label="Edit domains">
+      <Button aria-expanded={open} onClick={() => setOpen(true)}>
+        Edit domains
+      </Button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Domains">
+        <div className={styles.sheet}>
           {/* Keyed so drafts reset when another domain is selected. */}
           <SelectedDomain
             key={selected.id}
@@ -91,9 +89,15 @@ export function DomainEditor({
             concepts={concepts}
             onSelect={onSelect}
           />
-          <NewDomain concepts={concepts} onSelect={onSelect} />
-        </section>
-      )}
+          <NewDomain
+            key={`new-${selected.id}`}
+            from={selected}
+            titles={titles}
+            concepts={concepts}
+            onSelect={onSelect}
+          />
+        </div>
+      </Sheet>
     </div>
   );
 }
@@ -125,24 +129,25 @@ function SelectedDomain({
     run(() => renameDomain(domain.id, name));
   }
   return (
-    <div className={styles.block}>
+    <section className={styles.block} aria-label={`Domain ${domain.name}`}>
       <h3>{domain.builtin ? domain.name : `Your domain “${domain.name}”`}</h3>
       {domain.builtin && (
         <p className={styles.hint}>
-          Built-in domains are read-only. Duplicate one to customise it.
+          Built-in domains are read-only. Copy one below to customise it.
         </p>
       )}
       {!domain.builtin && (
         <form className={styles.row} onSubmit={rename}>
-          <label>
-            Name
-            <input
+          <Field label="Name">
+            <TextInput
               value={name}
               maxLength={80}
               onChange={(event) => setName(event.target.value)}
             />
-          </label>
-          <button disabled={pending || name === domain.name}>Rename</button>
+          </Field>
+          <Button type="submit" disabled={pending || name === domain.name}>
+            Rename
+          </Button>
         </form>
       )}
       <ol className={styles.concepts} aria-label={`Concepts in ${domain.name}`}>
@@ -151,27 +156,27 @@ function SelectedDomain({
             <ConceptName conceptKey={key} title={titles[key]} />
             {!domain.builtin && (
               <span className={styles.actions}>
-                <button
-                  type="button"
-                  className="secondary"
+                <Button
+                  size="sm"
+                  variant="ghost"
                   disabled={pending || index === 0}
                   aria-label={`Move ${titles[key] ?? key} up`}
                   onClick={() => move(index, -1)}
                 >
                   ↑
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
                   disabled={pending || index === domain.concepts.length - 1}
                   aria-label={`Move ${titles[key] ?? key} down`}
                   onClick={() => move(index, 1)}
                 >
                   ↓
-                </button>
-                <button
-                  type="button"
-                  className="secondary"
+                </Button>
+                <Button
+                  size="sm"
+                  variant="ghost"
                   disabled={pending}
                   aria-label={`Remove ${titles[key] ?? key}`}
                   onClick={() =>
@@ -179,7 +184,7 @@ function SelectedDomain({
                   }
                 >
                   Remove
-                </button>
+                </Button>
               </span>
             )}
           </li>
@@ -200,47 +205,33 @@ function SelectedDomain({
             onCancel={() => setPicking(false)}
           />
         ) : (
-          <button
-            type="button"
-            className="secondary"
-            disabled={pending}
-            onClick={() => setPicking(true)}
-          >
+          <Button size="sm" disabled={pending} onClick={() => setPicking(true)}>
             Add concept
-          </button>
+          </Button>
         ))}
       <Problem error={error} />
-      <Duplicate domain={domain} onSelect={onSelect} />
       {!domain.builtin &&
         (confirming ? (
           <div className={styles.confirm} role="group" aria-label="Confirm delete">
             <p>Delete “{domain.name}”? This cannot be undone.</p>
-            <button
-              type="button"
-              className={styles.danger}
-              disabled={pending}
+            <Button
+              size="sm"
+              variant="danger"
+              pending={pending}
               onClick={() => run(() => deleteDomain(domain.id), () => onSelect(null))}
             >
               Delete domain
-            </button>
-            <button
-              type="button"
-              className="secondary"
-              onClick={() => setConfirming(false)}
-            >
+            </Button>
+            <Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>
               Cancel
-            </button>
+            </Button>
           </div>
         ) : (
-          <button
-            type="button"
-            className={styles.danger}
-            onClick={() => setConfirming(true)}
-          >
+          <Button size="sm" variant="ghost" onClick={() => setConfirming(true)}>
             Delete domain…
-          </button>
+          </Button>
         ))}
-    </div>
+    </section>
   );
 }
 
@@ -261,139 +252,121 @@ function ConceptName({
   );
 }
 
-function Duplicate({
-  domain,
-  onSelect,
-}: {
-  domain: DomainEntry;
-  onSelect: (id: string) => void;
-}) {
-  const { pending, error, run } = useAction(),
-    [name, setName] = useState<string | null>(null);
-  if (name === null)
-    return (
-      <button
-        type="button"
-        className="secondary"
-        onClick={() => setName(`${domain.name} (copy)`)}
-      >
-        {domain.builtin ? "Duplicate to customise" : "Duplicate"}
-      </button>
-    );
-  return (
-    <form
-      className={styles.row}
-      onSubmit={(event) => {
-        event.preventDefault();
-        run(
-          () => duplicateDomain(domain.id, name),
-          (result) => onSelect(result.domain.id),
-        );
-      }}
-    >
-      <label>
-        Name of the copy
-        <input
-          value={name}
-          maxLength={80}
-          autoFocus
-          onChange={(event) => setName(event.target.value)}
-        />
-      </label>
-      <button disabled={pending}>Duplicate</button>
-      <button type="button" className="secondary" onClick={() => setName(null)}>
-        Cancel
-      </button>
-      <Problem error={error} />
-    </form>
-  );
-}
+type Start = "empty" | "copy";
 
+// One flow for a new domain: start empty and pick concepts, or start from a
+// copy of `from` (the selected domain). Creating it selects its tab.
 function NewDomain({
+  from,
+  titles,
   concepts,
   onSelect,
 }: {
+  from: DomainEntry;
+  titles: Record<string, string>;
   concepts: FilterConcept[];
   onSelect: (id: string) => void;
 }) {
   const { pending, error, run } = useAction(),
-    [name, setName] = useState(""),
+    [start, setStart] = useState<Start>(from.builtin ? "copy" : "empty"),
+    [name, setName] = useState(from.builtin ? `${from.name} (copy)` : ""),
     [picked, setPicked] = useState<Picked[]>([]),
     [picking, setPicking] = useState(false),
     headingId = useId();
+  function choose(next: Start) {
+    setStart(next);
+    setName(next === "copy" ? `${from.name} (copy)` : "");
+  }
+  function create() {
+    if (start === "copy")
+      run(
+        () => duplicateDomain(from.id, name),
+        (result) => onSelect(result.domain.id),
+      );
+    else
+      run(
+        () => createDomain(name, picked.map((concept) => concept.key)),
+        (result) => onSelect(result.domain.id),
+      );
+  }
   // Not a form: Enter in the concept search must not create the domain.
   return (
-    <div className={styles.block} role="group" aria-labelledby={headingId}>
+    <section className={styles.block} aria-labelledby={headingId}>
       <h3 id={headingId}>New domain</h3>
-      <label>
-        Name
-        <input
+      <SegmentedControl
+        name="start"
+        label="Start from"
+        value={start}
+        onChange={choose}
+        options={[
+          { value: "empty", label: "Empty" },
+          { value: "copy", label: `Copy of ${from.name}` },
+        ]}
+      />
+      <Field label="Name">
+        <TextInput
           value={name}
           maxLength={80}
           onChange={(event) => setName(event.target.value)}
         />
-      </label>
-      {picked.length > 0 && (
-        <ol className={styles.concepts} aria-label="Concepts in the new domain">
-          {picked.map((concept) => (
-            <li key={concept.key}>
-              <ConceptName conceptKey={concept.key} title={concept.title} />
-              <span className={styles.actions}>
-                <button
-                  type="button"
-                  className="secondary"
-                  aria-label={`Remove ${concept.title}`}
-                  onClick={() =>
-                    setPicked(picked.filter((other) => other !== concept))
-                  }
-                >
-                  Remove
-                </button>
-              </span>
-            </li>
-          ))}
-        </ol>
-      )}
-      {picking ? (
-        <ConceptPicker
-          concepts={concepts}
-          onPick={(key, concept) => {
-            setPicking(false);
-            if (!picked.some((other) => other.key === key))
-              setPicked([...picked, { key, title: concept.title }]);
-          }}
-          onCancel={() => setPicking(false)}
-        />
+      </Field>
+      {start === "copy" ? (
+        <p className={styles.hint}>
+          Copies the {from.concepts.length} concepts of {from.name}
+          {from.concepts.length
+            ? `: ${from.concepts.map((key) => titles[key] ?? key).join(", ")}`
+            : ""}
+          . Edit them once the copy is made.
+        </p>
       ) : (
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => setPicking(true)}
-        >
-          Add concept
-        </button>
+        <>
+          {picked.length > 0 && (
+            <ol className={styles.concepts} aria-label="Concepts in the new domain">
+              {picked.map((concept) => (
+                <li key={concept.key}>
+                  <ConceptName conceptKey={concept.key} title={concept.title} />
+                  <span className={styles.actions}>
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label={`Remove ${concept.title}`}
+                      onClick={() =>
+                        setPicked(picked.filter((other) => other !== concept))
+                      }
+                    >
+                      Remove
+                    </Button>
+                  </span>
+                </li>
+              ))}
+            </ol>
+          )}
+          {picking ? (
+            <ConceptPicker
+              concepts={concepts}
+              onPick={(key, concept) => {
+                setPicking(false);
+                if (!picked.some((other) => other.key === key))
+                  setPicked([...picked, { key, title: concept.title }]);
+              }}
+              onCancel={() => setPicking(false)}
+            />
+          ) : (
+            <Button size="sm" onClick={() => setPicking(true)}>
+              Add concept
+            </Button>
+          )}
+        </>
       )}
-      <button
-        type="button"
-        disabled={pending || !name.trim()}
-        onClick={() =>
-          run(
-            () =>
-              createDomain(
-                name,
-                picked.map((concept) => concept.key),
-              ),
-            (result) => {
-              setName("");
-              setPicked([]);
-              onSelect(result.domain.id);
-            },
-          )
-        }
+      <Button
+        variant="primary"
+        pending={pending}
+        disabled={!name.trim()}
+        onClick={create}
       >
-        Create domain
-      </button>
+        {start === "copy" ? "Create the copy" : "Create domain"}
+      </Button>
       <Problem error={error} />
-    </div>
+    </section>
   );
 }

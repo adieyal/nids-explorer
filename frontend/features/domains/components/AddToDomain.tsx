@@ -2,6 +2,7 @@
 import { useState, useTransition } from "react";
 import { z } from "zod";
 import { domainEntrySchema, jsonRequest, type DomainEntry } from "@/lib/api";
+import { Button, Field, TextInput } from "@/ui";
 import { createDomain, setDomainConcepts, type DomainResult } from "../actions";
 import styles from "./Domains.module.css";
 
@@ -12,7 +13,13 @@ type Listing =
 
 // "Add to domain" for one concept: a menu of the user's domains, read when it
 // opens, plus "New domain…". Changes go through the domain Server Actions.
-export function AddToDomain({ conceptKey }: { conceptKey: string }) {
+export function AddToDomain({
+  conceptKey,
+  size = "md",
+}: {
+  conceptKey: string;
+  size?: "sm" | "md";
+}) {
   const [listing, setListing] = useState<Listing>({ kind: "closed" }),
     [naming, setNaming] = useState(false),
     [name, setName] = useState(""),
@@ -57,14 +64,13 @@ export function AddToDomain({ conceptKey }: { conceptKey: string }) {
 
   return (
     <div className={styles.menuHost}>
-      <button
-        type="button"
-        className="secondary"
+      <Button
+        size={size}
         aria-expanded={listing.kind !== "closed"}
         onClick={toggle}
       >
         Add to domain
-      </button>
+      </Button>
       {added && (
         <span className={styles.hint} role="status">
           {added}
@@ -84,9 +90,9 @@ export function AddToDomain({ conceptKey }: { conceptKey: string }) {
                 const has = domain.concepts.includes(conceptKey);
                 return (
                   <li key={domain.id}>
-                    <button
-                      type="button"
-                      className="secondary"
+                    <Button
+                      size="sm"
+                      variant="ghost"
                       disabled={pending || has}
                       onClick={() =>
                         apply(() =>
@@ -99,7 +105,7 @@ export function AddToDomain({ conceptKey }: { conceptKey: string }) {
                     >
                       {domain.name}
                       {has && <small> · already added</small>}
-                    </button>
+                    </Button>
                   </li>
                 );
               })}
@@ -115,25 +121,27 @@ export function AddToDomain({ conceptKey }: { conceptKey: string }) {
                       apply(() => createDomain(name, [conceptKey]));
                     }}
                   >
-                    <label>
-                      New domain name
-                      <input
+                    <Field label="New domain name">
+                      <TextInput
                         value={name}
                         maxLength={80}
                         autoFocus
                         onChange={(event) => setName(event.target.value)}
                       />
-                    </label>
-                    <button disabled={pending || !name.trim()}>Create</button>
+                    </Field>
+                    <Button
+                      type="submit"
+                      size="sm"
+                      variant="primary"
+                      disabled={pending || !name.trim()}
+                    >
+                      Create
+                    </Button>
                   </form>
                 ) : (
-                  <button
-                    type="button"
-                    className="secondary"
-                    onClick={() => setNaming(true)}
-                  >
+                  <Button size="sm" variant="ghost" onClick={() => setNaming(true)}>
                     New domain…
-                  </button>
+                  </Button>
                 )}
               </li>
             </ul>
