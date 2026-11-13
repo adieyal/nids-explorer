@@ -1,0 +1,576 @@
+# Curated concepts. Schema and rules: docs/adr/0001-concept-layer.md.
+# Each binding lists sources in priority order: the first source holding a record for the person or household wins.
+# `missing` lists source codes treated as missing; `codes` maps the remaining source codes onto the concept's states.
+
+[[concept]]
+key = "highest_education"
+title = "Highest education"
+entity = "person"
+kind = "category"
+note = "Source qualifications are categories, not years of schooling."
+states = [
+  { key = "grade_r", label = "Grade R/0" },
+  { key = "grade_1", label = "Grade 1" },
+  { key = "grade_2", label = "Grade 2" },
+  { key = "grade_3", label = "Grade 3" },
+  { key = "grade_4", label = "Grade 4" },
+  { key = "grade_5", label = "Grade 5" },
+  { key = "grade_6", label = "Grade 6" },
+  { key = "grade_7", label = "Grade 7" },
+  { key = "grade_8", label = "Grade 8" },
+  { key = "grade_9", label = "Grade 9" },
+  { key = "grade_10", label = "Grade 10" },
+  { key = "grade_11", label = "Grade 11" },
+  { key = "grade_12", label = "Grade 12 (Matric)" },
+  { key = "ntc_1", label = "NTC 1 / NCV 2" },
+  { key = "ntc_2", label = "NTC 2 / NCV 3" },
+  { key = "ntc_3", label = "NTC 3 / NCV 4" },
+  { key = "certificate_without_matric", label = "Certificate without Grade 12" },
+  { key = "diploma_without_matric", label = "Diploma without Grade 12" },
+  { key = "certificate_with_matric", label = "Certificate with Grade 12" },
+  { key = "diploma_with_matric", label = "Diploma with Grade 12" },
+  { key = "bachelors", label = "Bachelor's degree" },
+  { key = "bachelors_and_diploma", label = "Bachelor's degree and diploma" },
+  { key = "honours", label = "Honours degree" },
+  { key = "higher_degree", label = "Higher degree (Master's, Doctorate)" },
+  { key = "other", label = "Other" },
+  { key = "no_schooling", label = "No schooling" },
+  { key = "no_higher_education", label = "No higher education" },
+]
+
+[[concept.binding]]
+waves = [1, 2]
+sources = [
+  { module = "individual_derived", column = "best_edu", group = "individual_derived" },
+]
+missing = [-9, -8, -5, -3]
+[concept.binding.codes]
+0 = "grade_r"
+1 = "grade_1"
+2 = "grade_2"
+3 = "grade_3"
+4 = "grade_4"
+5 = "grade_5"
+6 = "grade_6"
+7 = "grade_7"
+8 = "grade_8"
+9 = "grade_9"
+10 = "grade_10"
+11 = "grade_11"
+12 = "grade_12"
+13 = "ntc_1"
+14 = "ntc_2"
+15 = "ntc_3"
+16 = "certificate_without_matric"
+17 = "diploma_without_matric"
+18 = "certificate_with_matric"
+19 = "diploma_with_matric"
+20 = "bachelors"
+21 = "bachelors_and_diploma"
+22 = "honours"
+23 = "higher_degree"
+24 = "other"
+25 = "no_schooling"
+55 = "no_higher_education"
+
+[[concept.binding]]
+waves = [3, 4]
+sources = [
+  { module = "individual_derived", column = "best_edu", group = "individual_derived" },
+]
+missing = [-9, -8, -5, -3]
+[concept.binding.codes]
+0 = "grade_r"
+1 = "grade_1"
+2 = "grade_2"
+3 = "grade_3"
+4 = "grade_4"
+5 = "grade_5"
+6 = "grade_6"
+7 = "grade_7"
+8 = "grade_8"
+9 = "grade_9"
+10 = "grade_10"
+11 = "grade_11"
+12 = "grade_12"
+13 = "ntc_1"
+14 = "ntc_2"
+15 = "ntc_3"
+16 = "certificate_without_matric"
+17 = "diploma_without_matric"
+18 = "certificate_with_matric"
+19 = "diploma_with_matric"
+20 = "bachelors"
+21 = "bachelors_and_diploma"
+22 = "honours"
+23 = "higher_degree"
+24 = "other"
+25 = "no_schooling"
+
+[[concept]]
+key = "completed_tertiary"
+title = "Completed tertiary study"
+entity = "person"
+kind = "category"
+states = [
+  { key = "yes", label = "Yes" },
+  { key = "no", label = "No" },
+]
+
+[[concept.binding]]
+waves = [1, 3, 4]
+sources = [
+  { module = "adult", column = "a_edter", group = "adult" },
+]
+missing = [-9, -8, -5, -3]
+[concept.binding.codes]
+1 = "yes"
+2 = "no"
+
+[[concept.binding]]
+waves = [2]
+sources = [
+  { module = "adult", column = "a_edter", group = "adult" },
+]
+missing = [-9, -8, -5, -3, -2]
+[concept.binding.codes]
+1 = "yes"
+2 = "no"
+
+[[concept]]
+key = "household_residents"
+title = "Household residents"
+entity = "household"
+kind = "number"
+unit = "residents"
+
+[[concept.binding]]
+waves = [1, 3, 4]
+sources = [
+  { module = "household_derived", column = "hhsizer", group = "household_derived" },
+]
+missing = [-9, -8, -5, -3]
+min = 0
+
+[[concept.binding]]
+waves = [2]
+sources = [
+  { module = "household_derived", column = "hhsizer", group = "household_derived" },
+]
+missing = [-9, -8, -5, -3, -2]
+min = 0
+
+[[concept]]
+key = "marital_status"
+title = "Marital status"
+entity = "person"
+kind = "category"
+states = [
+  { key = "married", label = "Married" },
+  { key = "living_with_partner", label = "Living with partner" },
+  { key = "widowed", label = "Widowed" },
+  { key = "divorced_separated", label = "Divorced or separated" },
+  { key = "never_married", label = "Never married" },
+]
+
+[[concept.binding]]
+waves = [1, 2, 3]
+sources = [
+  { module = "adult", column = "a_marstt", group = "adult" },
+]
+missing = [-9, -8, -5, -3]
+[concept.binding.codes]
+1 = "married"
+2 = "living_with_partner"
+3 = "widowed"
+4 = "divorced_separated"
+5 = "never_married"
+
+[[concept.binding]]
+waves = [4]
+sources = [
+  { module = "individual_derived", column = "best_marstt", group = "individual_derived" },
+]
+missing = [-9]
+[concept.binding.codes]
+1 = "married"
+2 = "living_with_partner"
+3 = "widowed"
+4 = "divorced_separated"
+5 = "never_married"
+
+[[concept]]
+key = "employment_status"
+title = "Employment status"
+entity = "person"
+kind = "category"
+states = [
+  { key = "not_economically_active", label = "Not economically active" },
+  { key = "unemployed_discouraged", label = "Unemployed (discouraged)" },
+  { key = "unemployed_strict", label = "Unemployed (strict)" },
+  { key = "employed", label = "Employed" },
+]
+
+[[concept.binding]]
+waves = [1]
+sources = [
+  { module = "individual_derived", column = "empl_stat", group = "individual_derived" },
+]
+missing = [-9, -8, -5, -3]
+[concept.binding.codes]
+0 = "not_economically_active"
+1 = "unemployed_discouraged"
+2 = "unemployed_strict"
+3 = "employed"
+
+[[concept.binding]]
+waves = [2, 3, 4]
+sources = [
+  { module = "individual_derived", column = "empl_stat", group = "individual_derived" },
+]
+missing = [-8]
+[concept.binding.codes]
+0 = "not_economically_active"
+1 = "unemployed_discouraged"
+2 = "unemployed_strict"
+3 = "employed"
+
+[[concept]]
+key = "weekly_work_hours"
+title = "Weekly work hours"
+entity = "person"
+kind = "number"
+unit = "hours / week"
+note = "Primary occupation; usable reported hours only."
+
+[[concept.binding]]
+waves = [1, 3, 4]
+sources = [
+  { module = "adult", column = "a_em1hrs", group = "adult" },
+]
+missing = [-9, -8, -5, -3]
+min = 0
+max = 168
+
+[[concept.binding]]
+waves = [2]
+sources = [
+  { module = "adult", column = "a_em1hrs", group = "adult" },
+]
+missing = [-9, -8, -5, -3, -2]
+min = 0
+max = 168
+
+[[concept]]
+key = "monthly_take_home_pay"
+title = "Monthly job take-home pay"
+entity = "person"
+kind = "money"
+unit = "per month"
+note = "Primary and secondary jobs. Missing or inapplicable pay is not zero."
+
+[[concept.binding]]
+waves = [1, 3, 4]
+sources = [
+  { module = "individual_derived", column = "fwag", group = "individual_derived" },
+]
+missing = [-9, -8, -5, -3]
+min = 0
+
+[[concept.binding]]
+waves = [2]
+sources = [
+  { module = "individual_derived", column = "fwag", group = "individual_derived" },
+]
+missing = [-9, -8, -3]
+min = 0
+
+[[concept]]
+key = "household_income"
+title = "Monthly household income"
+entity = "household"
+kind = "money"
+unit = "per month"
+note = "Nominal monthly rand, full imputations."
+
+[[concept.binding]]
+waves = [1, 3, 4]
+sources = [
+  { module = "household_derived", column = "hhincome", group = "household_derived" },
+]
+missing = [-9, -8, -5, -3]
+min = 0
+
+[[concept.binding]]
+waves = [2]
+sources = [
+  { module = "household_derived", column = "hhincome", group = "household_derived" },
+]
+missing = [-9, -8, -5, -3, -2]
+min = 0
+
+[[concept]]
+key = "household_spending"
+title = "Monthly household spending"
+entity = "household"
+kind = "money"
+unit = "per month"
+note = "Nominal monthly rand, with imputations."
+
+[[concept.binding]]
+waves = [1, 3, 4]
+sources = [
+  { module = "household_derived", column = "expenditure", group = "household_derived" },
+]
+missing = [-9, -8, -5, -3]
+min = 0
+
+[[concept.binding]]
+waves = [2]
+sources = [
+  { module = "household_derived", column = "expenditure", group = "household_derived" },
+]
+missing = [-9, -8, -5, -3, -2]
+min = 0
+
+[[concept]]
+key = "net_worth"
+title = "Individual net worth"
+entity = "person"
+kind = "money"
+note = "Pre-imputation net worth. Genuine negative balances are included; source-labelled missing codes are excluded."
+
+[[concept.binding]]
+waves = [4]
+sources = [
+  { module = "individual_derived", column = "pi_net_worth_i", group = "individual_derived" },
+]
+missing = [-9, -8, -5, -3]
+
+[[concept]]
+key = "perceived_health"
+title = "Perceived health"
+entity = "person"
+kind = "category"
+states = [
+  { key = "excellent", label = "Excellent" },
+  { key = "very_good", label = "Very good" },
+  { key = "good", label = "Good" },
+  { key = "fair", label = "Fair" },
+  { key = "poor", label = "Poor" },
+  { key = "other", label = "Other" },
+]
+
+[[concept.binding]]
+waves = [1, 4]
+sources = [
+  { module = "adult", column = "a_hldes", group = "adult" },
+  { module = "child", column = "c_hldes", group = "child" },
+]
+missing = [-9, -8, -5, -3]
+[concept.binding.codes]
+1 = "excellent"
+2 = "very_good"
+3 = "good"
+4 = "fair"
+5 = "poor"
+
+[[concept.binding]]
+waves = [2, 3]
+sources = [
+  { module = "adult", column = "a_hldes", group = "adult" },
+  { module = "child", column = "c_hldes", group = "child" },
+]
+missing = [-9, -8, -5, -3, -2]
+[concept.binding.codes]
+1 = "excellent"
+2 = "very_good"
+3 = "good"
+4 = "fair"
+5 = "poor"
+9 = "other"
+
+[[concept]]
+key = "systolic_blood_pressure"
+title = "Systolic blood pressure"
+entity = "person"
+kind = "number"
+unit = "mmHg"
+note = "First recorded reading. Sample position is not a clinical assessment."
+
+[[concept.binding]]
+waves = [1, 3, 4]
+sources = [
+  { module = "adult", column = "a_bpsys_1", group = "adult" },
+]
+missing = [-9, -8, -5, -3]
+min = 1
+
+[[concept.binding]]
+waves = [2]
+sources = [
+  { module = "adult", column = "a_bpsys_1", group = "adult" },
+]
+missing = [-9, -8, -5, -3, -2]
+min = 1
+
+[[concept]]
+key = "life_satisfaction"
+title = "Life satisfaction"
+entity = "person"
+kind = "number"
+unit = "on the source scale"
+
+[[concept.binding]]
+waves = [1, 3, 4]
+sources = [
+  { module = "adult", column = "a_wbsat", group = "adult" },
+]
+missing = [-9, -8, -5, -3]
+min = 1
+max = 10
+
+[[concept.binding]]
+waves = [2]
+sources = [
+  { module = "adult", column = "a_wbsat", group = "adult" },
+]
+missing = [-9, -8, -5, -3, -2]
+min = 1
+max = 10
+
+[[concept]]
+key = "household_rooms"
+title = "Rooms in the household"
+entity = "household"
+kind = "number"
+unit = "rooms"
+
+[[concept.binding]]
+waves = [1, 3, 4]
+sources = [
+  { module = "household_questionnaire", column = "h_dwlrms", group = "household_questionnaire" },
+]
+missing = [-9, -8, -5, -3]
+min = 0
+
+[[concept.binding]]
+waves = [2]
+sources = [
+  { module = "household_questionnaire", column = "h_dwlrms", group = "household_questionnaire" },
+]
+missing = [-9, -8, -5, -3, -2]
+min = 0
+
+[[concept]]
+key = "electricity_access"
+title = "Electricity access"
+entity = "household"
+kind = "category"
+states = [
+  { key = "yes", label = "Yes" },
+  { key = "no", label = "No" },
+]
+
+[[concept.binding]]
+waves = [1, 3, 4]
+sources = [
+  { module = "household_questionnaire", column = "h_enrgelec", group = "household_questionnaire" },
+]
+missing = [-9, -8, -5, -3]
+[concept.binding.codes]
+1 = "yes"
+2 = "no"
+
+[[concept.binding]]
+waves = [2]
+sources = [
+  { module = "household_questionnaire", column = "h_enrgelec", group = "household_questionnaire" },
+]
+missing = [-9, -8, -5, -3, -2]
+[concept.binding.codes]
+1 = "yes"
+2 = "no"
+
+[[concept]]
+key = "main_water_source"
+title = "Main water source"
+entity = "household"
+kind = "category"
+states = [
+  { key = "piped_in_dwelling", label = "Piped (tap) water in dwelling" },
+  { key = "piped_on_site", label = "Piped (tap) water on site or in yard" },
+  { key = "public_tap", label = "Public tap" },
+  { key = "water_carrier_tanker", label = "Water carrier or tanker" },
+  { key = "borehole_on_site", label = "Borehole on site" },
+  { key = "borehole_off_site", label = "Borehole off site or communal" },
+  { key = "rainwater_tank", label = "Rain-water tank on site" },
+  { key = "flowing_water", label = "Flowing water or stream" },
+  { key = "stagnant_water", label = "Dam, pool or stagnant water" },
+  { key = "well", label = "Well" },
+  { key = "spring", label = "Spring" },
+  { key = "neighbour", label = "From neighbours" },
+  { key = "other", label = "Other" },
+]
+
+[[concept.binding]]
+waves = [1]
+sources = [
+  { module = "household_questionnaire", column = "h_watsrc", group = "household_questionnaire" },
+]
+missing = [-8, -3]
+[concept.binding.codes]
+1 = "piped_in_dwelling"
+2 = "piped_on_site"
+3 = "public_tap"
+4 = "water_carrier_tanker"
+5 = "borehole_on_site"
+6 = "borehole_off_site"
+7 = "rainwater_tank"
+8 = "flowing_water"
+9 = "stagnant_water"
+10 = "well"
+11 = "spring"
+12 = "other"
+13 = "neighbour"
+
+[[concept.binding]]
+waves = [2]
+sources = [
+  { module = "household_questionnaire", column = "h_watsrc", group = "household_questionnaire" },
+]
+missing = [-9, -8, -5, -3]
+[concept.binding.codes]
+1 = "piped_in_dwelling"
+2 = "piped_on_site"
+3 = "public_tap"
+4 = "water_carrier_tanker"
+5 = "borehole_on_site"
+6 = "borehole_off_site"
+7 = "rainwater_tank"
+8 = "flowing_water"
+9 = "stagnant_water"
+10 = "well"
+11 = "spring"
+12 = "neighbour"
+13 = "other"
+
+[[concept.binding]]
+waves = [3, 4]
+sources = [
+  { module = "household_questionnaire", column = "h_watsrc", group = "household_questionnaire" },
+]
+missing = [-9, -8, -5, -3]
+[concept.binding.codes]
+1 = "piped_in_dwelling"
+2 = "piped_on_site"
+3 = "public_tap"
+4 = "water_carrier_tanker"
+5 = "borehole_on_site"
+6 = "borehole_off_site"
+7 = "rainwater_tank"
+8 = "flowing_water"
+9 = "stagnant_water"
+10 = "well"
+11 = "spring"
+12 = "other"
