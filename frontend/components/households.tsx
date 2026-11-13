@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { selectionQuery } from "@/features/filters";
 import {
   href,
@@ -10,7 +10,7 @@ import {
   type Changes,
   type Family,
 } from "@/lib/api";
-import { FamilyDiagram, FamilyEvidence, FamilyLegend } from "./family";
+import { FamilyDiagram, FamilyEvidence, FamilyLegend } from "@/features/households";
 import { Heading, money, number, QueryLink, SourceFields, Stats } from "./ui";
 // Tallest layout shown for this residency view, so changing wave never
 // resizes the diagram. Matches the legacy 560px cap for large households.
@@ -469,7 +469,17 @@ export function HouseholdStory({ view }: { view: View<"person_households"> }) {
     </div>
   );
 }
-export function Household({ view }: { view: View<"household"> }) {
+// One wave's household: the page header, the filmstrip and the domain cards
+// are rendered on the server and slotted in.
+export function Household({
+  view,
+  filmstrip,
+  cards,
+}: {
+  view: View<"household">;
+  filmstrip: ReactNode;
+  cards: ReactNode;
+}) {
   const { data, meta } = view,
     { filters, wave, hhid } = data,
     search = useSearchParams(),
@@ -481,18 +491,6 @@ export function Household({ view }: { view: View<"household"> }) {
     };
   return (
     <>
-      <div className="breadcrumbs">
-        <Link href={href("/", params)}>
-          Back to overview
-        </Link>
-      </div>
-      <Heading
-        eyebrow={`Household snapshot · wave ${wave}`}
-        title={`Household ${hhid}`}
-      >
-        This ID identifies a household within one wave. Follow people to explore
-        continuity.
-      </Heading>
       <Stats
         items={[
           ["Resident roster entries", number(data.resident_count)],
@@ -505,21 +503,10 @@ export function Household({ view }: { view: View<"household"> }) {
           ],
         ]}
       />
-      <h2>Family structure</h2>
+      {filmstrip}
       <FamilyLegend />
-      <FamilyDiagram
-        layout={data.layout}
-        family={data.family}
-        urls={Object.fromEntries(
-          data.family.nodes
-            .filter((node) => node.indexed)
-            .map((node) => [
-              String(node.pid),
-              href(`/people/${node.pid}`, params, personContext),
-            ]),
-        )}
-      />
       <FamilyEvidence family={data.family} />
+      {cards}
       <section>
         <div className="section-heading">
           <h2>Household members</h2>

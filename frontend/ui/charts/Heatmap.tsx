@@ -20,7 +20,8 @@ const BASIS_CAPTIONS: Record<Basis, string> = {
 // A crosstab as a heatmap table: the sequential ramp on the chosen percentage
 // basis, the count and % in each cell, muted totals, a sticky first column and
 // horizontal scroll inside its container, never the page. The basis is a link
-// (basisHref), so the URL holds it.
+// (basisHref), so the URL holds it. With cellHref each cell is a link, for
+// example to the people it counts; cells are many, so they don't prefetch.
 export function Heatmap({
   rowLabel,
   colLabel,

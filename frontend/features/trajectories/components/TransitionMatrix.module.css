@@ -1,0 +1,10 @@
+.matrix {
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+}
+.pair {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+}

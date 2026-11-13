@@ -46,6 +46,8 @@ export const metadataSchema = z
     household_modules: z.array(moduleSchema),
     states: z.array(stateSchema),
     state_labels: z.record(stateSchema, z.string()),
+    // Labels of the trajectory special states (*missing, *deceased, *no_evidence).
+    trajectory_states: textMap,
     outcome_labels: z.record(z.string(), textMap),
     coverage: z.array(z.tuple([waveSchema, z.number(), z.number()])),
   })
@@ -75,7 +77,7 @@ const fieldValueSchema = z.object({
   variable_id: z.string(),
   value: z.string(),
 });
-const cardSchema = indicatorSchema
+export const cardSchema = indicatorSchema
   .omit({ indicator: true, variable: true })
   .extend({ indicator_id: z.string(), variable_id: z.string().nullable() });
 const readingSchema = z.union([
@@ -97,12 +99,12 @@ const index = z.number().int().nonnegative();
 const linkSchema = familySchema.shape.links.element
   .omit({ evidence: true })
   .extend({ evidence: z.array(index) });
-const tablesSchema = z.object({
+export const tablesSchema = z.object({
   nodes: familySchema.shape.nodes,
   readings: z.array(readingSchema),
   links: z.array(linkSchema),
 });
-const familyRefSchema = z.object({
+export const familyRefSchema = z.object({
   nodes: z.array(index),
   links: z.array(index),
   readings: z.array(index),
@@ -219,7 +221,7 @@ function entry<T>(values: ReadonlyArray<T>, position: number, name: string): T {
     throw new Error(`Invalid ${name} reference ${position}.`);
   return value;
 }
-function familyTables(catalog: Metadata, tables: z.infer<typeof tablesSchema>) {
+export function familyTables(catalog: Metadata, tables: z.infer<typeof tablesSchema>) {
   const readings = tables.readings.map((reading) => {
     if (reading.variable_id === null)
       return {
@@ -244,7 +246,7 @@ function familyTables(catalog: Metadata, tables: z.infer<typeof tablesSchema>) {
   }));
   return { nodes: tables.nodes, readings, links };
 }
-function familyFor(
+export function familyFor(
   tables: ReturnType<typeof familyTables>,
   ref: z.infer<typeof familyRefSchema>,
 ): Family {

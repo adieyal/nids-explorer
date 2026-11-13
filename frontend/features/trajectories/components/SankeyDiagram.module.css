@@ -1,0 +1,152 @@
+.sankey {
+  display: grid;
+  gap: var(--space-4);
+  margin: 0;
+  min-width: 0;
+}
+/* Bars and flows alternate: bar, flow, bar, flow, bar, flow, bar. Bars keep a
+   fixed width; the flows take the rest, so the chart always fits its panel. */
+.chart {
+  --bar: 56px;
+  display: grid;
+  grid-template-columns:
+    var(--bar) minmax(0, 1fr) var(--bar) minmax(0, 1fr)
+    var(--bar) minmax(0, 1fr) var(--bar);
+  grid-template-rows: auto var(--plot-height);
+  row-gap: var(--space-2);
+  min-width: 0;
+}
+@media (max-width: 600px) {
+  .chart {
+    --bar: 40px;
+  }
+}
+.head {
+  grid-row: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-semibold);
+}
+.baseline {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-regular);
+}
+.bar {
+  grid-row: 2;
+  position: relative;
+}
+.segment {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 2px;
+  text-decoration: none;
+  outline-offset: 1px;
+}
+.segment:focus-visible {
+  outline: 3px solid var(--focus);
+  z-index: 1;
+}
+.segment:hover {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.segment[data-swatch="missing"] {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--missing) 0 2px,
+    var(--surface) 2px 4px
+  );
+}
+.segment[data-swatch="deceased"] {
+  background:
+    repeating-linear-gradient(45deg, var(--deceased) 0 1.5px, transparent 1.5px 4px),
+    repeating-linear-gradient(-45deg, var(--deceased) 0 1.5px, var(--surface) 1.5px 4px);
+}
+.segment[data-swatch="no_evidence"] {
+  background: var(--surface);
+  box-shadow: inset 0 0 0 1px var(--missing);
+}
+.value {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.count {
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+@media (max-width: 600px) {
+  .count {
+    display: none;
+  }
+}
+/* Text on a hatch or a hollow mark sits on a solid chip so it stays legible. */
+.segment:not([data-swatch="slot"]) .value {
+  padding: 0 3px;
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.flows {
+  grid-row: 2;
+  display: block;
+  width: 100%;
+  height: var(--plot-height);
+  overflow: visible;
+}
+.flow path {
+  fill-opacity: 0.35;
+  transition: fill-opacity 0.1s;
+}
+.flow[data-kind="no_evidence"] path {
+  fill-opacity: 0.15;
+}
+.flow:hover path,
+.flow:focus-visible path {
+  fill-opacity: 0.75;
+}
+.flow:focus-visible {
+  outline: none;
+}
+.flow:focus-visible path {
+  stroke: var(--focus);
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+/* With a people selection, everything else recedes. */
+.chart[data-selection] .flow:not([data-selected]) path {
+  fill-opacity: 0.18;
+}
+.chart[data-selection] .segment:not([data-selected]) {
+  opacity: 0.7;
+}
+.flow[data-selected] path {
+  fill-opacity: 0.85;
+}
+.segment[data-selected] {
+  box-shadow: inset 0 0 0 2px var(--ink);
+  opacity: 1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .flow path {
+    transition: none;
+  }
+}
+.tables {
+  display: grid;
+  gap: var(--space-4);
+}

@@ -20,6 +20,7 @@ export {
   formatExpression,
   formatFilters,
   parseExpression,
+  parseFilter,
   parseFilters,
   type And,
   type Condition,
