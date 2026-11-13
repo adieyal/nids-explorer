@@ -16,11 +16,10 @@ export async function loadPage<K extends Page["page"]>(
   page: K,
   path: string,
   search: URLSearchParams,
-  cookie: string,
 ): Promise<View<K>> {
   const query = search.size ? `?${search}` : "";
   const [wire, catalog] = await Promise.all([
-    backendJson(path + query, wirePageSchema, { cache: "no-store" }, cookie),
+    backendJson(path + query, wirePageSchema, { cache: "no-store" }),
     readCatalogue(),
   ]).catch((error: unknown) => {
     if (

@@ -56,13 +56,11 @@ export async function loadFilmstrip(
   hhid: number,
   residents: string,
   catalog: Metadata,
-  cookie: string,
 ): Promise<Frame[]> {
   const wire = await backendJson(
     `/households/${wave}/${hhid}/filmstrip?residents=${encodeURIComponent(residents)}`,
     filmstripSchema,
     { cache: "no-store" },
-    cookie,
   );
   return hydrateFilmstrip(wire, catalog);
 }
@@ -91,21 +89,22 @@ export type HouseholdCards = { domain: string; cards: ConceptCardData[] };
 export type CardConcept = { key: string; title: string; unit: string; note: string };
 
 // The household concepts of `domain` (the API's default domain when null) as
-// cards, compared with the households of the cohort.
+// cards, compared with the households of `cohort` (everyone when null).
 export async function loadHouseholdCards(
   wave: number,
   hhid: number,
   domain: string | null,
   concepts: CardConcept[],
   catalog: Metadata,
-  cookie: string,
+  cohort: string | null,
 ): Promise<HouseholdCards> {
-  const query = domain ? `?domain=${encodeURIComponent(domain)}` : "";
+  const query = new URLSearchParams();
+  if (domain) query.set("domain", domain);
+  if (cohort) query.set("cohort", cohort);
   const wire = await backendJson(
-    `/households/${wave}/${hhid}/cards${query}`,
+    `/households/${wave}/${hhid}/cards${query.size ? `?${query}` : ""}`,
     householdCardsSchema,
     { cache: "no-store" },
-    cookie,
   );
   return hydrateCards(wire, concepts, catalog);
 }

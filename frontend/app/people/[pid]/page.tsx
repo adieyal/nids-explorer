@@ -1,11 +1,12 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { PersonProfile } from "@/components/person";
+import { CohortProblem, loadScope } from "@/features/cohorts";
 import { listConcepts } from "@/features/concepts";
 import { filterConcepts } from "@/features/filters";
 import { loadTimeline } from "@/features/people";
 import { loadPage, searchOf, viewError } from "@/lib/page";
-import { ErrorState } from "@/ui";
+import { readScope } from "@/lib/scope";
+import { ErrorState, PageHeader } from "@/ui";
 
 type Props = {
   params: Promise<{ pid: string }>;
@@ -17,16 +18,22 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 // The person page and its timeline are fetched in parallel; either one's 404
-// renders the not-found page.
+// renders the not-found page. The cohort in scope is the population the
+// cards compare with; a missing or invalid one is shown as such first.
 export default async function PersonPage({ params, searchParams }: Props) {
   const { pid } = await params,
     search = searchOf(await searchParams),
-    cookie = (await headers()).get("cookie") ?? "";
+    scope = await loadScope(readScope(search));
+  if (scope.problem)
+    return (
+      <>
+        <PageHeader breadcrumbs={[{ label: "Overview", href: "/" }]} title={`Person ${pid}`} />
+        <CohortProblem problem={scope.problem} path={`/people/${pid}`} search={search} />
+      </>
+    );
   const [view, timeline, concepts] = await Promise.all([
-    loadPage("person", `/people/${encodeURIComponent(pid)}`, search, cookie).catch(
-      viewError,
-    ),
-    loadTimeline(pid, search, cookie).catch(viewError),
+    loadPage("person", `/people/${encodeURIComponent(pid)}`, search).catch(viewError),
+    loadTimeline(pid, search).catch(viewError),
     listConcepts(),
   ]);
   const failed = (error: ReturnType<typeof viewError>) => (

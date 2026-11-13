@@ -209,6 +209,24 @@ export async function scopeCohort(
   };
 }
 
+// The cohorts a page's URL scope names, read before the page's data so that a
+// missing or invalid one is shown as such, whichever request would have hit
+// it first. `compare` also reads `vs`, for the pages whose endpoints compare.
+export async function loadScope(
+  scope: { cohort: string | null; vs: string | null },
+  { compare = false }: { compare?: boolean } = {},
+): Promise<{
+  cohort: CohortDetail | null;
+  vs: CohortDetail | null;
+  problem: CohortProblemInfo | null;
+}> {
+  const [a, b] = await Promise.all([
+    scopeCohort(scope.cohort),
+    scopeCohort(compare ? scope.vs : null),
+  ]);
+  return { cohort: a.cohort, vs: b.cohort, problem: a.problem ?? b.problem };
+}
+
 // What a Server Action reports back to its form.
 export type ActionState =
   | { status: "idle" }

@@ -3,6 +3,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { use, useState } from "react";
 import { ConceptPicker, type FilterConcept } from "@/features/filters";
 import { href } from "@/lib/api";
+import { readScope, withScope } from "@/lib/scope";
 import { Button } from "@/ui";
 import type { ChartResult } from "../api";
 import { chartTexts, dataText, parseChart, withCharts } from "../params";
@@ -34,7 +35,8 @@ export function ChartGrid({
     initial = use(charts),
     [adding, setAdding] = useState(false),
     texts = chartTexts(search),
-    selection = new URLSearchParams({ wave: String(wave) });
+    // An edited chart is fetched over the same cohort scope as the view.
+    selection = withScope(new URLSearchParams({ wave: String(wave) }), readScope(search));
   for (const text of filters) selection.append("f", text);
   // Adding, splitting or removing a chart changes only the URL (no server
   // render); the edited card fetches its own chart.

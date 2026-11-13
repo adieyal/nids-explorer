@@ -1,19 +1,35 @@
+import { href } from "@/lib/api";
+import { COHORT, VERSUS, readScope } from "@/lib/scope";
 import { Button } from "@/ui";
 import type { CohortProblemInfo } from "../api";
 import styles from "./Cohorts.module.css";
 
+// The page `path` with `search`, without the cohort the problem names (the
+// active one or the compared one), back on the first page.
+function clearHref(problem: CohortProblemInfo, path: string, search: URLSearchParams) {
+  const id = problem.code === "cohort_not_found" ? problem.id : problem.cohort.id,
+    scope = readScope(search),
+    query = new URLSearchParams(search);
+  query.delete(scope.vs === id && scope.cohort !== id ? VERSUS : COHORT);
+  for (const name of ["page", "at"]) query.delete(name);
+  return href(path, query);
+}
+
 // What a cohort-scoped view shows instead of its data when its cohort does not
 // exist (404) or its rule no longer validates (409): never the entire dataset
 // (ADR 0009). The repair panel lists the issues and links to the editor and the
-// versions. `clearHref` is the same page without the cohort, when the caller
-// has one.
+// versions. Given the page's `path` and `search`, it also offers the same page
+// without that cohort.
 export function CohortProblem({
   problem,
-  clearHref,
+  path,
+  search,
 }: {
   problem: CohortProblemInfo;
-  clearHref?: string;
+  path?: string;
+  search?: URLSearchParams;
 }) {
+  const clear = path && search ? clearHref(problem, path, search) : undefined;
   if (problem.code === "cohort_not_found")
     return (
       <section className={styles.problem} role="alert" aria-labelledby="cohort-problem">
@@ -23,7 +39,7 @@ export function CohortProblem({
           deleted or never saved. Nothing is shown in its place.
         </p>
         <div className={styles.actions}>
-          {clearHref && <Button href={clearHref}>Show the entire dataset</Button>}
+          {clear && <Button href={clear}>Leave this cohort out</Button>}
           <Button href="/cohorts" variant="ghost">
             Saved cohorts
           </Button>
@@ -56,9 +72,9 @@ export function CohortProblem({
           Repair the rule
         </Button>
         <Button href={`${detail}#versions`}>Versions</Button>
-        {clearHref && (
-          <Button href={clearHref} variant="ghost">
-            Show the entire dataset
+        {clear && (
+          <Button href={clear} variant="ghost">
+            Leave this cohort out
           </Button>
         )}
       </div>

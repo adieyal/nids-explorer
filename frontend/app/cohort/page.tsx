@@ -1,7 +1,6 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
-import { CohortProblem, scopeCohort } from "@/features/cohorts";
+import { CohortProblem, loadScope } from "@/features/cohorts";
 import { listConcepts } from "@/features/concepts";
 import {
   FilterSummary,
@@ -33,7 +32,7 @@ import {
 } from "@/features/trajectories";
 import { searchOf, viewError } from "@/lib/page";
 import { readCatalogue } from "@/lib/protocol";
-import { readScope, withScope } from "@/lib/scope";
+import { readScope } from "@/lib/scope";
 import {
   Button,
   Chip,
@@ -81,30 +80,25 @@ function saveQuery(wave: number, filters: readonly string[]) {
 // is fetched and rendered on the server; every control is a URL change.
 export default async function CohortPage({ searchParams }: Props) {
   const search = searchOf(await searchParams),
-    cookie = (await headers()).get("cookie") ?? "",
     params = readTrajectoryParams(search),
-    concept = params.t?.concept ?? DEFAULT_CONCEPT,
-    scope = readScope(search);
+    concept = params.t?.concept ?? DEFAULT_CONCEPT;
   // A cohort that does not exist or no longer validates is shown as such,
-  // never replaced by the entire dataset (ADR 0009).
-  const active = await scopeCohort(scope.cohort);
-  if (active.problem) {
-    const clear = withScope(search, { ...scope, cohort: null });
-    for (const name of ["at", "page"]) clear.delete(name);
+  // never replaced by the entire dataset (ADR 0009). Trajectories compare.
+  const active = await loadScope(readScope(search), { compare: true });
+  if (active.problem)
     return (
       <>
         <PageHeader
           breadcrumbs={[{ label: "Overview", href: "/" }, { label: "Cohort over time" }]}
           title="Cohort over time"
         />
-        <CohortProblem problem={active.problem} clearHref={`/cohort?${clear}`} />
+        <CohortProblem problem={active.problem} path="/cohort" search={search} />
       </>
     );
-  }
   const [trajectory, people, catalog, concepts, title] = await Promise.all([
-    attempt(loadTrajectory(search, params.view, params, cookie)),
+    attempt(loadTrajectory(search, params.view, params)),
     params.at.length
-      ? attempt(loadPeople(search, { at: params.at, pid: null, page: params.page }, cookie))
+      ? attempt(loadPeople(search, { at: params.at, pid: null, page: params.page }))
       : null,
     readCatalogue(),
     listConcepts(),

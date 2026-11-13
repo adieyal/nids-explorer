@@ -67,21 +67,15 @@ async function backendRequest(path: string, init: RequestInit): Promise<unknown>
   return body;
 }
 
-// Fetches a JSON endpoint and parses it with `schema`. `cookie` forwards the
-// browser's cookies, so the saved cohort applies.
+// Fetches a JSON endpoint and parses it with `schema`. The cohort scope is
+// part of `path`'s query, like any other parameter (ADR 0010).
 export async function backendJson<T extends z.ZodType>(
   path: string,
   schema: T,
   init: RequestInit = { cache: "no-store" },
-  cookie = "",
 ): Promise<z.output<T>> {
   return schema.parse(
-    await backendRequest(path, {
-      ...init,
-      headers: cookie
-        ? { Accept: "application/json", Cookie: cookie }
-        : { Accept: "application/json" },
-    }),
+    await backendRequest(path, { ...init, headers: { Accept: "application/json" } }),
   );
 }
 

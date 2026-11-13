@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { HouseholdStory } from "@/components/households";
+import { CohortProblem, loadScope } from "@/features/cohorts";
 import { loadPage, searchOf, viewError } from "@/lib/page";
-import { ErrorState } from "@/ui";
+import { readScope } from "@/lib/scope";
+import { ErrorState, PageHeader } from "@/ui";
 
 type Props = {
   params: Promise<{ pid: string }>;
@@ -19,13 +20,18 @@ export default async function PersonHouseholdsPage({
   params,
   searchParams,
 }: Props) {
-  const { pid } = await params;
-  const view = await loadPage(
-    "person_households",
-    `/people/${encodeURIComponent(pid)}/households`,
-    searchOf(await searchParams),
-    (await headers()).get("cookie") ?? "",
-  ).catch(viewError);
+  const { pid } = await params,
+    search = searchOf(await searchParams),
+    path = `/people/${encodeURIComponent(pid)}/households`,
+    scope = await loadScope(readScope(search));
+  if (scope.problem)
+    return (
+      <>
+        <PageHeader title="Households across waves" />
+        <CohortProblem problem={scope.problem} path={path} search={search} />
+      </>
+    );
+  const view = await loadPage("person_households", path, search).catch(viewError);
   if (!("page" in view))
     return (
       <ErrorState

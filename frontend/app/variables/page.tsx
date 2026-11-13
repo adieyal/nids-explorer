@@ -1,8 +1,9 @@
-import { headers } from "next/headers";
 import Variables, { type VariableColumn } from "@/components/variables";
+import { CohortProblem, loadScope } from "@/features/cohorts";
 import type { View } from "@/lib/api";
 import { loadPage, searchOf, viewError } from "@/lib/page";
-import { ErrorState } from "@/ui";
+import { readScope } from "@/lib/scope";
+import { ErrorState, PageHeader } from "@/ui";
 
 type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
@@ -35,13 +36,22 @@ function group(records: View<"variables">["data"]["records"]): VariableColumn[] 
 
 export default async function VariablesPage({ searchParams }: Props) {
   const search = searchOf(await searchParams),
-    cookie = (await headers()).get("cookie") ?? "",
     page = Math.max(1, Number(search.get("page")) || 1),
     backendPage = (number: number) => {
       const query = new URLSearchParams(search);
       query.set("page", String(number));
-      return loadPage("variables", "/variables", query, cookie);
+      return loadPage("variables", "/variables", query);
     };
+  // The API resolves the cohort in scope on every request, so a missing or
+  // invalid one is shown as such here too.
+  const scope = await loadScope(readScope(search));
+  if (scope.problem)
+    return (
+      <>
+        <PageHeader title="Variables" />
+        <CohortProblem problem={scope.problem} path="/variables" search={search} />
+      </>
+    );
   const first = await backendPage(1).catch(viewError);
   if (!("page" in first))
     return (

@@ -9,6 +9,7 @@ export {
   scopeCohort,
   getCohort,
   listCohorts,
+  loadScope,
   type CohortDetail,
   type CohortProblemInfo,
   type CohortSummary,

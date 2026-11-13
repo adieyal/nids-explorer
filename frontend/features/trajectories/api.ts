@@ -92,13 +92,12 @@ export type LoadedTrajectory =
   | { view: "matrix"; data: MatrixTrajectory }
   | { view: "dots"; data: DotsTrajectory };
 
-// The trajectory for the cohort page URL `search` in `view`. `cookie` carries
-// the saved cohort.
+// The trajectory for the cohort page URL `search` (whose query carries the
+// cohort scope) in `view`.
 export async function loadTrajectory(
   search: URLSearchParams,
   view: TrajectoryView,
   matrix: { from: number | null; to: number | null },
-  cookie: string,
 ): Promise<LoadedTrajectory> {
   const query = backendQuery(search);
   query.set("view", view);
@@ -110,11 +109,11 @@ export async function loadTrajectory(
     init = { cache: "no-store" } as const;
   switch (view) {
     case "sankey":
-      return { view, data: await backendJson(path, sankeySchema, init, cookie) };
+      return { view, data: await backendJson(path, sankeySchema, init) };
     case "matrix":
-      return { view, data: await backendJson(path, matrixSchema, init, cookie) };
+      return { view, data: await backendJson(path, matrixSchema, init) };
     case "dots":
-      return { view, data: await backendJson(path, dotsSchema, init, cookie) };
+      return { view, data: await backendJson(path, dotsSchema, init) };
   }
 }
 
@@ -122,7 +121,6 @@ export async function loadTrajectory(
 export async function loadPeople(
   search: URLSearchParams,
   selection: { at: At[]; pid: number | null; page: number },
-  cookie: string,
 ): Promise<TrajectoryPeople> {
   const query = backendQuery(search);
   for (const at of selection.at) query.append("at", formatAt(at));
@@ -132,12 +130,11 @@ export async function loadPeople(
     `/trajectories/people?${query}`,
     peopleSchema,
     { cache: "no-store" },
-    cookie,
   );
 }
 
 // The CSV of every cohort member's state in every wave, through the /api
-// rewrite so the browser downloads it with its cookies.
+// rewrite, for the URL's cohort scope.
 export function exportHref(search: URLSearchParams): string {
   return `/api/trajectories.csv?${backendQuery(search)}`;
 }
