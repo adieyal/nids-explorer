@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Collection
 from typing import Protocol
 
+from ..domain.automatic import RawVariable
 from ..domain.model import Concept, SourceVariable, SurveyModule
 from ..domain.plan import ConceptValue, ValuePlan
 
@@ -24,4 +25,15 @@ class ConceptValues(Protocol):
         `persons` restricts it to those people, or, for a household concept, to their households in the plan's wave
         (as linked in `person_wave`). None means everyone.
         """
+        ...
+
+
+class RawVariables(Protocol):
+    def variables(self) -> tuple[RawVariable, ...]:
+        """Every wave's dictionary entry for every column a concept can read (one its module's table holds as numbers),
+        ordered by module, column and wave."""
+        ...
+
+    def observed(self, module: SurveyModule, column: str, wave: int, limit: int) -> tuple[float, ...]:
+        """Up to `limit` distinct non-blank values of the column among the module's records in `wave`."""
         ...

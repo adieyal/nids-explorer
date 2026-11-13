@@ -110,9 +110,37 @@
       "text": "a1_b:s_2",
       "canonical": "a1_b:s_2",
       "filter": { "kind": "in", "concept": "a1_b", "states": ["s_2"], "at": "view" }
+    },
+    {
+      "text": "adult.a_marstt:1,2",
+      "canonical": "adult.a_marstt:1,2",
+      "filter": { "kind": "in", "concept": "adult.a_marstt", "states": ["1", "2"], "at": "view" }
+    },
+    {
+      "text": "adult.a_marstt:-2,0,15@3",
+      "canonical": "adult.a_marstt:-2,0,15@3",
+      "filter": { "kind": "in", "concept": "adult.a_marstt", "states": ["-2", "0", "15"], "at": 3 }
+    },
+    {
+      "text": "household_derived.hhincome:..<5000.50@2",
+      "canonical": "household_derived.hhincome:..<5000.5@2",
+      "filter": { "kind": "range", "concept": "household_derived.hhincome", "minimum": null, "maximum": 5000.5, "upperInclusive": false, "at": 2 }
+    },
+    {
+      "text": "adult.a_marstt:missing(missing_code)",
+      "canonical": "adult.a_marstt:missing(missing_code)",
+      "filter": { "kind": "missing", "concept": "adult.a_marstt", "reasons": ["missing_code"], "at": "view" }
     }
   ],
   "invalid": [
+    { "text": "adult.:1", "fragment": "adult." },
+    { "text": ".a_marstt:1", "fragment": ".a_marstt" },
+    { "text": "adult.a_marstt.x:1", "fragment": "adult.a_marstt.x" },
+    { "text": "adult.A_marstt:1", "fragment": "adult.A_marstt" },
+    { "text": "adult.a_marstt:01", "fragment": "01" },
+    { "text": "adult.a_marstt:-0", "fragment": "-0" },
+    { "text": "adult.a_marstt:1.5", "fragment": "1.5" },
+    { "text": "adult.a_marstt:missing(1)", "fragment": "1" },
     { "text": "employment_status", "fragment": "employment_status" },
     { "text": "", "fragment": "" },
     { "text": "Age:13..19", "fragment": "Age" },

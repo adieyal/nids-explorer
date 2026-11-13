@@ -16,6 +16,7 @@ from explorer.modules.concepts import (
     FrozenMap,
     Issue,
     Kind,
+    RawVariable,
     Severity,
     Source,
     SourceVariable,
@@ -95,13 +96,24 @@ class FakeValues:
         return (ConceptValue(1, plan.wave, 4.0, 'divorced_separated', None, plan.sources[0]),)
 
 
+class NoRawVariables:
+    def variables(self) -> tuple[RawVariable, ...]:
+        return ()
+
+    def observed(self, module: SurveyModule, column: str, wave: int, limit: int) -> tuple[float, ...]:
+        raise AssertionError('no column is observed')
+
+
 def entry(wave: int, item: Source, codes: dict[int, str] = LABELS) -> SourceVariable:
     return SourceVariable(wave, item.module, item.column, codes)
 
 
 def facade(*concepts: Concept, variables: tuple[SourceVariable, ...] = ()) -> ConceptsFacade:
     return ConceptsFacade.from_ports(
-        concepts=FakeConcepts(*concepts), catalogue=FakeCatalogue(*variables), values=FakeValues()
+        concepts=FakeConcepts(*concepts),
+        catalogue=FakeCatalogue(*variables),
+        values=FakeValues(),
+        raw=NoRawVariables(),
     )
 
 
@@ -248,7 +260,10 @@ class FacadeTests(unittest.TestCase):
     def test_validate_requests_only_bound_columns(self) -> None:
         catalogue = FakeCatalogue()
         ConceptsFacade.from_ports(
-            concepts=FakeConcepts(marital(binding((1,), ADULT, DERIVED))), catalogue=catalogue, values=FakeValues()
+            concepts=FakeConcepts(marital(binding((1,), ADULT, DERIVED))),
+            catalogue=catalogue,
+            values=FakeValues(),
+            raw=NoRawVariables(),
         ).validate()
         self.assertEqual(
             catalogue.requested,
@@ -271,7 +286,10 @@ class FacadeTests(unittest.TestCase):
     def test_values_execute_the_plan_and_skip_uncollected_waves(self) -> None:
         values = FakeValues()
         concepts = ConceptsFacade.from_ports(
-            concepts=FakeConcepts(marital(binding((1,), DERIVED, ADULT))), catalogue=FakeCatalogue(), values=values
+            concepts=FakeConcepts(marital(binding((1,), DERIVED, ADULT))),
+            catalogue=FakeCatalogue(),
+            values=values,
+            raw=NoRawVariables(),
         )
         (row,) = concepts.values('marital_status', 1, frozenset({1}))
         self.assertEqual((row.state, row.group), ('divorced_separated', 'individual_derived'))

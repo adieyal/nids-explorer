@@ -2,6 +2,10 @@
 // explorer/modules/rules/domain/syntax.py exactly; both are tested against
 // tests/fixtures/filter_syntax_cases.json.
 //
+// `<concept>` is a curated key (`marital_status`) or an automatic one
+// (`adult.a_marstt`). State keys are words (`married`) or, for automatic
+// concepts, source codes (`1`, `-2`).
+//
 // `<expr>` is `s1,s2` (states), `a..b` (inclusive), `a..<b` (exclusive upper),
 // `..b`, `a..`, `..<b`, `missing` or `missing(r1,r2)`. Numbers are decimals and
 // may be negative; formatting writes them canonically.
@@ -34,6 +38,8 @@ export type IsMissing = {
 export type Filter = InStates | InRange | IsMissing;
 
 const KEY = /^[a-z][a-z0-9_]*$/;
+const CONCEPT = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$/;
+const STATE = /^([a-z][a-z0-9_]*|0|-?[1-9][0-9]*)$/;
 const NUMBER = /^-?[0-9]+(\.[0-9]+)?$/;
 const WAVE = /^[0-9]+$/;
 
@@ -53,7 +59,7 @@ export function parseFilter(text: string): Filter {
   const [concept, colon, rest] = partition(text, ":");
   if (!colon)
     throw new FilterSyntaxError(text, text, "expected '<concept>:<condition>'");
-  if (!KEY.test(concept))
+  if (!CONCEPT.test(concept))
     throw new FilterSyntaxError(
       text,
       concept,
@@ -83,12 +89,12 @@ export function parseFilter(text: string): Filter {
     return {
       kind: "missing",
       concept,
-      reasons: keys(text, listed, "missing reason"),
+      reasons: keys(text, listed, "missing reason", KEY),
       at,
     };
   }
   if (expr.includes("..")) return range(text, concept, expr, at);
-  return { kind: "in", concept, states: keys(text, expr, "state"), at };
+  return { kind: "in", concept, states: keys(text, expr, "state", STATE), at };
 }
 
 export function formatFilter(filter: Filter): string {
@@ -137,7 +143,12 @@ function partition(text: string, separator: string): [string, boolean, string] {
     : [text.slice(0, at), true, text.slice(at + separator.length)];
 }
 
-function keys(text: string, listed: string, what: string): string[] {
+function keys(
+  text: string,
+  listed: string,
+  what: string,
+  pattern: RegExp,
+): string[] {
   const values = listed.split(",");
   for (const value of values) {
     if (!value)
@@ -146,7 +157,7 @@ function keys(text: string, listed: string, what: string): string[] {
         listed,
         `the ${what} list '${listed}' has an empty entry`,
       );
-    if (!KEY.test(value))
+    if (!pattern.test(value))
       throw new FilterSyntaxError(
         text,
         value,

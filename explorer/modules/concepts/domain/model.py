@@ -35,6 +35,13 @@ class SurveyModule(StrEnum):
         return Entity.HOUSEHOLD if self in household else Entity.PERSON
 
 
+class Provenance(StrEnum):
+    """Curated concepts are harmonised by hand; automatic ones read one raw column as the survey labels it."""
+
+    CURATED = 'curated'
+    AUTOMATIC = 'automatic'
+
+
 class MissingReason(StrEnum):
     NOT_COLLECTED = 'not_collected'
     NO_RECORD = 'no_record'
@@ -108,6 +115,7 @@ class Concept:
     note: str
     states: tuple[State, ...]
     bindings: tuple[Binding, ...]
+    provenance: Provenance = Provenance.CURATED
 
 
 @dataclass(frozen=True)

@@ -81,6 +81,16 @@ def concept_metadata(concept: Concept, waves: tuple[int, ...]) -> ConceptMetadat
 
 
 @dataclass(frozen=True)
+class ConceptDetail(ConceptMetadata):
+    """Any concept, curated or automatic, as its catalogue entry plus where its definition comes from."""
+    provenance: str
+
+
+def concept_detail(concept: Concept, waves: tuple[int, ...]) -> ConceptDetail:
+    return ConceptDetail(**vars(concept_metadata(concept, waves)), provenance=concept.provenance.value)
+
+
+@dataclass(frozen=True)
 class DomainMetadata:
     title: str
     description: str

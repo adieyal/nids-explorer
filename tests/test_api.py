@@ -243,7 +243,7 @@ class ConceptEndpointTests(unittest.TestCase):
     def test_coverage_of_an_unknown_concept_is_a_json_404(self) -> None:
         response = self.client.get('/concepts/no_such_concept/coverage')
         self.assertEqual(response.status_code, 404)
-        self.assertEqual(response.get_json(), {'error': {'status': 404, 'message': "No curated concept is called 'no_such_concept'."}})
+        self.assertEqual(response.get_json(), {'error': {'status': 404, 'message': "No concept is called 'no_such_concept'."}})
 
     def test_lookup_rejects_absent_records_and_non_numeric_ids_readably(self) -> None:
         cases = {

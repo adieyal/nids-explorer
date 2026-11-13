@@ -1,8 +1,9 @@
 """Concepts: curated, wave-harmonised definitions of survey variables."""
 
-from .application.dtos import ValidationReport
+from .application.dtos import ConceptSummary, ValidationReport
 from .application.errors import ConceptDefinitionError, ConceptNotFound
-from .application.ports import ConceptRepository, ConceptValues, VariableCatalogue
+from .application.ports import ConceptRepository, ConceptValues, RawVariables, VariableCatalogue
+from .domain.automatic import RawVariable
 from .domain.model import (
     Binding,
     Concept,
@@ -10,6 +11,7 @@ from .domain.model import (
     FrozenMap,
     Kind,
     MissingReason,
+    Provenance,
     Source,
     SourceVariable,
     State,
@@ -25,6 +27,7 @@ __all__ = [
     'ConceptDefinitionError',
     'ConceptNotFound',
     'ConceptRepository',
+    'ConceptSummary',
     'ConceptValue',
     'ConceptValues',
     'ConceptsFacade',
@@ -33,6 +36,9 @@ __all__ = [
     'Issue',
     'Kind',
     'MissingReason',
+    'Provenance',
+    'RawVariable',
+    'RawVariables',
     'Severity',
     'Source',
     'SourceVariable',

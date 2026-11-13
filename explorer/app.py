@@ -23,7 +23,7 @@ from .family import household_family, family_svg
 from .api import CohortSummary, FamilySnapshot, RESIDENCY_VIEWS
 from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, StoryData, HouseholdData,
                        CohortData, VariablesData, SavedCohortsData, TrajectoryValues, FamilyTableBuilder,
-                       PredicateData, field_values, indicator_values, story_snapshots, variable_id)
+                       PredicateData, concept_detail, field_values, indicator_values, story_snapshots, variable_id)
 from .layout import family_layout
 from .composition import build_concepts, build_distributions, build_domains, build_rules, check_concepts, connect
 from .modules.concepts import ConceptNotFound
@@ -320,8 +320,23 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
         try:
             coverage = distributions.coverage(key)
         except ConceptNotFound:
-            abort(404,description=f'No curated concept is called {key!r}.')
+            abort(404,description=f'No concept is called {key!r}.')
         return app.json.response(key=key,waves=coverage)
+
+    @app.get('/concepts/search')
+    def concept_search() -> Response:
+        limit=positive_parameter('limit',20)
+        if limit>100:
+            abort(400,description='limit must be at most 100.')
+        return app.json.response(concepts.search(text_parameter('q'),limit))
+
+    @app.get('/concepts/<key>')
+    def concept(key: str) -> Response:
+        try:
+            found=concepts.get_concept(key)
+        except ConceptNotFound:
+            abort(404,description=f'No concept is called {key!r}.')
+        return app.json.response(concept_detail(found,concepts.bound_waves(key)))
 
     @lru_cache(maxsize=4)
     def saved_history(wave: int, texts: tuple[str, ...], members: tuple[int,...] | None) -> CohortHistory:
