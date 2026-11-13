@@ -18,6 +18,12 @@ export function formatNumber(n: number) {
   return grouped(n, 0, 0);
 }
 
+// A value that may have a fraction, up to `maxDigits` decimals:
+// formatDecimal(1500.25) === "1 500.25".
+export function formatDecimal(n: number, maxDigits = 6) {
+  return grouped(n, 0, maxDigits);
+}
+
 // A share in 0..1 as a percentage: formatPercent(0.328) === "32.8%".
 export function formatPercent(share: number, digits = 1) {
   return grouped(share * 100, digits, digits) + "%";

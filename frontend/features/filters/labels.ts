@@ -1,5 +1,6 @@
 import type { Concept } from "@/features/concepts";
 import { MISSING_REASON_LABELS, missingReasonSchema } from "@/lib/api";
+import { formatDecimal } from "@/ui/format";
 import type { Filter } from "./syntax";
 
 // What the filter controls need from a catalogue concept.
@@ -24,10 +25,8 @@ export function toFilterConcept({
   return { key, title, entity, kind, states };
 }
 
-const decimal = new Intl.NumberFormat("en-ZA", { maximumFractionDigits: 6 });
-
 export function formatValue(value: number, concept: FilterConcept | undefined) {
-  return (concept?.kind === "money" ? "R" : "") + decimal.format(value);
+  return (concept?.kind === "money" ? "R" : "") + formatDecimal(value);
 }
 
 export function reasonLabel(reason: string) {

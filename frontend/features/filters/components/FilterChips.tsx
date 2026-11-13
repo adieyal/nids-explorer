@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { conceptEntry } from "@/features/concepts";
 import { useNavigate } from "@/features/shell";
 import { href, type Issue, type Predicate } from "@/lib/api";
+import { Chip } from "@/ui";
 import { filterLabel, toFilterConcept, type FilterConcept } from "../labels";
 import {
   ADD_FILTER,
@@ -350,5 +351,51 @@ export function FilterChips({
         </Link>
       )}
     </div>
+  );
+}
+
+// The filters as read-only chips with readable labels ("Age 13–19"), for pages
+// that show a selection without editing it. `texts` are the applied filters'
+// canonical texts; concepts outside the curated list are fetched by key.
+export function FilterSummary({
+  concepts,
+  texts,
+}: {
+  concepts: FilterConcept[];
+  texts: readonly string[];
+}) {
+  const [fetched, setFetched] = useState<Record<string, FilterConcept>>({}),
+    chips = texts.map(chipFor),
+    known = (key: string) =>
+      concepts.find((concept) => concept.key === key) ?? fetched[key],
+    wanted = chips
+      .flatMap((chip) => chip.filter?.concept ?? [])
+      .filter((key) => !known(key))
+      .join("\n");
+  useEffect(() => {
+    for (const key of wanted ? wanted.split("\n") : [])
+      conceptEntry(key).then(
+        (entry) =>
+          setFetched((all) => ({ ...all, [key]: toFilterConcept(entry) })),
+        // An unreadable concept keeps its key as the label.
+        () => undefined,
+      );
+  }, [wanted]);
+  if (!chips.length)
+    return <p className={styles.hint}>No filters: everyone in the cohort.</p>;
+  return (
+    <ul className={styles.summary} aria-label="Cohort filters">
+      {chips.map((chip, index) => (
+        <li key={index}>
+          <Chip
+            label={
+              chip.filter
+                ? filterLabel(chip.filter, known(chip.filter.concept))
+                : chip.text
+            }
+          />
+        </li>
+      ))}
+    </ul>
   );
 }

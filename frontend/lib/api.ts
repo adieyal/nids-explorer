@@ -477,6 +477,7 @@ export class RequestError extends Error {
   constructor(
     message: string,
     readonly issues: Issue[],
+    readonly status: number,
   ) {
     super(message);
     this.name = "RequestError";
@@ -499,6 +500,7 @@ export async function jsonRequest(
         ? error.data.error.message
         : `Request failed (${response.status})`,
       issues.success ? issues.data.issues : [],
+      response.status,
     );
   }
   return value;

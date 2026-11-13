@@ -154,23 +154,6 @@ code {
   white-space: nowrap;
   border: 0;
 }
-main {
-  max-width: 1280px;
-  margin: auto;
-  padding: 32px 32px 76px;
-  outline: 0;
-}
-footer {
-  max-width: 1280px;
-  padding: 25px 32px;
-  margin: auto;
-  border-top: 1px solid var(--line);
-  display: flex;
-  justify-content: space-between;
-  gap: 24px;
-  color: var(--muted);
-  font-size: var(--text-xs);
-}
 .page-heading {
   display: flex;
   justify-content: space-between;
@@ -777,9 +760,6 @@ tbody tr:hover {
   :root {
     font-size: 14px;
   }
-  main {
-    padding: 28px 18px 50px;
-  }
   .page-heading {
     align-items: flex-start;
     flex-direction: column;
@@ -923,11 +903,6 @@ tbody tr:hover {
   }
   .family-strip {
     gap: 14px;
-  }
-  footer {
-    padding: 23px 18px;
-    flex-direction: column;
-    gap: 8px;
   }
   .empty {
     padding: 25px;
@@ -1955,21 +1930,11 @@ tbody tr:hover {
 .codes > div {
   display: contents;
 }
-.loading-line {
-  height: 3px;
-  background: linear-gradient(90deg, transparent, #17634f, transparent);
-  animation: loading 1s infinite;
-}
 .page-error {
   padding: 30px;
   border: 1px solid #ba7848;
   border-radius: 10px;
   background: #fff8ed;
-}
-.fetch-status {
-  min-height: 24px;
-  color: var(--muted);
-  font-size: 0.8rem;
 }
 .dot-caption {
   min-height: 24px;
@@ -1992,19 +1957,6 @@ tbody tr:hover {
 .cohort-stack > a > span {
   display: block;
   text-align: center;
-}
-@keyframes loading {
-  from {
-    opacity: 0.3;
-  }
-  to {
-    opacity: 1;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .loading-line {
-    animation: none;
-  }
 }
 @media (max-width: 650px) {
   .page-heading > .button {

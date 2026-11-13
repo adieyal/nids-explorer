@@ -15,8 +15,8 @@
   list-style: none;
 }
 .chip {
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 .chip[data-problem="true"] {
@@ -33,29 +33,29 @@
   min-height: 36px;
   padding: var(--space-2) var(--space-3);
   border: 0;
-  border-radius: var(--radius) 0 0 var(--radius);
+  border-radius: var(--radius-md) 0 0 var(--radius-md);
   background: transparent;
   color: var(--ink);
   font-size: var(--text-sm);
-  font-weight: 600;
+  font-weight: var(--weight-semibold);
   text-align: left;
   white-space: normal;
 }
 button.chipLabel:hover {
-  background: var(--wash);
+  background: var(--accent-wash);
 }
 .remove {
   min-height: 36px;
   padding: 0 var(--space-3);
   border: 0;
   border-left: 1px solid var(--line);
-  border-radius: 0 var(--radius) var(--radius) 0;
+  border-radius: 0 var(--radius-md) var(--radius-md) 0;
   background: transparent;
-  color: var(--muted);
+  color: var(--ink-2);
   font-size: var(--text-lg);
 }
 .remove:hover {
-  background: var(--wash);
+  background: var(--accent-wash);
   color: var(--danger);
 }
 .problem,
@@ -74,7 +74,7 @@ button.chipLabel:hover {
   margin: 0;
   padding: var(--space-2) var(--space-3);
   border: 1px solid var(--danger);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   color: var(--danger);
   font-size: var(--text-xs);
   list-style: none;
@@ -84,10 +84,10 @@ button.chipLabel:hover {
   min-height: 36px;
   background: transparent;
   color: var(--accent);
-  border-color: var(--line-strong);
+  border-color: var(--control-border);
 }
 .add:hover {
-  background: var(--wash);
+  background: var(--accent-wash);
 }
 .clear {
   font-size: var(--text-sm);
@@ -102,8 +102,8 @@ button.chipLabel:hover {
   border-top: 1px solid var(--line);
 }
 .picker {
-  border: 1px solid var(--line-strong);
-  border-radius: var(--radius);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
 .editor fieldset {
@@ -117,7 +117,7 @@ button.chipLabel:hover {
 .editor legend {
   margin-bottom: var(--space-1);
   font-size: var(--text-sm);
-  font-weight: 650;
+  font-weight: var(--weight-semibold);
 }
 .mode label,
 .options label,
@@ -125,7 +125,7 @@ button.chipLabel:hover {
   flex-direction: row;
   align-items: center;
   gap: var(--space-2);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
 }
 .mode input,
 .options input,
@@ -151,7 +151,7 @@ button.chipLabel:hover {
 }
 .hint {
   margin: 0;
-  color: var(--muted);
+  color: var(--ink-2);
   font-size: var(--text-xs);
 }
 .done {
@@ -162,7 +162,7 @@ button.chipLabel:hover {
 
 .picker section h3 {
   margin: 0 0 var(--space-1);
-  color: var(--muted);
+  color: var(--ink-2);
   font-size: var(--text-xs);
   letter-spacing: 0.06em;
   text-transform: uppercase;
@@ -182,15 +182,15 @@ button.chipLabel:hover {
   border: 0;
   background: transparent;
   color: var(--ink);
-  font-weight: 500;
+  font-weight: var(--weight-medium);
   text-align: left;
   white-space: normal;
 }
 .picker li button:hover {
-  background: var(--wash);
+  background: var(--accent-wash);
 }
 .picker li small {
-  color: var(--muted);
+  color: var(--ink-2);
   font-size: var(--text-xs);
 }
 /* An automatic concept's key and badge, under its title: titles repeat across
@@ -200,9 +200,9 @@ button.chipLabel:hover {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1);
-  color: var(--muted);
+  color: var(--ink-2);
   font-size: var(--text-xs);
-  font-weight: 400;
+  font-weight: var(--weight-regular);
 }
 .automatic code {
   overflow-wrap: anywhere;
@@ -210,7 +210,17 @@ button.chipLabel:hover {
 .badge {
   padding: 0 var(--space-1);
   border: 1px solid var(--focus);
-  border-radius: var(--radius-control);
+  border-radius: var(--radius-sm);
   color: var(--focus);
   white-space: nowrap;
+}
+
+/* Read-only chips (FilterSummary). */
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }

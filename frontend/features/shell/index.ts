@@ -1,3 +1,4 @@
+export { RailSummary } from "./components/RailSummary";
 export { Shell } from "./components/Shell";
 export {
   ShellSidebar,

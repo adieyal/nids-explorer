@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ChartGrid, type ChartResult } from "@/features/charts";
 import { FilterChips, selectionQuery, type FilterConcept } from "@/features/filters";
-import { ShellSidebar } from "@/features/shell";
+import { RailSummary, ShellSidebar } from "@/features/shell";
 import { href, type Issue, type View } from "@/lib/api";
 import { ErrorState, Skeleton } from "@/ui";
 import styles from "./overview.module.css";
@@ -36,8 +36,15 @@ export function Overview({
   return (
     <>
       <ShellSidebar>
+        {view && (
+          <RailSummary
+            wave={wave}
+            people={view.data.summary.total}
+            households={view.data.summary.households}
+          />
+        )}
         <section className={styles.filters}>
-          <h2>Define your cohort</h2>
+          <h2>Filters</h2>
           <QueryForm className={styles.form} values={{ wave }}>
             <label>
               Viewed wave
