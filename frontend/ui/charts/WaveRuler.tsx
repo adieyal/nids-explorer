@@ -12,7 +12,8 @@ const STATE: Record<string, string> = {
 
 // The four waves as a constant row of marks: filled where present, hollow where
 // absent, half-filled where partial. Each mark carries its wave number, and the
-// row reads as text to assistive technology.
+// row reads as text to assistive technology. With hrefFor each wave is a link,
+// except where hrefFor gives undefined.
 export function WaveRuler({
   present,
   size = "sm",
@@ -20,7 +21,7 @@ export function WaveRuler({
 }: {
   present: Record<Wave, Presence>;
   size?: "sm" | "md";
-  hrefFor?: (w: Wave) => string;
+  hrefFor?: (w: Wave) => string | undefined;
 }) {
   const summary = WAVES.map((w) => `wave ${w} ${STATE[String(present[w])]}`).join(
     ", ",
@@ -46,17 +47,22 @@ export function WaveRuler({
               </span>
             </>
           );
-        return hrefFor ? (
+        const href = hrefFor?.(w);
+        return href !== undefined ? (
           <Link
             key={w}
-            href={hrefFor(w)}
+            href={href}
             className={styles.wave}
             aria-label={`Wave ${w}: ${STATE[state]}`}
           >
             {mark}
           </Link>
         ) : (
-          <span key={w} className={styles.wave}>
+          <span
+            key={w}
+            className={styles.wave}
+            aria-label={hrefFor ? `Wave ${w}: ${STATE[state]}` : undefined}
+          >
             {mark}
           </span>
         );
