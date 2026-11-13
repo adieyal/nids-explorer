@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import cases from "../../../tests/fixtures/chart_syntax_cases.json";
 import {
   chartTexts,
   DEFAULT_CHARTS,
@@ -6,6 +7,17 @@ import {
   parseChart,
   withCharts,
 } from "./params";
+
+// The cases shared with the Python codec (tests/test_views_charts_shared.py).
+describe("shared chart cases", () => {
+  it.each(cases.valid)("reads and writes $text", ({ text, concept, by }) => {
+    expect(parseChart(text)).toEqual({ concept, by });
+    expect(formatChart({ concept, by })).toBe(text);
+  });
+  it.each(cases.invalid)("rejects %j", (text) => {
+    expect(parseChart(text)).toBeNull();
+  });
+});
 
 describe("chart parameters", () => {
   it("reads a concept and an optional split", () => {

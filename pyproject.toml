@@ -36,6 +36,7 @@ source_modules = [
     "explorer.modules.domains",
     "explorer.modules.trajectories",
     "explorer.modules.households",
+    "explorer.modules.views",
 ]
 forbidden_modules = [
     "explorer.persistence",
@@ -142,6 +143,22 @@ protected_modules = [
 allowed_importers = ["explorer.modules.households"]
 
 [[tool.importlinter.contracts]]
+name = "views internals are imported only through the module root"
+type = "protected"
+protected_modules = [
+    "explorer.modules.views.application",
+    "explorer.modules.views.domain",
+    "explorer.modules.views.facade",
+]
+allowed_importers = ["explorer.modules.views"]
+
+[[tool.importlinter.contracts]]
+name = "views domain imports only the standard library and itself"
+type = "forbidden"
+source_modules = ["explorer.modules.views.domain"]
+forbidden_modules = ["explorer.modules.concepts", "explorer.modules.rules"]
+
+[[tool.importlinter.contracts]]
 name = "modules keep facade above application above domain"
 type = "layers"
 containers = ["explorer.modules.*"]
@@ -204,7 +221,8 @@ warn_redundant_casts = true
 # so this override spells out the flags that `strict` enables (the global-only
 # one, warn_redundant_casts, is set above).
 [[tool.mypy.overrides]]
-module = ["explorer.modules.*", "explorer.persistence.*", "explorer.composition"]
+# explorer.views_routes moves to explorer.api.views once the explorer/api/ package exists.
+module = ["explorer.modules.*", "explorer.persistence.*", "explorer.composition", "explorer.views_routes"]
 warn_unused_ignores = true
 disallow_any_generics = true
 disallow_subclassing_any = true
