@@ -16,14 +16,14 @@ from flask import Flask, Response, abort, request, url_for, g
 from werkzeug.exceptions import BadRequest, HTTPException
 
 from .data import Dataset, Filters, Module, Sort, LookupKind, PERSON_MODULES, HOUSEHOLD_MODULES
-from .modules.domains import Domain
+from .modules.domains import DomainConflict, DomainNotFound, InvalidDomain
 from .cohorts import EmploymentState, STATE_LABELS, baseline_description, cohort_history, trajectories, CohortHistory
 from .saved import CohortStore, SavedCohort, SavedSummary, STORE_PATH
 from .family import household_family, family_svg
 from .api import CohortSummary, FamilySnapshot, RESIDENCY_VIEWS
 from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, StoryData, HouseholdData,
                        CohortData, VariablesData, SavedCohortsData, TrajectoryValues, FamilyTableBuilder,
-                       PredicateData, concept_detail, field_values, indicator_values, story_snapshots, variable_id)
+                       PredicateData, concept_detail, domain_indicators, field_values, indicator_values, story_snapshots, variable_id)
 from .layout import family_layout
 from .composition import build_concepts, build_distributions, build_domains, build_rules, check_concepts, connect
 from .modules.concepts import ConceptNotFound
@@ -68,7 +68,7 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
     concepts = build_concepts(survey)
     check_concepts(concepts)
     distributions = build_distributions(survey,concepts)
-    domains = build_domains(concepts,distributions)
+    domains = build_domains(concepts,distributions,store_path)
     rules = build_rules(survey,concepts)
     catalog=MetadataCatalog(database,concepts,domains)
     catalog_json=app.json.dumps(catalog.data,separators=(',', ':'),sort_keys=True)
@@ -222,9 +222,9 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
     def person_navigation_context(current: Filters) -> dict[str,str]:
         context: dict[str,str]={}
         try:
-            context['domain']=Domain(request.args.get('domain','finances')).value
-        except ValueError:
-            abort(400,description='Choose one of the six person domains.')
+            context['domain']=domains.get_domain(request.args.get('domain','finances')).id
+        except DomainNotFound:
+            abort(400,description='Choose one of the person domains.')
         if 'cohort_wave' in request.args:
             baseline=positive_parameter('cohort_wave')
             follow=positive_parameter('cohort_follow',current.wave)
@@ -338,6 +338,65 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
             abort(404,description=f'No concept is called {key!r}.')
         return app.json.response(concept_detail(found,concepts.bound_waves(key)))
 
+    def domain_body(allowed: frozenset[str]) -> dict[str, object]:
+        body=request.get_json(silent=True)
+        if not isinstance(body,dict):
+            abort(400,description='Send the domain as a JSON object.')
+        unknown=sorted(set(body)-allowed)
+        if unknown:
+            abort(400,description=f'Unknown domain fields: {", ".join(unknown)}.')
+        return body
+
+    def body_text(body: dict[str, object], name: str) -> str | None:
+        value=body.get(name)
+        if value is not None and not isinstance(value,str):
+            abort(400,description=f'{name} must be text.')
+        return value
+
+    def body_keys(body: dict[str, object]) -> list[str] | None:
+        value=body.get('concepts')
+        if value is not None and not (isinstance(value,list) and all(isinstance(key,str) for key in value)):
+            abort(400,description='concepts must be a list of concept keys.')
+        return value
+
+    @app.get('/domains')
+    def domain_list() -> Response:
+        return app.json.response(domains.list_domains())
+
+    @app.post('/domains')
+    def domain_create() -> Response:
+        body=domain_body(frozenset({'name','concepts','duplicate_of'}))
+        name=body_text(body,'name')
+        keys=body_keys(body)
+        original=body_text(body,'duplicate_of')
+        if name is not None and original is not None and keys is None:
+            return app.json.response(domains.duplicate_domain(original,name)),201
+        if name is not None and keys is not None and original is None:
+            return app.json.response(domains.create_domain(name,keys)),201
+        abort(400,description='Send a name with either concepts or duplicate_of.')
+
+    @app.put('/domains/<identifier>')
+    def domain_update(identifier: str) -> Response:
+        body=domain_body(frozenset({'name','concepts'}))
+        return app.json.response(domains.update_domain(identifier,name=body_text(body,'name'),concepts=body_keys(body)))
+
+    @app.delete('/domains/<identifier>')
+    def domain_delete(identifier: str) -> Response:
+        domains.delete_domain(identifier)
+        return Response(status=204)
+
+    @app.errorhandler(InvalidDomain)
+    def invalid_domain(error: InvalidDomain) -> tuple[Response,int]:
+        return app.json.response(error=dict(status=400,message=str(error))),400
+
+    @app.errorhandler(DomainNotFound)
+    def domain_not_found(error: DomainNotFound) -> tuple[Response,int]:
+        return app.json.response(error=dict(status=404,message=str(error))),404
+
+    @app.errorhandler(DomainConflict)
+    def domain_conflict(error: DomainConflict) -> tuple[Response,int]:
+        return app.json.response(error=dict(status=409,message=str(error))),409
+
     @lru_cache(maxsize=4)
     def saved_history(wave: int, texts: tuple[str, ...], members: tuple[int,...] | None) -> CohortHistory:
         # Survey data and saved PID snapshots stay immutable while the app runs. A saved cohort follows its
@@ -439,7 +498,7 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
         if cohort_params:
             cohort_back=url_for('cohort',**current.at_wave(int(cohort_params['cohort_wave'])).query(
                 follow_wave=cohort_params['cohort_follow'],state=cohort_params['cohort_state']))
-        selected_domain=Domain(navigation['domain'])
+        selected_domain=domains.get_domain(navigation['domain'])
         selected = selected_module(PERSON_MODULES,Module.INDIVIDUAL)
         search = text_parameter('field')
         with dataset() as data:
@@ -464,10 +523,11 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
                 elif len(household_memberships)==1:
                     context_hhid = household_memberships[0][1]
             saved=active_cohort()
-            cards=domains.cards(selected_domain,current.wave,pid=pid,hhid=context_hhid,
+            cards=domains.cards(selected_domain.id,current.wave,pid=pid,hhid=context_hhid,
                 persons=frozenset(saved.members) if saved else None,cohort_name=saved.summary.name if saved else None)
             wire=PersonData(current,pid,history,household_memberships,selected,search,roster_hhid,exists,
-                field_values(fields),selected_domain,context_hhid,context_source,indicator_values(selected_domain,cards,current.wave,catalog),cohort_back,navigation)
+                field_values(fields),selected_domain.id,context_hhid,context_source,indicator_values(selected_domain.id,cards,current.wave,catalog),cohort_back,navigation,
+                domains.list_domains(),domain_indicators(selected_domain,concepts))
             return render_page('person',wire)
 
     @app.get('/people/<int:pid>/households')

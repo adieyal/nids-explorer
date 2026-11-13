@@ -18,6 +18,7 @@ from explorer.persistence.duckdb.concepts.variable_catalogue import DuckDbVariab
 from explorer.persistence.duckdb.distributions.counts import DuckDbValueCounts
 from explorer.persistence.duckdb.rules.matching import DuckDbPeopleMatcher
 from explorer.persistence.files.concepts import TomlConceptRepository
+from explorer.persistence.sqlite.domains import SqliteDomainStore
 
 CONCEPTS_FILE = Path(__file__).with_name('concepts.toml')
 logger = logging.getLogger(__name__)
@@ -41,8 +42,9 @@ def build_distributions(connection: duckdb.DuckDBPyConnection, concepts: Concept
     return DistributionsFacade.from_ports(counts=DuckDbValueCounts(connection), concepts=concepts)
 
 
-def build_domains(concepts: ConceptsFacade, distributions: DistributionsFacade) -> DomainsFacade:
-    return DomainsFacade.from_ports(concepts=concepts, distributions=distributions)
+def build_domains(concepts: ConceptsFacade, distributions: DistributionsFacade, store_path: Path) -> DomainsFacade:
+    """User domains are kept in the sqlite user store at `store_path`."""
+    return DomainsFacade.from_ports(concepts=concepts, distributions=distributions, store=SqliteDomainStore(store_path))
 
 
 def build_rules(connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade) -> RulesFacade:

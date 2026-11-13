@@ -8,7 +8,7 @@ from .data import (Dataset, Employment, Field, Filters, Gender, HouseholdWave, M
                    MODULE_LABELS, PERSON_MODULES, HOUSEHOLD_MODULES, Relationship)
 from .modules.concepts import Concept, ConceptsFacade, State
 from .modules.distributions import NumericPosition
-from .modules.domains import CategoryBar, ConceptCard, Domain, DomainsFacade
+from .modules.domains import CategoryBar, ConceptCard, Domain, DomainEntry, DomainsFacade
 from .modules.rules import Issue
 from .family import FamilyGraph, FamilyNode, LinkKind, Reading
 from .layout import FamilyLayout, family_layout
@@ -88,6 +88,12 @@ class ConceptDetail(ConceptMetadata):
 
 def concept_detail(concept: Concept, waves: tuple[int, ...]) -> ConceptDetail:
     return ConceptDetail(**vars(concept_metadata(concept, waves)), provenance=concept.provenance.value)
+
+
+def domain_indicators(domain: DomainEntry, concepts: ConceptsFacade) -> dict[str, IndicatorMetadata]:
+    """The indicator entries of a domain's cards, keyed like `indicator_values`; for user domains these are not in
+    the catalogue."""
+    return {f'{domain.id}:{index}': indicator_metadata(concepts.get_concept(key)) for index, key in enumerate(domain.concepts)}
 
 
 @dataclass(frozen=True)
@@ -194,7 +200,7 @@ class WireIndicatorCard:
     explanation: str
 
 
-def indicator_values(domain: Domain, cards: tuple[ConceptCard, ...], wave: int, catalog: MetadataCatalog) -> tuple[WireIndicatorCard, ...]:
+def indicator_values(domain: str, cards: tuple[ConceptCard, ...], wave: int, catalog: MetadataCatalog) -> tuple[WireIndicatorCard, ...]:
     return tuple(WireIndicatorCard(f'{domain}:{index}',catalog.by_field[(wave,card.source.module.value,card.source.column)] if card.source else None,
         card.value,card.raw,card.available,card.population,card.total,card.excluded,card.numeric,card.categories,
         card.same_percent,card.median_display,card.explanation) for index, card in enumerate(cards))
@@ -341,12 +347,14 @@ class PersonData:
     roster_hhid: int | None
     module_exists: bool
     fields: tuple[WireField, ...]
-    selected_domain: Domain
+    selected_domain: str
     context_hhid: int | None
     context_source: str
     indicator_cards: tuple[WireIndicatorCard, ...]
     cohort_back: str | None
     navigation_context: dict[str, str]
+    domain_tabs: tuple[DomainEntry, ...]
+    domain_indicators: dict[str, IndicatorMetadata]
 
 
 @dataclass(frozen=True)

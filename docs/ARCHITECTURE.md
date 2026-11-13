@@ -61,7 +61,7 @@ A module is created with its first real operation, never as empty scaffolding. N
 | Module | Owns | Writes | Created |
 |---|---|---|---|
 | `concepts` | Concept definitions, harmonisation, validation, value plans, automatic concepts; later user concepts | Curated file (read at startup); user concepts in sqlite from phase 2 | Phase 1 |
-| `domains` | Domain definitions as lists of concept keys; later user domains | User domains in sqlite from phase 2 | Phase 1 |
+| `domains` | Domain definitions as lists of concept keys: built-in and user domains | User domains in sqlite from phase 2 | Phase 1 |
 | `distributions` | Distribution and sample position of a concept over a population; overview charts and crosstabs from phase 2 | — | Phase 1 |
 | `survey` | Variable dictionary, codebooks, coverage, source-field inspection, ID lookup | — | When `/variables`, lookup or source inspection is next touched |
 | `people` | Person history, listing and exports over a selection | — | Phase 2 |

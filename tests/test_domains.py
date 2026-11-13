@@ -1,5 +1,7 @@
 """Built-in domains and their cards, checked against independent survey queries and the JSON API."""
 
+from pathlib import Path
+import tempfile
 import unittest
 
 from explorer.app import create_app
@@ -13,11 +15,14 @@ class DomainTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.connection = connect()
         cls.concepts = build_concepts(cls.connection)
-        cls.domains = build_domains(cls.concepts, build_distributions(cls.connection, cls.concepts))
+        cls.directory = tempfile.TemporaryDirectory()
+        store = Path(cls.directory.name) / 'cohorts.sqlite'
+        cls.domains = build_domains(cls.concepts, build_distributions(cls.connection, cls.concepts), store)
 
     @classmethod
     def tearDownClass(cls) -> None:
         cls.connection.close()
+        cls.directory.cleanup()
 
     def cards(self, domain: Domain, wave: int, pid: int, hhid: int | None) -> tuple[ConceptCard, ...]:
         return self.domains.cards(domain, wave, pid=pid, hhid=hhid, persons=None, cohort_name=None)
