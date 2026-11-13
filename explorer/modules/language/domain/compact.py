@@ -1,4 +1,5 @@
-"""The filter syntax used in URLs (docs/design/phase4.md §1.2): one `f=` value is an expression, a list of them ANDed.
+"""The compact style of the rule language: the filter syntax used in URLs (docs/design/phase4.md §1.2,
+docs/design/phase5.md §1.1). One `f=` value is an expression, a list of them ANDed.
 
 An expression combines conditions with `|` (or, loosest), `;` (and) and `!` (not, tightest), grouped by `( )`.
 A condition is `<concept>:<expr>[@<wave>]`.
@@ -17,7 +18,24 @@ from decimal import Decimal
 import re
 from typing import assert_never
 
-from .predicates import And, Condition, FixedWave, InRange, InStates, IsMissing, Not, Or, Predicate, ViewWave, WaveRef
+from .tree import (
+    And,
+    Compare,
+    Condition,
+    Every,
+    Exists,
+    FixedWave,
+    InRange,
+    InStates,
+    IsMissing,
+    Not,
+    ObservedWave,
+    Or,
+    Predicate,
+    ViewWave,
+    WaveRef,
+    WaveVar,
+)
 
 KEY = re.compile(r'[a-z][a-z0-9_]*')
 CONCEPT = re.compile(r'[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?')
@@ -203,6 +221,8 @@ def format_expression(predicate: Predicate) -> str:
             return '!' + _operand(child, And, Or)
         case InStates() | InRange() | IsMissing():
             return format_filter(predicate)
+        case Compare() | Exists() | Every():
+            raise NotImplementedError('the compact style of temporal rules and comparisons is phase 5 P5-1')
         case _:
             assert_never(predicate)
 
@@ -218,7 +238,7 @@ def _nonempty(children: tuple[Predicate, ...], what: str) -> tuple[Predicate, ..
     return children
 
 
-def format_filter(predicate: Condition) -> str:
+def format_filter(predicate: InStates | InRange | IsMissing) -> str:
     match predicate:
         case InStates(concept, states, at):
             expr = ','.join(states)
@@ -275,5 +295,7 @@ def _wave_suffix(at: WaveRef) -> str:
             return ''
         case FixedWave(number):
             return f'@{number}'
+        case WaveVar() | ObservedWave():
+            raise NotImplementedError('wave variables and observed waves in atoms are phase 5 P5-1')
         case _:
             assert_never(at)

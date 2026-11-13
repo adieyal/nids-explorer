@@ -26,6 +26,7 @@ from explorer.modules.cohorts import (
     StoredVersion,
     VersionRef,
 )
+from explorer.modules.language import from_document, to_document
 from explorer.modules.rules import (
     And,
     InRange,
@@ -38,7 +39,6 @@ from explorer.modules.rules import (
     ValidationReport,
     ViewWave,
 )
-from explorer.modules.rules.domain.documents import from_document, to_document
 
 GIRLS = InStates('gender', ('female',), ViewWave())
 TEENS = InRange('age', 13, 19, True, ViewWave())

@@ -1,15 +1,15 @@
 from __future__ import annotations
 
 from explorer.modules.concepts import ConceptNotFound, Kind
+from explorer.modules.language import WAVES, Predicate, concepts_read, readings
 
-from ..domain.predicates import WAVES, Predicate, conditions, readings
 from ..domain.validation import ConceptTerms, ValidationReport, validate
 from .ports import ConceptLookup, PeopleMatcher
 
 
 def validate_predicate(concepts: ConceptLookup, predicate: Predicate) -> ValidationReport:
     known: dict[str, ConceptTerms] = {}
-    for key in {condition.concept for condition in conditions(predicate)}:
+    for key in concepts_read(predicate):
         try:
             known[key] = _terms(concepts, key)
         except ConceptNotFound:

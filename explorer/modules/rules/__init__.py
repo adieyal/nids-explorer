@@ -1,11 +1,13 @@
-"""Rules: predicates over concept values, their filter syntax, validation and three-valued meaning."""
+"""Rules: selecting people for a predicate, and validation and three-valued meaning against concepts.
 
-from .application.ports import ConceptLookup, PeopleMatcher
-from .domain.documents import PredicateDocumentError
-from .domain.evaluation import Missing, Truth, Value
-from .domain.predicates import (
+The node types, the filter syntax and the predicate documents belong to `language`; they are re-exported here so that
+existing import sites keep working.
+"""
+
+from explorer.modules.language import (
     And,
     Condition,
+    FilterSyntaxError,
     FixedWave,
     InRange,
     InStates,
@@ -13,11 +15,14 @@ from .domain.predicates import (
     Not,
     Or,
     Predicate,
+    PredicateDocumentError,
     ViewWave,
     WaveRef,
     wave_number,
 )
-from .domain.syntax import FilterSyntaxError
+
+from .application.ports import ConceptLookup, PeopleMatcher
+from .domain.evaluation import Missing, Truth, Value
 from .domain.validation import Issue, ValidationReport
 from .facade import RulesFacade
 

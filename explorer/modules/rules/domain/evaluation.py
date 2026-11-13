@@ -7,7 +7,19 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import assert_never
 
-from .predicates import And, InRange, InStates, IsMissing, Not, Or, Predicate, wave_number
+from explorer.modules.language import (
+    And,
+    Compare,
+    Every,
+    Exists,
+    InRange,
+    InStates,
+    IsMissing,
+    Not,
+    Or,
+    Predicate,
+    wave_number,
+)
 
 
 class Truth(StrEnum):
@@ -72,6 +84,8 @@ def evaluate(predicate: Predicate, view_wave: int, values: Mapping[tuple[str, in
         case IsMissing(concept, reasons, at):
             value = values[(concept, wave_number(at, view_wave))]
             return _truth(isinstance(value, Missing) and (not reasons or value.reason in reasons))
+        case Compare() | Exists() | Every():
+            raise NotImplementedError('evaluating temporal rules and comparisons is phase 5 P5-3')
         case _:
             assert_never(predicate)
 

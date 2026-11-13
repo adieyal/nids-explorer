@@ -3,12 +3,11 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from functools import lru_cache
 
+from explorer.modules.language import And, Predicate, format_filters, from_document, parse_filters, to_document
+
 from .application.ports import ConceptLookup, PeopleMatcher
 from .application.use_cases import matching_people, validate_predicate
-from .domain.documents import from_document, to_document
 from .domain.evaluation import Truth, Value, evaluate
-from .domain.predicates import And, Predicate
-from .domain.syntax import format_filters, parse_filters
 from .domain.validation import ValidationReport
 
 

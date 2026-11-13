@@ -98,10 +98,41 @@ protected_modules = [
 allowed_importers = ["explorer.modules.rules"]
 
 [[tool.importlinter.contracts]]
-name = "rules domain imports only the standard library and itself"
+name = "rules domain imports only the standard library, itself and the language root"
 type = "forbidden"
 source_modules = ["explorer.modules.rules.domain"]
 forbidden_modules = ["explorer.modules.concepts"]
+
+[[tool.importlinter.contracts]]
+name = "language internals are imported only through the module root"
+type = "protected"
+protected_modules = [
+    "explorer.modules.language.domain",
+    "explorer.modules.language.facade",
+]
+allowed_importers = ["explorer.modules.language"]
+
+[[tool.importlinter.contracts]]
+name = "language imports only the standard library and itself"
+type = "forbidden"
+source_modules = ["explorer.modules.language"]
+forbidden_modules = [
+    "explorer.modules.cohorts",
+    "explorer.modules.concepts",
+    "explorer.modules.distributions",
+    "explorer.modules.domains",
+    "explorer.modules.households",
+    "explorer.modules.quality",
+    "explorer.modules.rules",
+    "explorer.modules.trajectories",
+    "explorer.modules.views",
+    "explorer.persistence",
+    "explorer.api",
+    "explorer.composition",
+    "flask",
+    "duckdb",
+    "sqlite3",
+]
 
 [[tool.importlinter.contracts]]
 name = "distributions internals are imported only through the module root"
@@ -190,7 +221,8 @@ forbidden_modules = [
 name = "modules keep facade above application above domain"
 type = "layers"
 containers = ["explorer.modules.*"]
-layers = ["facade", "application", "domain"]
+# `language` is pure and has no use cases, so its application layer is absent (docs/design/phase5.md §7).
+layers = ["facade", "(application)", "domain"]
 
 [[tool.importlinter.contracts]]
 name = "modules do not import legacy code"

@@ -17,7 +17,7 @@ from .domain.model import (
     State,
     SurveyModule,
 )
-from .domain.plan import ConceptValue, ValuePlan
+from .domain.plan import ConceptValue, DerivedPlan, ValuePlan
 from .domain.validation import Issue, Severity
 from .domain.weights import Tally, WeightKind, WeightPlan
 from .facade import ConceptsFacade
@@ -32,6 +32,7 @@ __all__ = [
     'ConceptValue',
     'ConceptValues',
     'ConceptsFacade',
+    'DerivedPlan',
     'Entity',
     'FrozenMap',
     'Issue',

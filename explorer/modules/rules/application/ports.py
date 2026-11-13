@@ -4,8 +4,7 @@ from collections.abc import Mapping
 from typing import Protocol
 
 from explorer.modules.concepts import Concept, ValuePlan
-
-from ..domain.predicates import Predicate
+from explorer.modules.language import Predicate
 
 
 class ConceptLookup(Protocol):

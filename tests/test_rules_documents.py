@@ -101,12 +101,12 @@ class DocumentTest(unittest.TestCase):
                 "a 'range' predicate's 'upperInclusive' must be true or false",
             ),
             'wave a word': (
-                '{"kind":"missing","concept":"x","reasons":[],"at":"first"}',
-                "a 'missing' predicate's 'at' must be \"view\" or a wave number",
+                '{"kind":"missing","concept":"x","reasons":[],"at":"never"}',
+                'a \'missing\' predicate\'s \'at\' must be "view", a wave number, {"var": name}, "first" or "last"',
             ),
             'wave a boolean': (
                 '{"kind":"missing","concept":"x","reasons":[],"at":true}',
-                "a 'missing' predicate's 'at' must be \"view\" or a wave number",
+                'a \'missing\' predicate\'s \'at\' must be "view", a wave number, {"var": name}, "first" or "last"',
             ),
             'nested error': (
                 '{"kind":"and","children":[{"kind":"or","children":[{"kind":"in"}]}]}',

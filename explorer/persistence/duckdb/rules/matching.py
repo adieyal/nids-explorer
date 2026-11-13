@@ -15,6 +15,7 @@ from typing import assert_never
 import duckdb
 
 from explorer.modules.concepts import Entity, MissingReason, ValuePlan
+from explorer.modules.language import Compare, Every, Exists
 from explorer.modules.rules import And, InRange, InStates, IsMissing, Not, Or, Predicate, wave_number
 from explorer.persistence.duckdb.concepts.values import Parameter, relation
 
@@ -109,6 +110,8 @@ def _condition(
                 return f'{leaf}.reason IS NOT NULL'
             listed = ', '.join(_parameter(parameters, reason) for reason in reasons)
             return f'coalesce({leaf}.reason IN ({listed}), FALSE)'
+        case Compare() | Exists() | Every():
+            raise NotImplementedError('compiling temporal rules and comparisons is phase 5 P5-4')
         case _:
             assert_never(predicate)
 

@@ -6,21 +6,26 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import assert_never
 
-from .predicates import (
+from explorer.modules.language import (
     WAVES,
     And,
+    Compare,
+    Every,
+    Exists,
     FixedWave,
     InRange,
     InStates,
     IsMissing,
     Not,
+    ObservedWave,
     Or,
     Predicate,
     ViewWave,
     WaveRef,
+    WaveVar,
     conditions,
+    format_number,
 )
-from .syntax import format_number
 
 MAX_CONDITIONS = 64
 
@@ -97,6 +102,8 @@ def validate(
                     if reason not in missing_reasons:
                         errors.append(Issue(key, f'{reason!r} is not a missing reason'))
                 _terms(key, at, concepts, errors, warnings)
+            case Compare() | Exists() | Every():
+                raise NotImplementedError('checks for temporal rules and comparisons are phase 5 P5-3')
             case _:
                 assert_never(node)
 
@@ -121,6 +128,8 @@ def _terms(
             wave = number
             if number not in WAVES:
                 errors.append(Issue(key, f'wave {number} does not exist; waves run {WAVES[0]} to {WAVES[-1]}'))
+        case WaveVar() | ObservedWave():
+            raise NotImplementedError('checks for wave variables and observed waves are phase 5 P5-3')
         case _:
             assert_never(at)
     terms = concepts.get(key)

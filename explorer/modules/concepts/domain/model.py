@@ -6,6 +6,8 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import KW_ONLY, dataclass
 from enum import StrEnum
 
+from explorer.modules.language import Definition
+
 
 class Kind(StrEnum):
     CATEGORY = 'category'
@@ -36,10 +38,12 @@ class SurveyModule(StrEnum):
 
 
 class Provenance(StrEnum):
-    """Curated concepts are harmonised by hand; automatic ones read one raw column as the survey labels it."""
+    """Curated concepts are harmonised by hand; automatic ones read one raw column as the survey labels it; user
+    concepts are derived concepts a user defined."""
 
     CURATED = 'curated'
     AUTOMATIC = 'automatic'
+    USER = 'user'
 
 
 class MissingReason(StrEnum):
@@ -48,6 +52,7 @@ class MissingReason(StrEnum):
     MISSING_CODE = 'missing_code'
     OUT_OF_RANGE = 'out_of_range'
     UNMAPPED = 'unmapped'
+    INCOMPLETE = 'incomplete'  # a derived concept's flag is UNKNOWN, or a member's input to an aggregate is missing
 
 
 class FrozenMap[K, V](Mapping[K, V]):
@@ -108,7 +113,9 @@ class Binding:
 @dataclass(frozen=True)
 class Concept:
     """`buckets`, for a number or money concept, are the ascending lower edges of the buckets its charts use:
-    `(0, 15, 65)` means [0, 15), [15, 65) and [65, ∞). Empty means charts choose their own buckets."""
+    `(0, 15, 65)` means [0, 15), [15, 65) and [65, ∞). Empty means charts choose their own buckets.
+
+    A derived concept has a `definition` over other concepts and no bindings (docs/adr/0014-derived-concepts.md)."""
 
     key: str
     title: str
@@ -121,6 +128,7 @@ class Concept:
     _: KW_ONLY
     provenance: Provenance = Provenance.CURATED
     buckets: tuple[float, ...] = ()
+    definition: Definition | None = None
 
 
 @dataclass(frozen=True)
