@@ -165,10 +165,12 @@ class LegacyAndFilterUrlTests(unittest.TestCase):
                     self.assertEqual(len(body['issues']), 1)
                     self.assertEqual(body['issues'][0]['concept'], concept)
                     self.assertIn(message, body['issues'][0]['message'])
-        response = self.client().post('/saved-cohorts', data={'name': 'Bad', 'f': 'gender:robot'})
+        response = self.client().post(
+            '/cohorts', json={'name': 'Bad', 'kind': 'snapshot', 'wave': 4, 'filters': ['gender:robot']}
+        )
         self.assertEqual(response.status_code, 400)
         self.assertEqual(
-            response.get_json()['issues'], [{'concept': 'gender', 'message': "gender has no state 'robot'"}]
+            response.get_json()['error']['issues'], [{'concept': 'gender', 'message': "gender has no state 'robot'"}]
         )
 
     def test_warnings_are_returned_with_the_results(self) -> None:
@@ -207,10 +209,11 @@ class SavedCohortDefinitionTests(unittest.TestCase):
 
     def test_saving_stores_a_snapshot_with_canonical_filters_and_the_view_wave(self) -> None:
         response = self.app.test_client().post(
-            '/saved-cohorts', data={'name': 'Women 20-30', 'wave': '2', 'gender': '2', 'f': 'age:20.0..30'}
+            '/cohorts',
+            json={'name': 'Women 20-30', 'kind': 'snapshot', 'wave': 2, 'filters': ['gender:female', 'age:20.0..30']},
         )
-        self.assertEqual(response.status_code, 200)
-        identifier = response.get_json()['redirect'].split('cohort_id=')[1]
+        self.assertEqual(response.status_code, 201)
+        identifier = response.get_json()['id']
         saved = self.app.test_client().get(f'/cohorts/{identifier}').get_json()
         self.assertEqual((saved['kind'], saved['wave']), ('snapshot', 2))
         self.assertEqual(saved['origin']['filters'], ['gender:female', 'age:20..30'])
@@ -218,7 +221,7 @@ class SavedCohortDefinitionTests(unittest.TestCase):
         self.assertEqual(saved['count'], len(expected))
         members = self.app.test_client().get(f'/members?cohort={identifier}&size=200').get_json()
         self.assertEqual([row[0] for row in members['rows']], list(expected[:200]))
-        cohort = self.app.test_client().get(f'/cohort?cohort_id={identifier}', headers=JSON).get_json()['data']
+        cohort = self.app.test_client().get(f'/cohort?cohort={identifier}', headers=JSON).get_json()['data']
         self.assertEqual(cohort['predicate'], {'filters': [], 'warnings': []})
         self.assertEqual(cohort['conditions'], ['In cohort Women 20-30'])
         self.assertEqual(cohort['history']['size'], len(expected))
@@ -237,9 +240,8 @@ class SavedCohortDefinitionTests(unittest.TestCase):
         saved = app.test_client().get(f'/cohorts/{capture.SAVED_ID}').get_json()
         self.assertEqual((saved['kind'], saved['wave'], saved['count']), ('snapshot', 2, 2))
         self.assertEqual(saved['origin']['filters'], ['gender:female', 'age:20..30'])
-        cohort = app.test_client().get(f'/cohort?cohort_id={capture.SAVED_ID}', headers=JSON).get_json()['data']
+        cohort = app.test_client().get(f'/cohort?cohort={capture.SAVED_ID}', headers=JSON).get_json()['data']
         self.assertEqual(cohort['history']['size'], 2)
-        self.assertEqual(app.test_client().get('/session').status_code, 200)
         self.assertEqual(self.legacy_row(capture.SAVED_ID), legacy)
 
 

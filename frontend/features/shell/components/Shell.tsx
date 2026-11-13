@@ -13,9 +13,7 @@ import {
 import { ADD_FILTER, selectionQuery } from "@/features/filters";
 import { refresh } from "@/lib/actions";
 import { href } from "@/lib/api";
-import type { Session } from "@/lib/protocol";
 import { NavigationPending, ProgressBar } from "@/ui";
-import { CohortSelector } from "./CohortSelector";
 import { Lookup } from "./Lookup";
 import { ShellContext, type NavigateOptions } from "./ShellContext";
 import styles from "./Shell.module.css";
@@ -48,7 +46,7 @@ const navigation = [
 
 // Routes that show the cohort rail: the pages whose numbers depend on the
 // active cohort and its filters. Every other route runs full width.
-const railRoutes = new Set(["/", "/cohort", "/saved-cohorts"]);
+const railRoutes = new Set(["/", "/cohort"]);
 
 // The viewed wave: a household page's path wave, else the URL's `wave`, else
 // the API's default, wave 4.
@@ -60,13 +58,14 @@ function viewedWave(pathname: string, search: URLSearchParams) {
 
 type Panel = "rail" | "menu" | "search" | null;
 
-// `session` is read on the server in the root layout; a refreshing navigation
-// re-renders the layout and so updates it.
+// `cohortPanel` heads the rail: the cohort scope, read from the URL, with the
+// saved cohorts the root layout fetched (a mutation's revalidation refetches
+// them).
 export function Shell({
-  session,
+  cohortPanel,
   children,
 }: {
-  session: Session;
+  cohortPanel: ReactNode;
   children: ReactNode;
 }) {
   const pathname = usePathname(),
@@ -265,7 +264,7 @@ export function Shell({
                   Close
                 </button>
               </div>
-              <CohortSelector session={session} />
+              {cohortPanel}
               <div ref={setSidebarSlot} className={styles.slot} />
             </aside>
           )}

@@ -376,46 +376,37 @@ async (page) => {
   );
   checks.push("automatic variable search and CSV download");
 
+  // The cohort in scope is the URL's cohort= (ADR 0010): the rail's select
+  // writes it, a reload keeps it, and clearing it shows the entire dataset.
   await open("/saved-cohorts");
-  const selector = page.getByRole("combobox", {
-    name: "Active cohort",
-    exact: true,
-  });
-  const savedId = await selector.locator("option").nth(1).getAttribute("value");
-  if (savedId) {
-    const activated = page.waitForResponse(
-      (response) =>
-        response.url().includes("/api/saved-cohorts/activate") &&
-        response.request().method() === "POST",
-    );
-    await selector.selectOption(savedId);
-    await activated;
+  assert(new URL(page.url()).pathname === "/cohorts", "/saved-cohorts must redirect to /cohorts");
+  const { cohorts } = await (await page.request.get(base + "/api/cohorts")).json();
+  const usable = cohorts.find((cohort) => cohort.status === "ok");
+  if (usable) {
+    await open("/?wave=2");
+    const selector = page.getByRole("combobox", { name: "Cohort", exact: true });
+    await selector.selectOption(usable.id);
+    await page.waitForURL((url) => url.searchParams.get("cohort") === usable.id);
     await ready();
-    await page.waitForFunction(
-      () => document.querySelector("select[name=cohort_id]")?.value !== "",
+    const scoped = await (
+      await page.request.get(base + `/api/?wave=2&cohort=${usable.id}`, {
+        headers: { Accept: "application/json" },
+      })
+    ).json();
+    const shown = Number(
+      (await sidebar.getByText(/^[\d\s]+ people$/).innerText()).replace(/\D/g, ""),
     );
+    assert(shown === scoped.data.summary.total, "Cohort scope count must match Python");
     await page.reload();
     await ready();
     assert(
-      (await page
-        .getByRole("combobox", { name: "Active cohort", exact: true })
-        .inputValue()) === savedId,
-      "Active cohort must persist through same-origin cookie",
+      (await page.getByRole("combobox", { name: "Cohort", exact: true }).inputValue()) === usable.id,
+      "The cohort in scope must survive a reload through the URL",
     );
-    const cleared = page.waitForResponse(
-      (response) =>
-        response.url().includes("/api/saved-cohorts/activate") &&
-        response.request().method() === "POST",
-    );
-    await page
-      .getByRole("combobox", { name: "Active cohort", exact: true })
-      .selectOption("");
-    await cleared;
-    await page.waitForFunction(
-      () => document.querySelector("select[name=cohort_id]")?.value === "",
-    );
+    await page.getByRole("combobox", { name: "Cohort", exact: true }).selectOption("");
+    await page.waitForURL((url) => !url.searchParams.has("cohort"));
     await ready();
-    checks.push("saved cohort activation, cookie persistence and clear");
+    checks.push("cohort scope in the URL: select, reload and clear");
   }
 
   await page.setViewportSize({ width: 390, height: 844 });

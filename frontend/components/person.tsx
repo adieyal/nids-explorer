@@ -4,6 +4,7 @@ import { DomainEditor } from "@/features/domains";
 import { selectionQuery, type FilterConcept } from "@/features/filters";
 import { PersonTimeline, type Timeline } from "@/features/people";
 import { domainSchema, href, type View } from "@/lib/api";
+import { readScope } from "@/lib/scope";
 import { Button, PageHeader, type Crumb, type Wave } from "@/ui";
 import { number, SourceFields } from "./ui";
 // The person page, rendered on the server; the domain editor and the source
@@ -139,8 +140,8 @@ export function PersonProfile({
         }
         note={
           <p className="comparison-note">
-            {meta.active_cohort
-              ? `Comparisons use saved cohort “${meta.active_cohort.name}” with usable values in the same wave.`
+            {readScope(params).cohort
+              ? "Comparisons use the cohort in scope, named on each card, with usable values in the same wave."
               : "Comparisons use the full same-wave dataset with usable values."}{" "}
             These are unweighted. Household indicators compare households once
             each.

@@ -81,16 +81,7 @@ const predicateSchema = z.object({
   warnings: z.array(issueSchema),
 });
 export type Predicate = z.infer<typeof predicateSchema>;
-const savedSchema = z.object({
-  identifier: z.string(),
-  name: z.string(),
-  baseline: filtersSchema,
-  count: z.number(),
-  created: z.string(),
-});
 export const metaSchema = z.object({
-  active_cohort: savedSchema.nullable(),
-  saved_cohorts: z.array(savedSchema),
   modules: z.record(moduleSchema, z.string()),
   person_modules: z.array(moduleSchema),
   household_modules: z.array(moduleSchema),
@@ -434,11 +425,6 @@ export const pageSchema = z.discriminatedUnion("page", [
       pages: z.number(),
     }),
   }),
-  z.object({
-    page: z.literal("saved_cohorts"),
-    meta: metaSchema,
-    data: z.object(base),
-  }),
 ]);
 export type Page = z.infer<typeof pageSchema>;
 export type Meta = z.infer<typeof metaSchema>;
@@ -461,12 +447,6 @@ export function href(
     else query.set(key, String(value));
   }
   return path + (query.size ? "?" + query.toString() : "");
-}
-export function filterQuery(filters: Filters) {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(filters))
-    if (value !== null) params.set(key, String(value));
-  return params;
 }
 const errorSchema = z.object({
   error: z.object({ status: z.number(), message: z.string() }),
@@ -504,15 +484,6 @@ export async function jsonRequest(
     );
   }
   return value;
-}
-export async function mutate(url: string, form: FormData) {
-  const body = new URLSearchParams();
-  for (const [key, value] of form)
-    if (typeof value === "string") body.append(key, value);
-  const result = z
-    .object({ redirect: z.string().startsWith("/") })
-    .parse(await jsonRequest("/api" + url, { method: "POST", body }));
-  return result.redirect;
 }
 export const suggestionsSchema = z.array(
   z.object({ identifier: z.number(), detail: z.string() }),

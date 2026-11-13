@@ -6,9 +6,7 @@ import {
   domainSchema,
   familyLayoutSchema,
   familySchema,
-  filtersSchema,
   indicatorSchema,
-  metaSchema,
   moduleSchema,
   pageSchema,
   stateSchema,
@@ -68,11 +66,7 @@ export const metadataSchema = z
       ]),
     ),
   }));
-export const sessionSchema = metaSchema
-  .pick({ active_cohort: true, saved_cohorts: true })
-  .extend({ revision: z.string() });
 export type Metadata = z.infer<typeof metadataSchema>;
-export type Session = z.infer<typeof sessionSchema>;
 const fieldValueSchema = z.object({
   variable_id: z.string(),
   value: z.string(),
@@ -110,11 +104,7 @@ export const familyRefSchema = z.object({
   readings: z.array(index),
   notes: z.array(z.string()),
 });
-const envelope = {
-  metadata_version: z.string(),
-  active_cohort_id: z.string().nullable(),
-  session_revision: z.string(),
-};
+const envelope = { metadata_version: z.string() };
 const overviewData = pageSchema.options[0].shape.data;
 const personData = pageSchema.options[1].shape.data;
 const storyData = pageSchema.options[2].shape.data;
@@ -190,11 +180,6 @@ export const wirePageSchema = z.discriminatedUnion("page", [
       .omit({ records: true })
       .extend({ records: z.array(z.string()) }),
   }),
-  z.object({
-    ...envelope,
-    page: z.literal("saved_cohorts"),
-    data: z.object({ filters: filtersSchema }),
-  }),
 ]);
 type WirePage = z.infer<typeof wirePageSchema>;
 // The catalogue, cached in memory per version.
@@ -263,9 +248,8 @@ export function familyFor(
     notes: ref.notes,
   };
 }
-export function hydrate(wire: WirePage, catalog: Metadata, session: Session): Page {
+export function hydrate(wire: WirePage, catalog: Metadata): Page {
   const meta = {
-    ...session,
     modules: catalog.modules,
     person_modules: catalog.person_modules,
     household_modules: catalog.household_modules,
@@ -384,8 +368,6 @@ export function hydrate(wire: WirePage, catalog: Metadata, session: Session): Pa
           records: wire.data.records.map((id) => variableFor(catalog, id)),
         },
       });
-    case "saved_cohorts":
-      return pageSchema.parse({ ...wire, meta });
   }
 }
 const suggestionResponse = z.object({

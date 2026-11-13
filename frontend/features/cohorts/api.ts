@@ -182,6 +182,33 @@ export function cohortProblem(error: unknown): CohortProblemInfo | null {
   return null;
 }
 
+// The cohort a page's URL names (`cohort=` or `vs=`), or why the page cannot
+// show it: it does not exist, or its rule is invalid. None for no id.
+export async function scopeCohort(
+  id: string | null,
+): Promise<{ cohort: CohortDetail | null; problem: CohortProblemInfo | null }> {
+  if (!id) return { cohort: null, problem: null };
+  let cohort: CohortDetail;
+  try {
+    cohort = await getCohort(id);
+  } catch (error) {
+    const problem = cohortProblem(error);
+    if (!problem) throw error;
+    return { cohort: null, problem };
+  }
+  if (cohort.status === "ok") return { cohort, problem: null };
+  const { name, kind, version, issues } = cohort;
+  return {
+    cohort,
+    problem: {
+      code: "cohort_invalid",
+      message: `The cohort “${name}” has an invalid rule.`,
+      cohort: { id, name, kind, version },
+      issues,
+    },
+  };
+}
+
 // What a Server Action reports back to its form.
 export type ActionState =
   | { status: "idle" }

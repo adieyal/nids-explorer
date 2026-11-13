@@ -170,7 +170,7 @@ def request_path(case: dict[str, object], cohort_id: str) -> str:
     if isinstance(raw, dict):
         params.update({str(key): str(value) for key, value in raw.items()})
     if case['cohort']:
-        params['cohort_id'] = cohort_id
+        params['cohort'] = cohort_id
     return f'/people/{case["pid"]}?' + '&'.join(f'{key}={value}' for key, value in params.items())
 
 

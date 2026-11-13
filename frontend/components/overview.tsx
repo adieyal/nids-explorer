@@ -4,6 +4,7 @@ import { ChartGrid, type ChartResult } from "@/features/charts";
 import { FilterChips, selectionQuery, type FilterConcept } from "@/features/filters";
 import { RailSummary, ShellSidebar } from "@/features/shell";
 import { href, type Issue, type View } from "@/lib/api";
+import { readScope } from "@/lib/scope";
 import {
   Button,
   ErrorState,
@@ -15,7 +16,7 @@ import {
 } from "@/ui";
 import { formatNumber } from "@/ui/format";
 import styles from "./overview.module.css";
-import { Pagination, QueryForm, SaveCohortButton } from "./ui";
+import { Pagination, QueryForm } from "./ui";
 // The overview, rendered on the server. `search` is the page URL's query,
 // `concepts` the curated concepts (for the filter chips) and `charts` the
 // server's charts, which stream in after the view. When the API rejects the
@@ -83,8 +84,11 @@ function OverviewBody({
   search: URLSearchParams;
   charts: Promise<Record<string, ChartResult>>;
 }) {
-  const { data, meta } = view,
+  const { data } = view,
     { filters, summary } = data,
+    // A selection within a cohort is a set intersection, not a rule, so only a
+    // selection over the entire dataset is saved as a cohort.
+    unscoped = !readScope(search).cohort,
     params = selectionQuery(filters.wave, search),
     counts = Object.fromEntries(
       data.coverage.map(([wave, people]) => [wave, people]),
@@ -99,20 +103,14 @@ function OverviewBody({
   return (
     <>
       <PageHeader
-        breadcrumbs={[
-          { label: meta.active_cohort?.name ?? "Entire dataset" },
-          { label: "Overview" },
-        ]}
         title="Overview"
         description="Who is in the selected population, wave by wave."
         actions={
           <>
-            {!meta.active_cohort && (
-              <SaveCohortButton
-                filters={filters}
-                params={params}
-                people={summary.total}
-              />
+            {unscoped && (
+              <Button href={`/cohorts/new?${selectionQuery(filters.wave, search)}`}>
+                Save cohort
+              </Button>
             )}
             <Button variant="primary" href={href("/cohort", params)}>
               Follow over time

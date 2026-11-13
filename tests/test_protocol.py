@@ -24,20 +24,6 @@ class ProtocolTests(unittest.TestCase):
         self.metadata_response = self.client.get(self.manifest['url'])
         self.metadata = self.metadata_response.get_json()
 
-    def test_saved_list_revision_changes_across_clients_without_changing_active_scope(self) -> None:
-        first=self.client.get('/saved-cohorts',headers=JSON).get_json()
-        second=self.app.test_client()
-        created=second.post('/saved-cohorts',data={'name':'Another tab', 'wave':'2', 'age_min':'130', 'age_max':'130'},headers=JSON)
-        self.assertEqual(created.status_code,200)
-        second.post('/saved-cohorts/activate',data={'cohort_id':'','return_to':'/'},headers=JSON)
-        updated=self.client.get('/saved-cohorts',headers=JSON).get_json()
-        self.assertIsNone(updated['active_cohort_id'])
-        self.assertNotEqual(first['session_revision'],updated['session_revision'])
-        session=self.client.get('/session').get_json()
-        self.assertEqual(session['revision'],updated['session_revision'])
-        self.assertEqual(session['saved_cohorts'][0]['name'],'Another tab')
-        self.assertEqual(self.client.get('/saved-cohorts',headers=JSON).get_json()['session_revision'],updated['session_revision'])
-
     def test_all_metadata_definitions_roundtrip_with_qualified_ids(self) -> None:
         with Dataset() as data:
             total, variables = data.variables('', None, None, limit=100_000)
@@ -78,19 +64,19 @@ class ProtocolTests(unittest.TestCase):
         identity = self.client.get(self.manifest['url'], headers={'Accept-Encoding': 'gzip;q=0, identity'})
         self.assertNotIn('Content-Encoding', identity.headers)
         self.assertEqual(identity.data, response.data)
-        public = self.client.get(self.manifest['url'] + '?cohort_id=unknown', headers=JSON)
+        public = self.client.get(self.manifest['url'] + '?cohort=unknown', headers=JSON)
         self.assertEqual(public.status_code, 200)
         self.assertNotIn('Set-Cookie', public.headers)
         error = self.client.get('/metadata/unknown', headers=JSON)
         self.assertEqual(error.status_code, 404)
         self.assertEqual(error.headers['Cache-Control'], 'no-store')
-        self.assertEqual(self.client.get('/session').headers['Cache-Control'], 'no-store')
+        self.assertEqual(self.client.get('/cohorts').headers['Cache-Control'], 'no-store')
 
     def test_source_fields_and_indicator_sources_are_values_and_catalog_references(self) -> None:
         response = self.client.get('/people/720561?wave=2&domain=finances', headers=JSON)
         payload = response.get_json()
         data = payload['data']
-        self.assertEqual(set(payload), {'page', 'metadata_version', 'active_cohort_id', 'session_revision', 'data'})
+        self.assertEqual(set(payload), {'page', 'metadata_version', 'data'})
         self.assertNotIn('current', data)
         self.assertNotIn('domains', data)
         self.assertNotIn('from_household', data)

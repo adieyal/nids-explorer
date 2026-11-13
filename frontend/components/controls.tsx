@@ -1,25 +1,15 @@
 "use client";
-// The legacy components' interactive parts: URL-driven links and forms, the
-// field search and the cohort form. Re-exported by ./ui.
+// The legacy components' interactive parts: URL-driven links and forms and
+// the field search. Re-exported by ./ui.
 import Link from "next/link";
 import { suggest } from "@/lib/actions";
 import type { CSSProperties, FormEvent, MouseEvent, ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "@/features/shell";
-import { Button, Checkbox, Field as FormField, Sheet, TextInput } from "@/ui";
+import { Checkbox } from "@/ui";
 import { formatNumber } from "@/ui/format";
-import styles from "./ui.module.css";
-import {
-  filterQuery,
-  href,
-  mutate,
-  type Changes,
-  type Field,
-  type Filters,
-  type Meta,
-  type View,
-} from "@/lib/api";
+import { href, type Changes, type Field, type Meta, type View } from "@/lib/api";
 export function SearchInput({
   name,
   value,
@@ -351,95 +341,5 @@ export function SourceFields({
         </div>
       )}
     </section>
-  );
-}
-// `params` carries the selection's `f=` filters, sent with the legacy filters.
-// Saving sets the new cohort's cookie and returns its page, which renders
-// again with the shell, so the shell lists the new cohort.
-// Saves the selection's person IDs and baseline definition under a name, then
-// reloads with the new cohort active.
-function useSaveCohort(filters: Filters, params: URLSearchParams) {
-  const navigate = useNavigate();
-  const [error, setError] = useState(""),
-    [saving, setSaving] = useState(false);
-  async function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    setSaving(true);
-    setError("");
-    try {
-      const form = new FormData(event.currentTarget);
-      for (const [key, value] of filterQuery(filters)) form.set(key, value);
-      for (const text of params.getAll("f")) form.append("f", text);
-      const target = await mutate("/saved-cohorts", form);
-      navigate(target, { refresh: true });
-    } catch (error) {
-      setError(
-        error instanceof Error ? error.message : "Could not save cohort.",
-      );
-    } finally {
-      setSaving(false);
-    }
-  }
-  return { submit, error, saving };
-}
-const SAVE_NOTE =
-  "Saves the actual person IDs and baseline definition. Later filters do not change membership.";
-export function SaveCohort({
-  filters,
-  params,
-}: {
-  filters: Filters;
-  params: URLSearchParams;
-}) {
-  const { submit, error, saving } = useSaveCohort(filters, params);
-  return (
-    <details className="save-cohort">
-      <summary>Save this selection as a named cohort</summary>
-      <form className="inline-form" onSubmit={submit}>
-        <label>
-          Cohort name
-          <input name="name" required maxLength={80} />
-        </label>
-        <button disabled={saving}>{saving ? "Saving…" : "Save cohort"}</button>
-      </form>
-      {error && <p role="alert">{error}</p>}
-      <p className="muted">{SAVE_NOTE}</p>
-    </details>
-  );
-}
-// "Save cohort" as a page action: the name form opens in a side sheet.
-export function SaveCohortButton({
-  filters,
-  params,
-  people,
-}: {
-  filters: Filters;
-  params: URLSearchParams;
-  people: number;
-}) {
-  const { submit, error, saving } = useSaveCohort(filters, params),
-    [open, setOpen] = useState(false);
-  return (
-    <>
-      <Button onClick={() => setOpen(true)}>Save cohort</Button>
-      <Sheet open={open} onClose={() => setOpen(false)} title="Save cohort">
-        <form className={styles.saveForm} onSubmit={submit}>
-          <p>
-            Saves the {formatNumber(people)} people selected in wave{" "}
-            {filters.wave}, by person ID. Later filters do not change who is
-            in it.
-          </p>
-          <FormField label="Cohort name">
-            <TextInput name="name" required maxLength={80} />
-          </FormField>
-          {error && <p role="alert">{error}</p>}
-          <div>
-            <Button type="submit" variant="primary" pending={saving}>
-              Save cohort
-            </Button>
-          </div>
-        </form>
-      </Sheet>
-    </>
   );
 }

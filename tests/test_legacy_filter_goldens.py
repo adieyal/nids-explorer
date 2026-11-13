@@ -25,37 +25,28 @@ def wave_only(baseline: object) -> object:
     return {'wave': baseline['wave']} if isinstance(baseline, dict) else baseline
 
 
-def normalise(response: object) -> object:
+def normalise(response: object, scoped: bool) -> object:
     """Drop what may change: the catalogue version (concepts.toml changed), the new `predicate` echo, and the overview's
     `summary.charts`, which the page no longer computes (the `/distribution` endpoint serves its charts).
 
-    Since saved cohorts moved into the cohorts store (phase 4 P4-4), a cohort's rule is no longer legacy filters. So
-    the session's `baseline` holds only the wave, the session revision (a hash of the session) changes, and the cohort
-    page under a saved cohort echoes the request's filters at the cohort's wave, naming the cohort in `conditions`.
-    The people, counts and CSVs are unchanged.
+    Since saved cohorts moved into the cohorts store (phase 4 P4-4), a cohort's rule is no longer legacy filters, so
+    the cohort page under a saved cohort (`scoped`) echoes the request's filters at the cohort's wave, naming the
+    cohort in `conditions`. Since the URL names the cohort (P4-8), pages carry no `active_cohort_id` or
+    `session_revision`. The people, counts and CSVs are unchanged.
     """
     if not isinstance(response, dict):
         return response
     body = response.get('body')
     if isinstance(body, dict):
-        body = {key: value for key, value in body.items() if key not in ('metadata_version', 'session_revision')}
-        if 'saved_cohorts' in body:
-            body = {key: value for key, value in body.items() if key != 'revision'}
-            body['saved_cohorts'] = [
-                {**saved, 'baseline': wave_only(saved['baseline'])} for saved in body['saved_cohorts']
-            ]
-            if isinstance(body['active_cohort'], dict):
-                body['active_cohort'] = {
-                    **body['active_cohort'],
-                    'baseline': wave_only(body['active_cohort']['baseline']),
-                }
+        dropped = ('metadata_version', 'session_revision', 'active_cohort_id')
+        body = {key: value for key, value in body.items() if key not in dropped}
         data = body.get('data')
         if isinstance(data, dict):
             data = {key: value for key, value in data.items() if key != 'predicate'}
             summary = data.get('summary')
             if isinstance(summary, dict):
                 data = {**data, 'summary': {key: value for key, value in summary.items() if key != 'charts'}}
-            if body.get('page') == 'cohort' and body.get('active_cohort_id'):
+            if body.get('page') == 'cohort' and scoped:
                 data = {key: value for key, value in data.items() if key != 'conditions'}
                 data['filters'] = wave_only(data['filters'])
             body = {**body, 'data': data}
@@ -78,6 +69,10 @@ def differences(expected: object, actual: object, path: str = '') -> Iterator[st
         yield f'{path}: {json.dumps(expected)[:120]} != {json.dumps(actual)[:120]}'
 
 
+def deleted(url: str) -> bool:
+    return url.split('?')[0] in capture.DELETED_ROUTES
+
+
 class LegacyFilterGoldenTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -93,18 +88,23 @@ class LegacyFilterGoldenTests(unittest.TestCase):
         self.assertGreaterEqual(len(capture.URLS), 30)
 
     def test_legacy_urls_return_the_golden_responses(self) -> None:
+        """A URL that named the saved cohort by `cohort_id=` returns the same response when it names it by `cohort=`."""
         for url, expected in self.golden['responses'].items():
+            if deleted(url):
+                continue
             with self.subTest(url=url):
-                found = list(differences(normalise(expected), normalise(self.current['responses'][url])))
+                scoped = 'cohort_id=' in url
+                found = list(
+                    differences(normalise(expected, scoped), normalise(self.current['responses'][url], scoped))
+                )
                 self.assertEqual(found, [], '\n'.join(found[:20]))
 
-    def test_saving_from_legacy_fields_stores_the_golden_members(self) -> None:
-        """Saving inside an active cohort is refused since P4-4: the cohorts store keeps what a rule selects, and a
-        selection within a cohort is a set intersection."""
-        expected = [save for save in self.golden['saves'] if 'cohort_id' not in save['form']]
-        self.assertEqual([save for save in self.current['saves'] if 'cohort_id' not in save['form']], expected)
-        inside = [save for save in self.current['saves'] if 'cohort_id' in save['form']]
-        self.assertEqual([(save['status'], save['count']) for save in inside], [(400, 0)])
+    def test_the_cookie_routes_are_deleted(self) -> None:
+        urls = [url for url in capture.URLS if deleted(url)]
+        self.assertEqual(len(urls), 2)
+        for url in urls:
+            with self.subTest(url=url):
+                self.assertEqual(self.current['responses'][url]['status'], 404)
 
     def test_only_overview_and_cohort_pages_gain_a_predicate(self) -> None:
         for url, response in self.current['responses'].items():

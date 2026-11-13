@@ -147,7 +147,7 @@ frontend/
     households/[wave]/[hhid]/page.tsx
     variables/page.tsx
     concepts/page.tsx, concepts/[key]/page.tsx
-    saved-cohorts/page.tsx
+    cohorts/page.tsx, cohorts/new/page.tsx, cohorts/[id]/page.tsx, cohorts/[id]/edit/page.tsx
     loading.tsx, error.tsx, not-found.tsx   per segment where useful
   features/<feature>/
     api.ts            server-side fetchers + Zod schemas for this feature's endpoints

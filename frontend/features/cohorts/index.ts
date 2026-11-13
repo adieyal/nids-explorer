@@ -6,6 +6,7 @@ export {
   editorWave,
   fetchMembers,
   ruleCount,
+  scopeCohort,
   getCohort,
   listCohorts,
   type CohortDetail,
@@ -22,5 +23,6 @@ export {
   cohortDescription,
 } from "./components/CohortDetail";
 export { CohortEditor } from "./components/CohortEditor";
+export { CohortPanel } from "./components/CohortPanel";
 export { CohortProblem } from "./components/CohortProblem";
 export { MembersTable } from "./components/MembersTable";

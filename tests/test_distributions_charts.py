@@ -258,12 +258,14 @@ class DistributionApiTests(unittest.TestCase):
     def total(self, query: str) -> int:
         return self.client.get(f'/?{query}', headers=JSON).get_json()['data']['summary']['total']
 
-    def test_charts_stay_within_the_active_saved_cohort(self) -> None:
+    def test_charts_stay_within_the_cohort_in_scope(self) -> None:
         saved = self.client.post(
-            '/saved-cohorts', data={'name': 'Charts', 'wave': '2', 'age_min': '20', 'age_max': '25'}, headers=JSON
+            '/cohorts', json={'name': 'Charts', 'kind': 'snapshot', 'wave': 2, 'filters': ['age:20..25']}
         )
-        self.assertEqual(saved.status_code, 200)
-        self.assertEqual(self.chart('wave=2&concept=age')['total'], self.total('wave=2'))
+        self.assertEqual(saved.status_code, 201)
+        scope = f'cohort={saved.get_json()["id"]}'
+        self.assertEqual(self.chart(f'wave=2&concept=age&{scope}')['total'], self.total(f'wave=2&{scope}'))
+        self.assertLess(self.total(f'wave=2&{scope}'), self.total('wave=2'))
 
     def test_category_response(self) -> None:
         chart = self.chart('wave=2&concept=employment_status&f=age:20..30')

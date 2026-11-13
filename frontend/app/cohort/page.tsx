@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import Link from "next/link";
+import { CohortProblem, scopeCohort } from "@/features/cohorts";
 import { listConcepts } from "@/features/concepts";
 import {
   FilterSummary,
@@ -30,8 +31,9 @@ import {
   type LoadedTrajectory,
   type PeoplePage as People,
 } from "@/features/trajectories";
-import { loadSession, searchOf, viewError } from "@/lib/page";
+import { searchOf, viewError } from "@/lib/page";
 import { readCatalogue } from "@/lib/protocol";
+import { readScope, withScope } from "@/lib/scope";
 import {
   Button,
   Chip,
@@ -81,13 +83,29 @@ export default async function CohortPage({ searchParams }: Props) {
   const search = searchOf(await searchParams),
     cookie = (await headers()).get("cookie") ?? "",
     params = readTrajectoryParams(search),
-    concept = params.t?.concept ?? DEFAULT_CONCEPT;
-  const [trajectory, people, session, catalog, concepts, title] = await Promise.all([
+    concept = params.t?.concept ?? DEFAULT_CONCEPT,
+    scope = readScope(search);
+  // A cohort that does not exist or no longer validates is shown as such,
+  // never replaced by the entire dataset (ADR 0009).
+  const active = await scopeCohort(scope.cohort);
+  if (active.problem) {
+    const clear = withScope(search, { ...scope, cohort: null });
+    for (const name of ["at", "page"]) clear.delete(name);
+    return (
+      <>
+        <PageHeader
+          breadcrumbs={[{ label: "Overview", href: "/" }, { label: "Cohort over time" }]}
+          title="Cohort over time"
+        />
+        <CohortProblem problem={active.problem} clearHref={`/cohort?${clear}`} />
+      </>
+    );
+  }
+  const [trajectory, people, catalog, concepts, title] = await Promise.all([
     attempt(loadTrajectory(search, params.view, params, cookie)),
     params.at.length
       ? attempt(loadPeople(search, { at: params.at, pid: null, page: params.page }, cookie))
       : null,
-    loadSession(cookie),
     readCatalogue(),
     listConcepts(),
     conceptTitle(concept),
@@ -136,7 +154,7 @@ export default async function CohortPage({ searchParams }: Props) {
           { label: "Overview", href: `/?${selectionQuery(baseline, search)}` },
           { label: "Cohort over time" },
         ]}
-        title={session.active_cohort?.name ?? "Selected people"}
+        title={active.cohort?.name ?? "Selected people"}
         description={
           data ? (
             <>
@@ -150,7 +168,7 @@ export default async function CohortPage({ searchParams }: Props) {
             <>
               {/* A selection within a cohort is a set intersection, not a
                   rule, so it is saved only over the entire dataset. */}
-              {!session.active_cohort && !search.get("cohort") && (
+              {!active.cohort && (
                 <Button href={`/cohorts/new?${saveQuery(data.baseline_wave, data.filters)}`}>
                   Save cohort
                 </Button>
@@ -163,7 +181,7 @@ export default async function CohortPage({ searchParams }: Props) {
         }
         toolbar={
           <div className={styles.toolbar}>
-            {session.active_cohort ? (
+            {active.cohort ? (
               <span className={styles.fixed}>Baseline wave {baseline}</span>
             ) : (
               <span className={styles.group}>
