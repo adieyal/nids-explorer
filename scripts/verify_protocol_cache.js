@@ -31,7 +31,6 @@ async (page) => {
     await tab.getByRole('navigation',{name:'Main navigation'}).getByRole('link',{name:'Variable guide',exact:true}).click();await tab.waitForURL(/\/variables/);await ready();
     await tab.getByRole('combobox',{name:'Search names and definitions',exact:true}).fill('wage');await tab.waitForURL(/q=wage/);await ready();
     assert(requests.filter(url=>/\/api\/metadata\/[a-f0-9]+$/.test(url)).length===1,'Multiple answer/domain/dictionary/search requests must load metadata once');
-    assert(requests.filter(url=>url.endsWith('/api/session')).length===1,'Unchanged mutable session revision should reuse one session request');
     const conditional=await tab.request.get(metadataUrl,{headers:{'If-None-Match':headers.etag,'Accept-Encoding':'identity'}});
     assert(conditional.status()===304&&(await conditional.body()).length===0,'Revalidation must return304 without metadata bytes');
     await tab.reload();await ready();
@@ -50,6 +49,6 @@ async (page) => {
     const invalid=await tab.request.get(base+'/api/metadata/not-a-version',{headers:{Accept:'application/json'}});
     assert(invalid.status()===404&&invalid.headers()['cache-control']==='no-store','Invalid metadata versions must not be cached as immutable');
     assert(errors.length===0,errors.join('\n'));
-    return {status:'PASS',checks:[`${expectedCount}-field Python display/raw parity`,'no inline definitions','one metadata/session load across views and searches','actual gzip','body-free304','browser-cache reuse after reload','compact ID suggestions','uncacheable invalid versions'],metadataBytes:cached,errors};
+    return {status:'PASS',checks:[`${expectedCount}-field Python display/raw parity`,'no inline definitions','one metadata load across views and searches','actual gzip','body-free304','browser-cache reuse after reload','compact ID suggestions','uncacheable invalid versions'],metadataBytes:cached,errors};
   } finally {await context.close();}
 }

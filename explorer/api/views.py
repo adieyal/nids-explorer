@@ -1,7 +1,6 @@
 """Saved views over JSON (docs/design/phase4.md §7.5).
 
-This Blueprint belongs at `explorer/api/views.py`; it lives here until phase 3's PR C replaces the legacy
-`explorer/api.py` module with the `explorer/api/` package. Routes parse, call the facade, serialize and map errors.
+Routes parse, call the facade, serialize and map errors.
 """
 
 from __future__ import annotations

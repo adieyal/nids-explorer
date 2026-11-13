@@ -30,15 +30,3 @@
   background: var(--surface-sunken);
   color: var(--ink);
 }
-.saveForm {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-4);
-}
-.saveForm p {
-  margin: 0;
-  color: var(--ink-2);
-}
-.saveForm [role="alert"] {
-  color: var(--danger);
-}
