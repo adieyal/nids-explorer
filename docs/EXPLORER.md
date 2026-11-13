@@ -4,11 +4,11 @@ last_updated: 2026-11-13
 
 # Using the local NIDS explorer
 
-Run `uv run python -m explorer` from `~/Development/nids`, then open http://127.0.0.1:8766. The application binds to loopback and opens `data/derived/nids.duckdb` read-only. It does not rebuild or change the datasets.
+Run `uv run python -m explorer` from `~/Development/nids` to start the JSON backend on http://127.0.0.1:8766; the web interface is the Next.js frontend described in the README. The application binds to loopback and opens `data/derived/nids.duckdb` read-only. It does not rebuild or change the datasets.
 
 ## Start with a person or a cohort
 
-The overview selects one wave. Filter by age, gender, employment, individual interview outcome, linked household resident count or household income. Filters update the charts and person list automatically. Text and numeric input waits briefly while you type; selectors update immediately. Navigation replaces page content without reloading the document, preserves focus while filtering and supports browser Back/Forward. Without JavaScript, the original submit buttons remain available. Select a chart bar to narrow the current selection. Numeric drill-downs intersect the existing range; they do not widen it. Zero-count bars are not links.
+The overview selects one wave. Filter by age, gender, employment, individual interview outcome, linked household resident count or household income. Filters update the charts and person list automatically. Text and numeric input waits briefly while you type; selectors update immediately. Navigation replaces page content without reloading the document, preserves focus while filtering and supports browser Back/Forward. Select a chart bar to narrow the current selection. Numeric drill-downs intersect the existing range; they do not widen it. Zero-count bars are not links.
 
 The four coverage tiles show the full sample's wave coverage, independently of cohort filters. Current-cohort statistics and charts appear below the filter form. Household charts count distinct link-file households with at least one selected person; their denominators are household counts, not person counts.
 
@@ -100,7 +100,7 @@ Use **Inspect roster** beside a household member to examine that specific source
 
 ## Local implementation
 
-`explorer/data.py` owns typed cohort criteria and read-only queries. `explorer/cohorts.py` freezes baseline membership and classifies later observations. `explorer/domains.py` defines the curated indicators, source selection and comparison calculations. `explorer/app.py` owns input validation, browser routes and CSV responses. Templates and CSS provide server-rendered, keyboard-accessible pages. A small local script enhances ID lookup with autocomplete; ordinary navigation still works without JavaScript or any remote service. Query strings retain the selected wave and cohort criteria; URLs can be bookmarked.
+`explorer/data.py` owns typed cohort criteria and read-only queries. `explorer/cohorts.py` freezes baseline membership and classifies later observations. `explorer/domains.py` defines the curated indicators, source selection and comparison calculations. `explorer/app.py` owns input validation, JSON routes and CSV responses. Query strings retain the selected wave and cohort criteria; URLs can be bookmarked.
 
 The optional startup port is the only runtime option. Stop the server with Ctrl-C. Data preparation remains in the existing scripts and runs separately.
 

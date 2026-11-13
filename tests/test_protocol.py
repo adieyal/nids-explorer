@@ -151,7 +151,7 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(decoded, [(person.pid, list(person.states)) for person in expected.people])
         self.assertEqual(data['trajectory_data']['waves'], list(expected.waves))
 
-    def test_dictionary_and_suggestions_reference_metadata_and_keep_legacy_shapes(self) -> None:
+    def test_dictionary_and_suggestions_reference_metadata(self) -> None:
         data = self.client.get('/variables?q=income&catalog_wave=2', headers=JSON).get_json()['data']
         with Dataset() as dataset:
             total, expected = dataset.variables('income', 2, None)
@@ -159,12 +159,9 @@ class ProtocolTests(unittest.TestCase):
         self.assertEqual(data['records'], [f'{variable.wave}:{variable.module}:{variable.source_name}' for variable in expected])
         result = self.client.get('/search/suggestions?q=income&catalog_wave=2', headers=JSON).get_json()
         self.assertEqual(result['metadata_version'], self.manifest['version'])
-        legacy = self.client.get('/search/suggestions?q=income&catalog_wave=2').get_json()
-        restored = [dict(value=self.metadata['variables'][identifier]['source_name'], label=self.metadata['variables'][identifier]['label']) for identifier in result['variables']]
-        self.assertEqual(restored, legacy)
+        self.assertEqual(result, self.client.get('/search/suggestions?q=income&catalog_wave=2').get_json())
         current_lookup = self.client.get('/lookup/suggestions?kind=person&q=72056&wave=2', headers=JSON).get_json()
-        legacy_lookup = self.client.get('/lookup/suggestions?kind=person&q=72056&wave=2').get_json()
         self.assertTrue(current_lookup)
-        for current, old in zip(current_lookup, legacy_lookup, strict=True):
+        self.assertEqual(current_lookup, self.client.get('/lookup/suggestions?kind=person&q=72056&wave=2').get_json())
+        for current in current_lookup:
             self.assertEqual(set(current), {'identifier', 'detail'})
-            self.assertEqual(current, {key: old[key] for key in ('identifier', 'detail')})

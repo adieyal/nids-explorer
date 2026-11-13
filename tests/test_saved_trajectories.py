@@ -44,7 +44,8 @@ class SavedTrajectoryTests(unittest.TestCase):
             client=create_app(path).test_client()
             response=client.get('/cohort?cohort_id='+saved.summary.identifier)
             self.assertEqual(response.status_code,200)
-            self.assertIn('Known family',response.data.decode())
+            self.assertEqual(response.get_json()['active_cohort_id'],saved.summary.identifier)
+            self.assertEqual(client.get('/session?cohort_id='+saved.summary.identifier).get_json()['active_cohort']['name'],'Known family')
             history=client.get('/cohort.csv?wave=1')
             slots=list(csv.DictReader(io.StringIO(history.data.decode('utf-8-sig'))))
             self.assertEqual(len(slots),8)
@@ -60,7 +61,8 @@ class SavedTrajectoryTests(unittest.TestCase):
                 self.assertEqual(card.numeric.percentile,50)
                 self.assertIn('Known family',card.population)
             cleared=client.post('/saved-cohorts/activate',data={'cohort_id':'','return_to':'/'})
-            self.assertEqual(cleared.status_code,302)
+            self.assertEqual(cleared.status_code,200)
+            self.assertEqual(cleared.get_json(),{'redirect':'/'})
             self.assertEqual(client.get('/health').status_code,200)
 
     def test_save_selection_and_snapshot_followups_ignore_changed_filters(self) -> None:
@@ -68,7 +70,9 @@ class SavedTrajectoryTests(unittest.TestCase):
             path=Path(root)/'cohorts.sqlite'
             client=create_app(path).test_client()
             response=client.post('/saved-cohorts',data={'name':'Unemployed under-25s','wave':'1','employment':'unemployed','age_max':'24'})
-            self.assertEqual(response.status_code,302)
+            self.assertEqual(response.status_code,200)
+            saved=CohortStore(path).summaries()[0]
+            self.assertEqual(response.get_json(),{'redirect':'/cohort?cohort_id='+saved.identifier})
             saved=CohortStore(path).summaries()[0]
             self.assertTrue(saved.count>0)
             export=client.get('/cohort.csv?wave=4&employment=3&age_min=100')
@@ -85,9 +89,9 @@ class SavedTrajectoryTests(unittest.TestCase):
         for scope in ('variables','fields'):
             response=client.get('/search/suggestions',query_string={'q':'hhincome','scope':scope,'module':'household_derived','wave':'4','catalog_wave':'4'})
             self.assertEqual(response.status_code,200)
-            self.assertTrue(any('hhincome' in row['value'] for row in response.json))
-            self.assertLessEqual(len(response.json),8)
-        self.assertEqual(client.get('/search/suggestions?q=x').json,[])
+            self.assertTrue(any('hhincome' in identifier for identifier in response.get_json()['variables']))
+            self.assertLessEqual(len(response.get_json()['variables']),8)
+        self.assertEqual(client.get('/search/suggestions?q=x').get_json()['variables'],[])
         self.assertEqual(client.get('/search/suggestions?module=invalid').status_code,400)
 
 if __name__=='__main__':unittest.main()

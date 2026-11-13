@@ -40,7 +40,7 @@ class ApiTests(unittest.TestCase):
         self.assertNotIn('outcome_labels', payload['data'])
         self.assertEqual(response.headers['Cache-Control'], 'no-store')
         self.assertIn('Accept', response.vary)
-        self.assertTrue(self.client.get('/?wave=2').content_type.startswith('text/html'))
+        self.assertEqual(self.client.get('/?wave=2').get_json()['page'], 'overview')
 
     def test_person_household_dictionary_and_cohort_pages_are_json(self) -> None:
         cases = (

@@ -17,7 +17,7 @@ npm --prefix frontend run build
 
 Start the backend with `uv run python -m explorer --port 8767`, then run `npm --prefix frontend run start` in a second terminal. Use `npm --prefix frontend run dev` while editing the frontend.
 
-The legacy Flask interface is still available with `uv run python -m explorer` on port 8766. See the Next.js section below for architecture and verification details.
+See the Next.js section below for architecture and verification details.
 
 Start with **Explore an example**, or enter a person/household ID in the lookup bar. Person timelines cover all four waves. Household pages show residents, everyone roster-listed, and continuity links supported by shared residents. The overview has filterable descriptive charts, a sortable person list and matching CSV exports. The variable guide and source-field inspector show original definitions and raw values.
 
@@ -156,7 +156,7 @@ npm --prefix frontend run start
 
 For frontend development, use `npm --prefix frontend run dev` instead. Both frontend commands bind to loopback on port 3000. Next.js proxies `/api/*` to Python on port 8767, so requests and saved-cohort cookies stay on the same browser origin. `NIDS_BACKEND_URL` can select a different Python address; rebuild the production frontend after changing it.
 
-The Python page routes return typed JSON when requested with `Accept: application/json`, and retain their HTML responses otherwise. The frontend validates incoming JSON with Zod and derives its TypeScript types from those schemas. CSV downloads use the same Python calculations through `/api/export.csv` and `/api/cohort.csv`.
+The Python page routes return typed JSON. The frontend validates incoming JSON with Zod and derives its TypeScript types from those schemas. CSV downloads use the same Python calculations through `/api/export.csv` and `/api/cohort.csv`.
 
 Household history loads all four waves, every association and both residency views in one JSON response. Wave and residency changes then select local React state and update browser history. They make no further API request. Graphviz still calculates family layouts in Python; React renders the SVG elements and animates the cards. Survey files and the saved-cohort SQLite format are unchanged.
 

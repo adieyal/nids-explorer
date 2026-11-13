@@ -1,8 +1,6 @@
 """Fixed-panel membership, source classifications and cohort browser routes."""
 import csv
-import html
 import io
-import re
 import unittest
 
 from explorer.app import create_app
@@ -105,9 +103,8 @@ class CohortTests(unittest.TestCase):
         for extra in ['', '&domain=education', '&module=adult&field=hours']:
             response = client.get('/people/314585?wave=2&employment=3&age_min=25&cohort_wave=1&cohort_follow=4&cohort_state=unemployed'+extra)
             self.assertEqual(response.status_code,200)
-            match = re.search(r'href="([^"]+)">Return to cohort history',response.data.decode())
-            self.assertIsNotNone(match)
-            target = html.unescape(match.group(1))
+            target = response.get_json()['data']['cohort_back']
+            self.assertIsNotNone(target)
             self.assertIn('wave=1',target)
             self.assertIn('follow_wave=4',target)
             self.assertIn('state=unemployed',target)
