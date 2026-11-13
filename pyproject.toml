@@ -37,6 +37,7 @@ source_modules = [
     "explorer.modules.trajectories",
     "explorer.modules.households",
     "explorer.modules.views",
+    "explorer.modules.quality",
 ]
 forbidden_modules = [
     "explorer.persistence",
@@ -151,6 +152,16 @@ protected_modules = [
     "explorer.modules.views.facade",
 ]
 allowed_importers = ["explorer.modules.views"]
+
+[[tool.importlinter.contracts]]
+name = "quality internals are imported only through the module root"
+type = "protected"
+protected_modules = [
+    "explorer.modules.quality.application",
+    "explorer.modules.quality.domain",
+    "explorer.modules.quality.facade",
+]
+allowed_importers = ["explorer.modules.quality"]
 
 [[tool.importlinter.contracts]]
 name = "views domain imports only the standard library and itself"

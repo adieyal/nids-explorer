@@ -14,6 +14,7 @@ from explorer.modules.concepts import ConceptDefinitionError, ConceptsFacade
 from explorer.modules.distributions import DistributionsFacade
 from explorer.modules.domains import DomainsFacade
 from explorer.modules.households import HouseholdsFacade
+from explorer.modules.quality import QualityFacade
 from explorer.modules.rules import RulesFacade
 from explorer.modules.trajectories import TrajectoriesFacade
 from explorer.modules.views import ViewsFacade
@@ -74,6 +75,10 @@ def build_domains(concepts: ConceptsFacade, distributions: DistributionsFacade, 
 
 def build_households(connection: duckdb.DuckDBPyConnection) -> HouseholdsFacade:
     return HouseholdsFacade.from_ports(links=DuckDbHouseholdLinks(connection))
+
+
+def build_quality(concepts: ConceptsFacade) -> QualityFacade:
+    return QualityFacade.from_ports(readings=concepts)
 
 
 def build_rules(connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade) -> RulesFacade:

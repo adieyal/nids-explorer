@@ -841,3 +841,145 @@ missing = []
 7 = "moved_outside_sa"
 8 = "deceased_this_wave"
 9 = "deceased_prior_wave"
+
+[[concept]]
+key = "reported_gender"
+title = "Reported gender"
+entity = "person"
+kind = "category"
+note = "Gender as each wave's questionnaire reported it (adult, child or proxy), before NIDS harmonised it into the gender concept."
+states = [
+  { key = "male", label = "Male" },
+  { key = "female", label = "Female" },
+]
+
+[[concept.binding]]
+waves = [1, 2, 3, 4]
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_gen"
+group = "reported"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "male"
+2 = "female"
+
+[[concept.binding.source]]
+module = "child"
+column = "c_gen"
+group = "reported"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "male"
+2 = "female"
+
+[[concept.binding.source]]
+module = "proxy"
+column = "p_gen"
+group = "reported"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "male"
+2 = "female"
+
+[[concept]]
+key = "reported_birth_year"
+title = "Reported birth year"
+entity = "person"
+kind = "number"
+note = "Birth year as each wave's questionnaire reported it (adult, child or proxy), before NIDS harmonised it."
+# Each source's missing codes are those its wave's dictionary labels as non-response (2222 to 9999, and the negative
+# codes in the wave 4 proxy file). Wave 1's 7777 ("Never moved") is out of range.
+
+[[concept.binding]]
+waves = [1]
+min = 1880
+max = 2016
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_dob_y"
+group = "reported"
+missing = [3333, 5555, 8888, 9999]
+
+[[concept.binding.source]]
+module = "child"
+column = "c_dob_y"
+group = "reported"
+missing = [9999]
+
+[[concept.binding.source]]
+module = "proxy"
+column = "p_dob_y"
+group = "reported"
+missing = [3333, 5555, 8888, 9999]
+
+[[concept.binding]]
+waves = [2]
+min = 1880
+max = 2016
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_dob_y"
+group = "reported"
+missing = [2222, 3333, 5555, 8888, 9999]
+
+[[concept.binding.source]]
+module = "child"
+column = "c_dob_y"
+group = "reported"
+missing = [2222, 3333, 5555, 8888, 9999]
+
+[[concept.binding.source]]
+module = "proxy"
+column = "p_dob_y"
+group = "reported"
+missing = [2222, 3333, 5555, 8888, 9999]
+
+[[concept.binding]]
+waves = [3]
+min = 1880
+max = 2016
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_dob_y"
+group = "reported"
+missing = [3333, 5555, 8888, 9999]
+
+[[concept.binding.source]]
+module = "child"
+column = "c_dob_y"
+group = "reported"
+missing = [3333, 5555, 8888, 9999]
+
+[[concept.binding.source]]
+module = "proxy"
+column = "p_dob_y"
+group = "reported"
+missing = [3333, 5555, 8888, 9999]
+
+[[concept.binding]]
+waves = [4]
+min = 1880
+max = 2016
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_dob_y"
+group = "reported"
+missing = [3333, 5555, 8888, 9999]
+
+[[concept.binding.source]]
+module = "child"
+column = "c_dob_y"
+group = "reported"
+missing = [3333, 5555, 8888, 9999]
+
+[[concept.binding.source]]
+module = "proxy"
+column = "p_dob_y"
+group = "reported"
+missing = [-9, -8, -5, -3, 3333, 5555, 8888, 9999]

@@ -178,7 +178,7 @@ class ConceptEndpointTests(unittest.TestCase):
 
     def test_catalogue_lists_curated_concepts_in_the_contract_shape(self) -> None:
         concepts = self.metadata['concepts']
-        self.assertEqual(len(concepts), 20)
+        self.assertEqual(len(concepts), 22)
         for concept in concepts:
             with self.subTest(concept['key']):
                 self.assertEqual(set(concept), {'key','title','entity','kind','unit','note','states','waves','bindings','buckets'})
@@ -210,11 +210,12 @@ class ConceptEndpointTests(unittest.TestCase):
 
     def test_catalogue_version_changes_with_the_curated_concepts(self) -> None:
         # Gender is in no domain, so only its catalogue concept entry can carry this change.
+        # Its states come before reported_gender's, which spell the same text.
         original = '{ key = "male", label = "Male" }'
         text = CONCEPTS_FILE.read_text(encoding='utf-8')
-        self.assertEqual(text.count(original), 1)
+        self.assertLess(text.index(original), text.index('key = "reported_gender"'))
         edited = Path(self.directory.name) / 'concepts.toml'
-        edited.write_text(text.replace(original, '{ key = "male", label = "Men" }'), encoding='utf-8')
+        edited.write_text(text.replace(original, '{ key = "male", label = "Men" }', 1), encoding='utf-8')
         with mock.patch('explorer.app.build_concepts', lambda connection: build_concepts(connection, edited)):
             other = create_app(Path(self.directory.name) / 'other.sqlite').test_client()
         manifest = other.get('/metadata').get_json()

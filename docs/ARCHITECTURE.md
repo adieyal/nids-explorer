@@ -71,6 +71,7 @@ A module is created with its first real operation, never as empty scaffolding. N
 | `views` | Saved views: named lists of one page's view parameters (ADR 0011) | Saved views (sqlite `saved_view`) | Phase 4 |
 | `trajectories` | A cohort followed across waves; states and transitions per concept; one person's timeline over many concepts (ADR 0007) | — | Phase 3 |
 | `households` | Snapshots, membership, continuity, a person's households across waves, family graphs | — | Phase 3 (continuity); family graphs move in phase 6 (ADR 0007) |
+| `quality` | Data-quality flag catalogue and its built-in evaluator, until phase 5's engine replaces the evaluator (ADR 0022) | — | Phase 7 |
 
 `cohorts` and `trajectories` are separate because a definition and its evaluation change independently. If `households` grows a kinship graph shared by rules in phase 6, split `kinship` out then.
 
