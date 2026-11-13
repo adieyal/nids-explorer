@@ -19,17 +19,17 @@ from .data import Dataset, Filters, Module, Sort, LookupKind, PERSON_MODULES, HO
 from .modules.domains import DomainConflict, DomainNotFound, InvalidDomain
 from .cohorts import EmploymentState, STATE_LABELS, baseline_description, cohort_history, trajectories, CohortHistory
 from .saved import CohortStore, SavedCohort, SavedSummary, STORE_PATH
-from .api import CohortSummary, FamilySnapshot, RESIDENCY_VIEWS
 from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, StoryData, HouseholdData,
                        CohortData, VariablesData, SavedCohortsData, TrajectoryValues, FamilyTableBuilder,
-                       PredicateData, WireIndicatorCard, concept_detail, domain_indicators, field_values, indicator_metadata, indicator_values,
+                       PredicateData, WireIndicatorCard, CohortSummary, FamilySnapshot, RESIDENCY_VIEWS, concept_detail, domain_indicators, field_values, indicator_metadata, indicator_values,
                        story_snapshots, variable_id)
 from .layout import household_layout
-from .composition import build_concepts, build_distributions, build_domains, build_households, build_rules, build_views, check_concepts, connect
-from .views_routes import view_routes
+from .api import trajectories_blueprint, view_routes
+from .composition import build_concepts, build_distributions, build_domains, build_households, build_rules, build_trajectories, build_views, check_concepts, connect
 from .modules.concepts import ConceptNotFound, Entity, Kind, Provenance
 from .modules.distributions import Category, Crosstab, Distribution
 from .modules.rules import And, FilterSyntaxError, InRange, Issue, RulesFacade
+from .modules.trajectories import Cohort, Observation, PersonNotFound, TimelineRow
 
 PAGE_SIZE = 40
 
@@ -105,6 +105,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     rules = build_rules(survey,concepts)
     households = build_households(survey)
     app.register_blueprint(view_routes(build_views(concepts,store_path)))
+    trajectory_facade = build_trajectories(survey,concepts)  # not `trajectories`: the legacy function of that name is used below
     catalog=MetadataCatalog(database,concepts,domains)
     catalog_json=app.json.dumps(catalog.data,separators=(',', ':'),sort_keys=True)
     metadata_version=hashlib.sha256(catalog_json.encode()).hexdigest()
@@ -508,6 +509,59 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         response.headers['Content-Disposition'] = f'attachment; filename=nids-baseline-wave-{baseline.wave}-cohort-history.csv'
         response.headers['Cache-Control'] = 'no-store'
         return response
+
+    def trajectory_cohort() -> tuple[Cohort, PredicateData]:
+        """The trajectory cohort of the request, as `/cohort` reads it: the active saved cohort's members, else the people
+        the filters select in the baseline wave."""
+        chosen=baseline_selection()
+        saved=active_cohort()
+        if saved:
+            return Cohort(chosen.filters.wave,frozenset(saved.members)),chosen.data
+        selected=matching(chosen)
+        return Cohort(chosen.filters.wave,None if selected is None else frozenset(selected)),chosen.data
+
+    app.register_blueprint(trajectories_blueprint(trajectory_facade,trajectory_cohort))
+
+    def timeline_cell(observation: Observation | None) -> object:
+        if observation is None:
+            return None
+        if observation.missing is not None:
+            return {'missing':observation.missing.value}
+        return observation.state if observation.state is not None else observation.value
+
+    def timeline_row(row: TimelineRow) -> dict[str, object]:
+        if row.cells is None:
+            return {'concept':row.concept,'removed':True}
+        return {'concept':row.concept,'cells':[timeline_cell(cell) for cell in row.cells]}
+
+    @app.get('/people/<int:pid>/timeline')
+    def person_timeline(pid: int) -> Response:
+        selected_domain=domains.get_domain(request.args.get('domain','finances'))
+        wave=filters().wave
+        try:
+            found=trajectory_facade.timeline(pid,selected_domain.concepts)
+        except PersonNotFound as error:
+            abort(404,description=str(error))
+        rows=[timeline_row(row) for row in found.rows]
+        shown=[row.concept for row in found.rows if row.cells is not None]
+        automatic={concept.key: concept for concept in map(concepts.get_concept,shown) if concept.provenance is Provenance.AUTOMATIC}
+        described={key: {'title':concept.title,'kind':concept.kind.value,'unit':concept.unit,
+            'states':[{'key':state.key,'label':state.label} for state in concept.states]} for key,concept in automatic.items()}
+        detail=None
+        cell=request.args.get('cell')
+        if cell is not None:
+            if cell not in {row.concept for row in found.rows}:
+                abort(400,description=f'{cell!r} is not a row of this timeline.')
+        if cell in shown:
+            saved=active_cohort()
+            card=domains.card(cell,wave,pid=pid,hhid=found.waves[wave-1].hhid,
+                persons=frozenset(saved.members) if saved else None,cohort_name=saved.summary.name if saved else None)
+            detail={'card':WireIndicatorCard(card.concept,catalog.by_field[(wave,card.source.module.value,card.source.column)] if card.source else None,
+                card.value,card.raw,card.available,card.population,card.total,card.excluded,card.numeric,card.categories,
+                card.same_percent,card.median_display,card.explanation),'indicator':indicator_metadata(concepts.get_concept(cell))}
+        return app.json.response(pid=pid,domain=selected_domain.id,
+            waves=[{'wave':status.wave,'status':status.status,'hhid':status.hhid} for status in found.waves],
+            rows=rows,concepts=described,detail=detail)
 
     @app.get('/lookup/suggestions')
     def lookup_suggestions() -> Response:
