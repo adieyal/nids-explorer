@@ -35,7 +35,8 @@ explorer/
     duckdb/          read-only survey adapters (one subpackage per module)
     sqlite/          user store adapters (saved cohorts, later user concepts, domains, views)
     files/           curated definition loaders (concepts.toml)
-  api/               Flask JSON routes: parse, call facade, serialize, map errors to status
+  api/               Flask JSON routes as Blueprint factories, one file per capability: parse, call facade, serialize,
+                     map errors to status
   composition.py     builds adapters and facades from configuration (DB paths)
   __main__.py
 ```
@@ -66,7 +67,8 @@ A module is created with its first real operation, never as empty scaffolding. N
 | `survey` | Variable dictionary, codebooks, coverage, source-field inspection, ID lookup | — | When `/variables`, lookup or source inspection is next touched |
 | `people` | Person history, listing and exports over a selection | — | Phase 2 |
 | `rules` | Predicate AST, filter syntax, validation against concepts, three-valued reference evaluation, selecting people for a predicate (`matching_people`); later text syntax, temporal and relational rules | — | Phase 2 (domain created) |
-| `cohorts` | Saved cohort definitions and snapshots, set algebra, active cohort | Saved cohorts (sqlite) | Phase 4 (existing `saved.py` until then) |
+| `cohorts` | Dynamic and snapshot cohorts, versions, set algebra (ADR 0009) | Cohorts and their versions (sqlite) | Phase 4 (legacy `saved.py` until P4-4) |
+| `views` | Saved views: named lists of one page's view parameters (ADR 0011) | Saved views (sqlite `saved_view`) | Phase 4 |
 | `trajectories` | A cohort followed across waves; states and transitions per concept; one person's timeline over many concepts (ADR 0007) | — | Phase 3 |
 | `households` | Snapshots, membership, continuity, a person's households across waves, family graphs | — | Phase 3 (continuity); family graphs move in phase 6 (ADR 0007) |
 
@@ -127,7 +129,7 @@ uv run pre-commit install           # run the checks on each commit
 ### Principles
 
 - **Routes are files.** Replace the catch-all `app/[[...path]]` and its client-side path matching with App Router segments. A route reads `params` and `searchParams`, calls feature data functions, and renders feature components. Nothing else.
-- **Server first.** Pages are Server Components that fetch from Python on the server (via `NIDS_BACKEND_URL`, forwarding the saved-cohort cookie). `"use client"` is only for interactive leaves: trajectory canvas, family diagram animation, filter controls, autocomplete.
+- **Server first.** Pages are Server Components that fetch from Python on the server (via `NIDS_BACKEND_URL`, passing the `cohort` scope in the query). `"use client"` is only for interactive leaves: trajectory canvas, family diagram animation, filter controls, autocomplete.
 - **The URL is the state.** Wave, filters, domain, follow-up wave and residency view live in `searchParams`, parsed by typed codecs owned by each feature.
 - **Mutations are Server Actions** that call the Python API, then revalidate the affected route.
 - **Modular UI.** Code is grouped by feature, mirroring backend modules. Features expose a public `index.ts`; other code imports only that.
@@ -154,7 +156,7 @@ frontend/
     components/       feature components (Server by default; client leaves marked)
     index.ts          public exports
   ui/                 design-system primitives: Button, Card, Stat, Tabs, Table, Chip, Disclosure, Bar
-  lib/                backend fetch wrapper (base URL, cookie forwarding, Zod parse, errors), catalogue loader
+  lib/                backend fetch wrapper (base URL, Zod parse, errors), `cohort` scope helpers, catalogue loader
   styles/tokens.css   colours, spacing, type scale as CSS custom properties
 ```
 
@@ -185,3 +187,7 @@ Record decisions whose rationale is not visible in code as ADRs under `docs/adr/
 - [0005 Trajectory states, binning and the category limit](adr/0005-trajectory-states-and-binning.md)
 - [0006 Trajectories send path counts, not per-person paths](adr/0006-trajectory-path-counts.md)
 - [0007 Person timeline and household filmstrip](adr/0007-person-timeline-and-household-filmstrip.md)
+- [0008 Compound predicates: URL grammar and storage document](adr/0008-compound-predicates-url-and-storage.md)
+- [0009 Dynamic and snapshot cohorts, set algebra and versions](adr/0009-dynamic-and-snapshot-cohorts.md)
+- [0010 The active cohort and comparison live in the URL, not a cookie](adr/0010-cohort-scope-in-the-url.md)
+- [0011 Saved views are stored page parameters, owned by a `views` module](adr/0011-saved-views-as-page-parameters.md)

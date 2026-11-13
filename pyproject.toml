@@ -30,6 +30,7 @@ include_external_packages = true
 name = "modules import no adapters, delivery, composition or infrastructure"
 type = "forbidden"
 source_modules = [
+    "explorer.modules.cohorts",
     "explorer.modules.concepts",
     "explorer.modules.distributions",
     "explorer.modules.domains",
@@ -44,6 +45,22 @@ forbidden_modules = [
     "duckdb",
     "sqlite3",
 ]
+
+[[tool.importlinter.contracts]]
+name = "cohorts internals are imported only through the module root"
+type = "protected"
+protected_modules = [
+    "explorer.modules.cohorts.application",
+    "explorer.modules.cohorts.domain",
+    "explorer.modules.cohorts.facade",
+]
+allowed_importers = ["explorer.modules.cohorts"]
+
+[[tool.importlinter.contracts]]
+name = "cohorts domain imports only the standard library and itself"
+type = "forbidden"
+source_modules = ["explorer.modules.cohorts.domain"]
+forbidden_modules = ["explorer.modules.concepts", "explorer.modules.rules"]
 
 [[tool.importlinter.contracts]]
 name = "concepts internals are imported only through the module root"
