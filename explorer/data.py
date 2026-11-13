@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from enum import StrEnum
+from functools import lru_cache
 import json
 import math
 from pathlib import Path
@@ -14,6 +15,14 @@ import duckdb
 
 DATABASE = Path(__file__).resolve().parents[1] / 'data/derived/nids.duckdb'
 type Scalar = str | int | float | date | datetime | None
+
+# The survey is read-only, so these are filled once per process and never invalidated. Keys carry the database path.
+_LABELS: dict[tuple[str,int,str,str,bool],dict[str,str]] = {}
+_PERSON_IDS: dict[str,frozenset[int]] = {}
+
+@lru_cache(maxsize=None)
+def codebook(value_labels: str) -> dict[str,str]:
+    return json.loads(value_labels)
 
 class Gender(StrEnum):
     ALL = 'all'
@@ -245,27 +254,7 @@ class Variable:
 @dataclass(frozen=True)
 class Field:
     variable: Variable
-    value: str
     raw: str
-
-@dataclass(frozen=True)
-class Bar:
-    """A chart bar; `filters` are the canonical `f=` filters of its drill-down, the current filters narrowed to it.
-
-    `changes`, the legacy drill-down, is always null now; it stays in the payload until the frontend reads `filters`.
-    """
-    label: str
-    count: int
-    filters: tuple[str, ...]
-    changes: None = None
-
-@dataclass(frozen=True)
-class Chart:
-    title: str
-    denominator: int
-    unit: str
-    bars: tuple[Bar, ...]
-    missing: int = 0
 
 @dataclass(frozen=True)
 class Summary:
@@ -273,7 +262,6 @@ class Summary:
     interviewed: int
     households: int
     resident_people: int
-    charts: tuple[Chart, ...]
 
 def usable_integer(value: Scalar, maximum: int | None = None) -> int | None:
     if value is None or not isinstance(value, (int,float)) or not math.isfinite(value) or value < 0:
@@ -296,7 +284,7 @@ class Dataset:
                  selected: tuple[int, ...] | None = None) -> None:
         """`selected` holds the people the filters match (`RulesFacade.matching_people`); None means no filters."""
         self.db = duckdb.connect(str(path), read_only=True)
-        self._labels: dict[tuple[int,str,str,bool],dict[str,str]] = {}
+        self._path = str(path)
         self.scope_ids = scope_ids
         self.cohort_name = cohort_name
         self.selected = selected
@@ -360,13 +348,19 @@ class Dataset:
                 for hhid,size in rows]
 
     def labels(self, wave: int, module: str, variable: str, source_name: bool = False) -> dict[str,str]:
-        cache_key = (wave,module,variable,source_name)
-        if cache_key in self._labels:
-            return self._labels[cache_key]
+        cache_key = (self._path,wave,module,variable,source_name)
+        if cache_key in _LABELS:
+            return _LABELS[cache_key]
         key = 'source_variable' if source_name else 'variable'
         row = self.db.execute(f'SELECT value_labels FROM variable_dictionary WHERE wave=? AND module=? AND {key}=?', [wave,module,variable]).fetchone()
-        self._labels[cache_key] = json.loads(row[0]) if row else {}
-        return self._labels[cache_key]
+        _LABELS[cache_key] = codebook(row[0]) if row else {}
+        return _LABELS[cache_key]
+
+    def person_ids(self) -> frozenset[int]:
+        ids = _PERSON_IDS.get(self._path)
+        if ids is None:
+            ids = _PERSON_IDS[self._path] = frozenset(int(row[0]) for row in self.db.execute('SELECT pid FROM persons').fetchall())
+        return ids
 
     def outcome_labels(self, wave: int) -> dict[str,str]:
         return {code:OUTCOME_LABELS.get(code,label) for code,label in self.labels(4,'link',f'w{wave}_ind_outcome',True).items()}
@@ -384,7 +378,7 @@ class Dataset:
         identifier = positive_id(value)
         if identifier is None:
             return Relationship(None,'Not recorded' if value is None else f'Unlabelled code {key}')
-        indexed = bool(self.db.execute('SELECT 1 FROM persons WHERE pid=?',[identifier]).fetchone())
+        indexed = identifier in self.person_ids()
         return Relationship(identifier,f'Person {identifier}',indexed)
 
     def people(self, wave: int, limit: int | None = 40, offset: int = 0, sort: Sort = Sort.PID) -> list[Person]:
@@ -417,17 +411,18 @@ class Dataset:
                       usable_integer(row[9]),income)
 
     def has_person(self, pid: int) -> bool:
-        return self.db.execute('SELECT 1 FROM persons WHERE pid=?',[pid]).fetchone() is not None
+        return pid in self.person_ids()
 
     def history(self, pid: int) -> tuple[Observation, ...]:
         if not self.has_person(pid):
             return ()
         observations: list[Observation] = []
+        rows = {int(row[0]):row[1:] for row in self.db.execute('''SELECT p.wave,p.pid,p.best_age_yrs,p.best_gen_label,p.best_edu_label,
+            p.empl_stat_label,p.hhid,p.ind_outcome,p.has_link_record,p.has_admin_record,h.hhsizer,h.hhincome,
+            p.questionnaire,h.hhincome_flg,p.best_mthpid,p.best_fthpid
+            FROM person_profile p LEFT JOIN household_wave h USING(wave,hhid) WHERE p.pid=?''',[pid]).fetchall()}
         for wave in range(1,5):
-            row = self.db.execute('''SELECT p.pid,p.best_age_yrs,p.best_gen_label,p.best_edu_label,p.empl_stat_label,
-                p.hhid,p.ind_outcome,p.has_link_record,p.has_admin_record,h.hhsizer,h.hhincome,
-                p.questionnaire,h.hhincome_flg,p.best_mthpid,p.best_fthpid
-                FROM person_profile p LEFT JOIN household_wave h USING(wave,hhid) WHERE p.wave=? AND p.pid=?''',[wave,pid]).fetchone()
+            row = rows.get(wave)
             if row is None:
                 observations.append(Observation(wave,None,'Not recorded','Not recorded',Relationship(None,'Not recorded'),Relationship(None,'Not recorded')))
                 continue
@@ -507,7 +502,7 @@ class Dataset:
         total = int(self.db.execute(f'SELECT count(*) FROM variable_dictionary WHERE {where}',values).fetchone()[0])
         rows = self.db.execute(f'''SELECT wave,module,variable,source_variable,label,source_file,value_labels
             FROM variable_dictionary WHERE {where} ORDER BY module,source_variable,wave LIMIT ? OFFSET ?''',values+[limit,offset]).fetchall()
-        return total,[Variable(int(r[0]),str(r[1]),str(r[2]),str(r[3]),str(r[4]),str(r[5]),json.loads(r[6])) for r in rows]
+        return total,[Variable(int(r[0]),str(r[1]),str(r[2]),str(r[3]),str(r[4]),str(r[5]),codebook(r[6])) for r in rows]
 
     def fields(self, wave: int, identifier: int, module: Module, search: str = '', roster_hhid: int | None = None) -> tuple[bool,list[Field]]:
         key = 'hhid' if module in HOUSEHOLD_MODULES else 'pid'
@@ -525,48 +520,15 @@ class Dataset:
             return exists,[]
         selected = ','.join('"'+name.replace('"','""')+'"' for name in columns)
         row = self.db.execute(f'SELECT {selected} FROM {module.value} WHERE {criteria}',values).fetchone()
-        return True,[Field(v,display(value,v.codes),display(value)) for v,value in zip((v for v in variables if v.name not in ('hhid','pid')),row,strict=True)]
+        return True,[Field(v,display(value)) for v,value in zip((v for v in variables if v.name not in ('hhid','pid')),row,strict=True)]
 
-    def summary(self, wave: int, filters: tuple[str, ...]) -> Summary:
-        """Charts of the selected people in `wave`; `filters` are the canonical `f=` filters that selected them."""
-        def drill(condition: str) -> tuple[str, ...]:
-            return filters if condition in filters else (*filters,condition)
-        def bucket(concept: str, low: int, high: int | None) -> tuple[str, ...]:
-            return drill(f'{concept}:{low}..'+('' if high is None else f'<{high}'))
+    def summary(self, wave: int) -> Summary:
+        """Counts of the selected people in `wave`."""
         where,values = self.cohort_where(wave)
-        base = f'FROM person_wave p LEFT JOIN household_wave h USING(wave,hhid) WHERE {where}'
-        age_ranges = [(0,14),(15,24),(25,34),(35,44),(45,54),(55,64),(65,130)]
-        age_counts = ','.join(f'count(*) FILTER(WHERE p.best_age_yrs BETWEEN {low} AND {high})' for low,high in age_ranges)
-        total,interviewed,households,residents,*ages = self.db.execute(f'''SELECT count(*),count(*) FILTER(WHERE ind_outcome=1),
-            count(DISTINCT p.hhid),count(*) FILTER(WHERE EXISTS(SELECT 1 FROM household_membership m WHERE m.wave=p.wave AND m.pid=p.pid AND m.r_pres=1)),
-            {age_counts} {base}''',values).fetchone()
-        age_bars = tuple(Bar(f'{low}–{high}' if high<130 else '65+',int(count),bucket('age',low,high+1 if high<130 else None))
-                         for (low,high),count in zip(age_ranges,ages,strict=True))
-        charts = [Chart('Age',int(total),'people',age_bars,int(total)-sum(b.count for b in age_bars))]
-        for title,column,codes,concept,states in [('Gender','best_gen',[1,2],'gender',GENDER_STATES),
-                                                  ('Employment','empl_stat',[0,1,2,3],'employment_status',EMPLOYMENT_STATES)]:
-            rows = self.db.execute(f'SELECT p.{column},count(*) {base} AND p.{column} IN ({",".join(str(c) for c in codes)}) GROUP BY p.{column} ORDER BY p.{column}',values).fetchall()
-            bars = tuple(Bar(self.profile_label(wave,column,r[0]),int(r[1]),drill(f'{concept}:{states[str(int(r[0]))]}')) for r in rows)
-            charts.append(Chart(title,int(total),'people',bars,int(total)-sum(b.count for b in bars)))
-        outcome_rows = self.db.execute(f'SELECT p.ind_outcome,count(*) {base} GROUP BY p.ind_outcome ORDER BY p.ind_outcome NULLS LAST',values).fetchall()
-        outcome_codes = self.outcome_labels(wave)
-        charts.append(Chart('Interview outcome',int(total),'people',tuple(Bar(display(r[0],outcome_codes),int(r[1]),
-            drill('interview_outcome:'+(OUTCOME_STATES[str(int(r[0]))] if r[0] is not None else 'missing'))) for r in outcome_rows)))
-        household_base = f'FROM (SELECT DISTINCT h.wave,h.hhid,h.hhsizer,h.hhincome {base} AND h.hhid IS NOT NULL) selected'
-        size_ranges = [(1,1),(2,2),(3,4),(5,6),(7,1000)]
-        income_ranges = [(0,2000),(2000,5000),(5000,10000),(10000,20000),(20000,None)]
-        household_counts = ','.join(
-            [f'count(*) FILTER(WHERE hhsizer BETWEEN {low} AND {high})' for low,high in size_ranges] +
-            [f'count(*) FILTER(WHERE hhincome>={low}'+(f' AND hhincome<{high}' if high is not None else '')+')' for low,high in income_ranges])
-        counts = self.db.execute(f'SELECT {household_counts} {household_base}',values).fetchone()
-        size_bars = tuple(Bar(str(low) if low==high else (f'{low}–{high}' if high<1000 else '7+'),int(count),
-                              bucket('household_residents',low,high+1 if high<1000 else None))
-                          for (low,high),count in zip(size_ranges,counts[:len(size_ranges)],strict=True))
-        charts.append(Chart('Household resident count',int(households),'linked households',size_bars,int(households)-sum(b.count for b in size_bars)))
-        income_bars = tuple(Bar(f'R{low:,}–<{high:,}' if high else f'R{low:,}+',int(count),bucket('household_income',low,high))
-                           for (low,high),count in zip(income_ranges,counts[len(size_ranges):],strict=True))
-        charts.append(Chart('Monthly household income',int(households),'linked households',income_bars,int(households)-sum(b.count for b in income_bars)))
-        return Summary(int(total),int(interviewed),int(households),int(residents),tuple(charts))
+        total,interviewed,households,residents = self.db.execute(f'''SELECT count(*),count(*) FILTER(WHERE ind_outcome=1),
+            count(DISTINCT p.hhid),count(*) FILTER(WHERE EXISTS(SELECT 1 FROM household_membership m WHERE m.wave=p.wave AND m.pid=p.pid AND m.r_pres=1))
+            FROM person_wave p LEFT JOIN household_wave h USING(wave,hhid) WHERE {where}''',values).fetchone()
+        return Summary(int(total),int(interviewed),int(households),int(residents))
 
     def coverage(self) -> list[tuple[int,int,int]]:
         return [(int(r[0]),int(r[1]),int(r[2])) for r in self.db.execute('SELECT wave,count(*),count(*) FILTER(WHERE ind_outcome=1) FROM person_wave GROUP BY wave ORDER BY wave').fetchall()]

@@ -40,17 +40,6 @@ def translated(url: str) -> str:
     return f'{parts.path}?{urlencode(query)}'
 
 
-def counted(summary: dict[str, list[dict[str, object]]]) -> object:
-    """A summary without its drill-downs, which name the filters that reached it."""
-    return {
-        **summary,
-        'charts': [
-            {**chart, 'bars': [{'label': bar['label'], 'count': bar['count']} for bar in chart['bars']]}
-            for chart in summary['charts']
-        ],
-    }
-
-
 def comparable(body: object) -> object:
     """A response without the legacy filter echo and the cohort's wording of it, which name the parameters used."""
     if isinstance(body, dict) and isinstance(body.get('data'), dict):
@@ -154,55 +143,6 @@ class LegacyAndFilterUrlTests(unittest.TestCase):
         self.assertEqual(mixed['predicate'], {'filters': ['gender:female', 'age:20..30'], 'warnings': []})
         self.assertEqual(mixed['summary'], only['summary'])
         self.assertEqual(mixed['people'], only['people'])
-
-    def test_drill_downs_are_f_filters_selecting_the_counted_people(self) -> None:
-        for url in ('/?wave=2&age_min=20&age_max=30', '/?wave=3&gender=1&employment=unemployed&outcome=1'):
-            data = self.client().get(url, headers=JSON).get_json()['data']
-            current = data['predicate']['filters']
-            for chart in data['summary']['charts']:
-                metric = 'total' if chart['unit'] == 'people' else 'households'
-                for bar in chart['bars']:
-                    if not bar['count']:
-                        continue
-                    with self.subTest(url=url, chart=chart['title'], bar=bar['label']):
-                        self.assertIsNone(bar['changes'])
-                        self.assertEqual(bar['filters'][: len(current)], current)
-                        target = urlencode([('wave', data['filters']['wave']), *(('f', f) for f in bar['filters'])])
-                        narrowed = self.client().get(f'/?{target}', headers=JSON).get_json()['data']
-                        self.assertEqual(narrowed['summary'][metric], bar['count'])
-        bars = {
-            bar['label']: bar['filters'][-1]
-            for chart in self.client().get('/?wave=4', headers=JSON).get_json()['data']['summary']['charts']
-            for bar in chart['bars']
-        }
-        dash = '\N{EN DASH}'
-        self.assertEqual(bars[f'15{dash}24'], 'age:15..<25')
-        self.assertEqual(bars['65+'], 'age:65..')
-        self.assertEqual(bars[f'3{dash}4'], 'household_residents:3..<5')
-        self.assertEqual(bars['7+'], 'household_residents:7..')
-        self.assertEqual(bars[f'R2,000{dash}<5,000'], 'household_income:2000..<5000')
-        self.assertEqual(bars['Female'], 'gender:female')
-
-    def test_drill_downs_select_what_the_legacy_drill_downs_selected(self) -> None:
-        golden = json.loads((ROOT / 'tests/fixtures/legacy_filter_goldens.json').read_text())
-        for url in ('/?wave=2&age_min=20&age_max=30', '/?wave=1&income_min=2000&income_max=5000'):
-            filters = Filters.parse(dict(parse_qsl(urlsplit(url).query)))
-            old = golden['responses'][url]['body']['data']['summary']['charts']
-            new = self.client().get(url, headers=JSON).get_json()['data']['summary']['charts']
-            for old_chart, new_chart in zip(old, new, strict=True):
-                for old_bar, new_bar in zip(old_chart['bars'], new_chart['bars'], strict=True):
-                    with self.subTest(url=url, bar=old_bar['label']):
-                        legacy = self.client().get('/?' + urlencode(filters.query(**old_bar['changes'])), headers=JSON)
-                        target = urlencode([('wave', filters.wave), *(('f', text) for text in new_bar['filters'])])
-                        current = self.client().get(f'/?{target}', headers=JSON).get_json()['data']
-                        if legacy.status_code == 400:
-                            # A legacy drill-down from a zero-count bar outside the current range had its minimum
-                            # above its maximum; the f= drill-down selects nobody instead.
-                            self.assertEqual(old_bar['count'], 0)
-                            self.assertEqual(current['summary']['total'], 0)
-                            continue
-                        self.assertEqual(counted(current['summary']), counted(legacy.get_json()['data']['summary']))
-                        self.assertEqual(current['people'], legacy.get_json()['data']['people'])
 
     def test_unknown_or_malformed_filters_are_400_with_issues(self) -> None:
         cases = {

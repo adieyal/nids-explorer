@@ -7,7 +7,7 @@ import unittest
 
 from explorer.app import create_app
 from explorer.cohorts import cohort_history, trajectories
-from explorer.data import Dataset, Filters, Module
+from explorer.data import Dataset, Filters, Module, display
 from tests.legacy_selection import selected
 
 JSON = {'Accept': 'application/json'}
@@ -102,7 +102,7 @@ class ProtocolTests(unittest.TestCase):
             self.assertEqual(set(field), {'variable_id', 'value'})
             variable = self.metadata['variables'][field['variable_id']]
             codes = self.metadata['codebooks'][variable['codebook_id']]
-            self.assertEqual(codes.get(field['value'], field['value']), expected.value)
+            self.assertEqual(codes.get(field['value'], field['value']), display(expected.raw, expected.variable.codes))
             self.assertEqual(field['value'], expected.raw)
         for index, card in enumerate(data['indicator_cards']):
             self.assertEqual(card['indicator_id'], f'finances:{index}')

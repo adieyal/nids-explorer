@@ -22,8 +22,8 @@ FIXTURE = ROOT / 'tests/fixtures/legacy_filter_goldens.json'
 
 
 def normalise(response: object) -> object:
-    """Drop what may change: the catalogue version (concepts.toml changed), the new `predicate` echo, and chart
-    drill-downs, whose legacy `changes` became `f=` `filters` (checked by `test_legacy_filters`)."""
+    """Drop what may change: the catalogue version (concepts.toml changed), the new `predicate` echo, and the overview's
+    `summary.charts`, which the page no longer computes (the `/distribution` endpoint serves its charts)."""
     if not isinstance(response, dict):
         return response
     body = response.get('body')
@@ -34,17 +34,7 @@ def normalise(response: object) -> object:
             data = {key: value for key, value in data.items() if key != 'predicate'}
             summary = data.get('summary')
             if isinstance(summary, dict):
-                charts = [
-                    {
-                        **chart,
-                        'bars': [
-                            {key: value for key, value in bar.items() if key not in ('changes', 'filters')}
-                            for bar in chart['bars']
-                        ],
-                    }
-                    for chart in summary['charts']
-                ]
-                data = {**data, 'summary': {**summary, 'charts': charts}}
+                data = {**data, 'summary': {key: value for key, value in summary.items() if key != 'charts'}}
             body = {**body, 'data': data}
     return {**response, 'body': body}
 
