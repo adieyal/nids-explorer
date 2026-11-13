@@ -87,7 +87,9 @@ Concept
 - **Custom domains:** a domain is a named, ordered list of concepts, stored in sqlite. Built-in domains become seed data. The person page's domain tabs include user domains.
 - **App shell:** one compact top bar with search; a left sidebar holding the active cohort and its filter chips; content on the right. Replaces the lookup and active-cohort bands.
 
-**Open questions:** AST shape and JSON encoding (it must survive into phases 4–6 unchanged). How to filter on a household concept from a person view (any member / the person's link household). Which charts to support at first (bar, histogram, crosstab) and whether views are saved now or in phase 4. Domain editor UX.
+**Decided (2026-11-13):** the full predicate structure (and/or/not, `in`, `range` with inclusive or exclusive upper bound, `missing` by reason, wave refs `view | {wave} | {var}`, temporal and relational nodes) is fixed now; phase 2 builds `and`, `in`, `range`, `missing` with view or fixed waves. Filters may target a wave other than the viewed wave. Saved views move to phase 4. Comparisons never match a missing value. **Pending:** three-valued logic for not/or (recommended), readable `f=` URL parameters (recommended), inclusive range display with exclusive bounds from chart drill-down.
+
+**Open questions:** JSON encoding details. How to filter on a household concept from a person view (any member / the person's link household). Which charts to support at first (bar, histogram, crosstab) and whether views are saved now or in phase 4. Domain editor UX.
 
 ## Phase 3 — Transitions for any concept; person timeline
 
