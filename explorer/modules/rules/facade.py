@@ -4,6 +4,7 @@ from collections.abc import Iterable, Mapping
 
 from .application.ports import ConceptLookup, PeopleMatcher
 from .application.use_cases import matching_people, validate_predicate
+from .domain.documents import from_document, to_document
 from .domain.evaluation import Truth, Value, evaluate
 from .domain.predicates import And, Predicate
 from .domain.syntax import format_filters, parse_filters
@@ -26,6 +27,14 @@ class RulesFacade:
     def format_filters(self, predicate: And) -> tuple[str, ...]:
         return format_filters(predicate)
 
+    def to_document(self, predicate: Predicate) -> str:
+        """The predicate as the JSON document cohorts store."""
+        return to_document(predicate)
+
+    def from_document(self, text: str) -> Predicate:
+        """Raises `PredicateDocumentError` when `text` is not a predicate document."""
+        return from_document(text)
+
     def validate(self, predicate: Predicate) -> ValidationReport:
         return validate_predicate(self._concepts, predicate)
 
@@ -33,8 +42,9 @@ class RulesFacade:
         """The reference meaning of `predicate` for one person; SQL compilers are tested against it."""
         return evaluate(predicate, view_wave, values)
 
-    def matching_people(self, predicate: Predicate, view_wave: int) -> tuple[int, ...]:
-        """IDs, ascending, of the people with a record in `view_wave` for whom `predicate` is TRUE.
+    def matching_people(self, predicate: Predicate | None, view_wave: int) -> tuple[int, ...]:
+        """IDs, ascending, of the people with a record in `view_wave` for whom `predicate` is TRUE; `None` selects
+        everyone with a record there.
 
         Raises `ValueError` when the wave does not exist or the predicate has validation errors.
         """

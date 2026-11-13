@@ -11,6 +11,8 @@ from explorer.modules.rules import (
     InStates,
     IsMissing,
     Missing,
+    Not,
+    Or,
     Predicate,
     RulesFacade,
     Truth,
@@ -87,6 +89,58 @@ class AndTest(unittest.TestCase):
         for truth in (T, F, U):
             with self.subTest(truth=truth):
                 self.assertIs(RULES.evaluate(And((leaf('a'),)), 1, {('a', 1): value_for(truth)}), truth)
+
+
+class OrTest(unittest.TestCase):
+    def test_kleene_truth_table(self) -> None:
+        expected = {
+            (T, T): T,
+            (T, F): T,
+            (T, U): T,
+            (F, T): T,
+            (F, F): F,
+            (F, U): U,
+            (U, T): T,
+            (U, F): U,
+            (U, U): U,
+        }
+        for (left, right), result in expected.items():
+            with self.subTest(left=left, right=right):
+                predicate = Or((leaf('a'), leaf('b')))
+                values = {('a', 1): value_for(left), ('b', 1): value_for(right)}
+                self.assertIs(RULES.evaluate(predicate, 1, values), result)
+
+    def test_three_children_any_true_wins_over_unknown(self) -> None:
+        for truths in product((T, F, U), repeat=3):
+            with self.subTest(truths=truths):
+                keys = ('a', 'b', 'c')
+                predicate = Or(tuple(leaf(key) for key in keys))
+                values = {(key, 1): value_for(truth) for truth, key in zip(truths, keys, strict=True)}
+                expected = T if T in truths else U if U in truths else F
+                self.assertIs(RULES.evaluate(predicate, 1, values), expected)
+
+
+class NotTest(unittest.TestCase):
+    def test_kleene_truth_table(self) -> None:
+        for truth, result in ((T, F), (F, T), (U, U)):
+            with self.subTest(truth=truth):
+                self.assertIs(RULES.evaluate(Not(leaf('a')), 1, {('a', 1): value_for(truth)}), result)
+
+    def test_double_negation_keeps_unknown(self) -> None:
+        for truth in (T, F, U):
+            with self.subTest(truth=truth):
+                self.assertIs(RULES.evaluate(Not(Not(leaf('a'))), 1, {('a', 1): value_for(truth)}), truth)
+
+    def test_not_missing_is_exact(self) -> None:
+        predicate = Not(IsMissing('x', ('no_record',), VIEW))
+        self.assertIs(evaluate(predicate, Missing('no_record')), F)
+        self.assertIs(evaluate(predicate, Missing('unmapped')), T)
+        self.assertIs(evaluate(predicate, 'married'), T)
+
+    def test_not_of_a_compound(self) -> None:
+        values = {('a', 1): value_for(F), ('b', 1): value_for(U)}
+        self.assertIs(RULES.evaluate(Not(And((leaf('a'), leaf('b')))), 1, values), T)
+        self.assertIs(RULES.evaluate(Not(Or((leaf('a'), leaf('b')))), 1, values), U)
 
 
 class InStatesTest(unittest.TestCase):

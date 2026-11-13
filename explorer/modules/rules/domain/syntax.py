@@ -1,4 +1,7 @@
-"""The filter syntax used in URLs: `<concept>:<expr>[@<wave>]`, one per filter, a list of filters ANDed.
+"""The filter syntax used in URLs (docs/design/phase4.md §1.2): one `f=` value is an expression, a list of them ANDed.
+
+An expression combines conditions with `|` (or, loosest), `;` (and) and `!` (not, tightest), grouped by `( )`.
+A condition is `<concept>:<expr>[@<wave>]`.
 
 `<concept>` is a curated key (`marital_status`) or an automatic one (`adult.a_marstt`). State keys are words
 (`married`) or, for automatic concepts, source codes (`1`, `-2`).
@@ -9,18 +12,22 @@ whenever its numbers are written canonically (no leading zeros, trailing fractio
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Iterator
 from decimal import Decimal
 import re
 from typing import assert_never
 
-from .predicates import And, FixedWave, InRange, InStates, IsMissing, ViewWave, WaveRef
+from .predicates import And, Condition, FixedWave, InRange, InStates, IsMissing, Not, Or, Predicate, ViewWave, WaveRef
 
 KEY = re.compile(r'[a-z][a-z0-9_]*')
 CONCEPT = re.compile(r'[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?')
 STATE = re.compile(r'[a-z][a-z0-9_]*|0|-?[1-9][0-9]*', re.ASCII)
 NUMBER = re.compile(r'-?\d+(\.\d+)?', re.ASCII)
 WAVE = re.compile(r'\d+', re.ASCII)
+MAX_DEPTH = 16
+"""Groups plus `!` nested in one expression."""
+OPERATORS = ('|', ';')
+STOPS = ('|', ';', '(', ')')
 
 
 class FilterSyntaxError(ValueError):
@@ -30,15 +37,126 @@ class FilterSyntaxError(ValueError):
         super().__init__(f'filter {text!r}: {reason}')
         self.text = text
         self.fragment = fragment
+        self.reason = reason
 
 
 def parse_filters(texts: Iterable[str]) -> And | None:
-    """Parse URL filters into one AND; `None` when there are no filters."""
-    children = tuple(parse_filter(text) for text in texts)
+    """Parse URL filters into one AND whose children are never ANDs; `None` when there are no filters."""
+    children = tuple(_spliced(And, tuple(parse_expression(text) for text in texts)))
     return And(children) if children else None
 
 
-def parse_filter(text: str) -> InStates | InRange | IsMissing:
+def parse_expression(text: str) -> Predicate:
+    """Parse one `f=` value, normalised: a one-term group is that term, and an AND in an AND (or an OR in an OR) is
+    spliced into it."""
+    parser = _Parser(text)
+    predicate = parser.expression(0, None)
+    if parser.position < len(text):
+        raise FilterSyntaxError(text, ')', "')' has no matching '('")
+    return predicate
+
+
+class _Parser:
+    """Recursive descent over one `f=` value; `position` is the next unread character."""
+
+    def __init__(self, text: str) -> None:
+        self.text = text
+        self.position = 0
+
+    def peek(self) -> str:
+        return self.text[self.position] if self.position < len(self.text) else ''
+
+    def expression(self, depth: int, group: int | None) -> Predicate:
+        """`group` is where the enclosing `(` is, `None` at the top level."""
+        children = [self.conjunction(depth, group)]
+        while self.peek() == '|':
+            self.position += 1
+            children.append(self.conjunction(depth, group, after='|'))
+        return children[0] if len(children) == 1 else Or(tuple(_spliced(Or, tuple(children))))
+
+    def conjunction(self, depth: int, group: int | None, after: str | None = None) -> Predicate:
+        children = [self.term(depth, group, after)]
+        while self.peek() == ';':
+            self.position += 1
+            children.append(self.term(depth, group, ';'))
+        return children[0] if len(children) == 1 else And(tuple(_spliced(And, tuple(children))))
+
+    def term(self, depth: int, group: int | None, after: str | None) -> Predicate:
+        """`after` is the operator just read, `None` at the start of the text or of a group."""
+        start = self.position
+        next_character = self.peek()
+        if next_character in ('', '|', ';', ')') and (next_character or after is not None or group is not None):
+            raise self.missing_term(next_character, group, after)
+        if next_character in ('!', '('):
+            if depth == MAX_DEPTH:
+                raise FilterSyntaxError(
+                    self.text, next_character, f'groups and negations nest at most {MAX_DEPTH} deep'
+                )
+            self.position += 1
+            if next_character == '!':
+                predicate: Predicate = Not(self.term(depth + 1, group, '!'))
+            else:
+                predicate = self.expression(depth + 1, start)
+                if self.peek() != ')':
+                    raise FilterSyntaxError(self.text, self.text[start:], f"{self.text[start:]!r} has no closing ')'")
+                self.position += 1
+        else:
+            predicate = self.condition()
+        self.check_term_ends()
+        return predicate
+
+    def missing_term(self, next_character: str, group: int | None, after: str | None) -> FilterSyntaxError:
+        if after is not None:
+            return FilterSyntaxError(self.text, after, f'a condition is missing after {after!r}')
+        if next_character in OPERATORS:
+            return FilterSyntaxError(self.text, next_character, f'a condition is missing before {next_character!r}')
+        if next_character == ')':
+            if group is None:
+                return FilterSyntaxError(self.text, ')', "')' has no matching '('")
+            return FilterSyntaxError(self.text, '()', 'the group is empty')
+        assert group is not None
+        return FilterSyntaxError(self.text, self.text[group:], f"{self.text[group:]!r} has no closing ')'")
+
+    def condition(self) -> Condition:
+        """Scan to the first `|`, `;`, `(` or `)`; a `(` right after `:missing` opens the reason list instead."""
+        start = self.position
+        while True:
+            while self.peek() not in ('', *STOPS):
+                self.position += 1
+            if self.peek() == '(' and self.text[start : self.position].endswith(':missing'):
+                closing = self.text.find(')', self.position)
+                self.position = len(self.text) if closing < 0 else closing + 1
+                continue
+            break
+        written = self.text[start : self.position]
+        try:
+            return parse_filter(written)
+        except FilterSyntaxError as error:
+            raise FilterSyntaxError(self.text, error.fragment, error.reason) from None
+
+    def check_term_ends(self) -> None:
+        """A complete term is followed by an operator, a `)` or the end of the text."""
+        next_character = self.peek()
+        if next_character == '(':
+            raise FilterSyntaxError(self.text, '(', "'(' follows a complete condition")
+        if next_character not in ('', '|', ';', ')'):
+            end = self.position
+            while end < len(self.text) and self.text[end] not in STOPS:
+                end += 1
+            stray = self.text[self.position : end]
+            raise FilterSyntaxError(self.text, stray, f'{stray!r} follows a closed group')
+
+
+def _spliced(kind: type[And] | type[Or], children: tuple[Predicate, ...]) -> Iterator[Predicate]:
+    """`children` with each child of the same kind replaced by its own children."""
+    for child in children:
+        if isinstance(child, kind):
+            yield from child.children
+        else:
+            yield child
+
+
+def parse_filter(text: str) -> Condition:
     concept, colon, rest = text.partition(':')
     if not colon:
         raise FilterSyntaxError(text, text, "expected '<concept>:<condition>'")
@@ -64,16 +182,43 @@ def parse_filter(text: str) -> InStates | InRange | IsMissing:
 
 
 def format_filters(predicate: And) -> tuple[str, ...]:
-    """Write an AND of conditions as URL filters; a nested AND has no filter form and raises `ValueError`."""
+    """Write an AND as URL filters, one per child, with nested ANDs spliced; an empty AND or OR raises `ValueError`."""
     filters: list[str] = []
     for child in predicate.children:
         if isinstance(child, And):
-            raise ValueError('a nested AND cannot be written as filters')
-        filters.append(format_filter(child))
+            filters.extend(format_filters(child))
+        else:
+            filters.append(format_expression(child))
     return tuple(filters)
 
 
-def format_filter(predicate: InStates | InRange | IsMissing) -> str:
+def format_expression(predicate: Predicate) -> str:
+    """One `f=` value; a compound inside a compound of the other kind, or under `!`, is parenthesised."""
+    match predicate:
+        case And(children):
+            return ';'.join(_operand(child, Or) for child in _nonempty(children, 'an AND'))
+        case Or(children):
+            return '|'.join(_operand(child, And) for child in _nonempty(children, 'an OR'))
+        case Not(child):
+            return '!' + _operand(child, And, Or)
+        case InStates() | InRange() | IsMissing():
+            return format_filter(predicate)
+        case _:
+            assert_never(predicate)
+
+
+def _operand(predicate: Predicate, *grouped: type[And] | type[Or]) -> str:
+    written = format_expression(predicate)
+    return f'({written})' if isinstance(predicate, grouped) else written
+
+
+def _nonempty(children: tuple[Predicate, ...], what: str) -> tuple[Predicate, ...]:
+    if not children:
+        raise ValueError(f'{what} needs at least one condition')
+    return children
+
+
+def format_filter(predicate: Condition) -> str:
     match predicate:
         case InStates(concept, states, at):
             expr = ','.join(states)

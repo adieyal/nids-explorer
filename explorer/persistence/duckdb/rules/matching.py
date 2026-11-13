@@ -2,8 +2,8 @@
 
 The translation is mechanical (docs/adr/0002-plan-in-domain-execute-in-adapter.md). Each `(concept, wave)` the
 predicate reads becomes one value per person, from the concept relation of its value plan; a missing value carries its
-reason and a SQL `NULL` value, so comparisons against it are `NULL`. SQL's `AND` over `TRUE`, `FALSE` and `NULL` is
-Kleene's, which ADR 0004 requires, and only rows whose predicate `IS TRUE` are selected.
+reason and a SQL `NULL` value, so comparisons against it are `NULL`. SQL's `AND`, `OR` and `NOT` over `TRUE`, `FALSE`
+and `NULL` are Kleene's, which ADR 0004 requires, and only rows whose predicate `IS TRUE` are selected.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ from typing import assert_never
 import duckdb
 
 from explorer.modules.concepts import Entity, MissingReason, ValuePlan
-from explorer.modules.rules import And, InRange, InStates, IsMissing, Predicate, wave_number
+from explorer.modules.rules import And, InRange, InStates, IsMissing, Not, Or, Predicate, wave_number
 from explorer.persistence.duckdb.concepts.values import Parameter, relation
 
 
@@ -27,7 +27,7 @@ class Selection:
     parameters: Mapping[str, Parameter]
 
 
-def selection(predicate: Predicate, view_wave: int, plans: Mapping[tuple[str, int], ValuePlan]) -> Selection:
+def selection(predicate: Predicate | None, view_wave: int, plans: Mapping[tuple[str, int], ValuePlan]) -> Selection:
     """The people of `PeopleMatcher.matching_people` as SQL."""
     parameters: dict[str, Parameter] = {'view_wave': view_wave}
     readings = sorted(plans)
@@ -36,7 +36,7 @@ def selection(predicate: Predicate, view_wave: int, plans: Mapping[tuple[str, in
     for reading in readings:
         tables.append(f'{leaves[reading]} AS ({_reading(plans[reading], leaves[reading], parameters)})')
     joins = ''.join(f' JOIN {leaves[reading]} USING (pid)' for reading in readings)
-    condition = _condition(predicate, view_wave, leaves, parameters)
+    condition = 'TRUE' if predicate is None else _condition(predicate, view_wave, leaves, parameters)
     sql = f'WITH {", ".join(tables)} SELECT pid FROM population{joins} WHERE ({condition}) IS TRUE ORDER BY pid'
     return Selection(sql, parameters)
 
@@ -46,7 +46,7 @@ class DuckDbPeopleMatcher:
         self._connection = connection
 
     def matching_people(
-        self, predicate: Predicate, view_wave: int, plans: Mapping[tuple[str, int], ValuePlan]
+        self, predicate: Predicate | None, view_wave: int, plans: Mapping[tuple[str, int], ValuePlan]
     ) -> tuple[int, ...]:
         compiled = selection(predicate, view_wave, plans)
         with self._connection.cursor() as cursor:
@@ -85,6 +85,12 @@ def _condition(
             if not children:
                 raise ValueError('an AND needs at least one condition')
             return ' AND '.join(f'({_condition(child, view_wave, leaves, parameters)})' for child in children)
+        case Or(children):
+            if not children:
+                raise ValueError('an OR needs at least one condition')
+            return ' OR '.join(f'({_condition(child, view_wave, leaves, parameters)})' for child in children)
+        case Not(child):
+            return f'NOT ({_condition(child, view_wave, leaves, parameters)})'
         case InStates(concept, states, at):
             leaf = leaves[(concept, wave_number(at, view_wave))]
             listed = ', '.join(_parameter(parameters, state) for state in states)
