@@ -249,31 +249,11 @@ class Field:
     raw: str
 
 @dataclass(frozen=True)
-class Bar:
-    """A chart bar; `filters` are the canonical `f=` filters of its drill-down, the current filters narrowed to it.
-
-    `changes`, the legacy drill-down, is always null now; it stays in the payload until the frontend reads `filters`.
-    """
-    label: str
-    count: int
-    filters: tuple[str, ...]
-    changes: None = None
-
-@dataclass(frozen=True)
-class Chart:
-    title: str
-    denominator: int
-    unit: str
-    bars: tuple[Bar, ...]
-    missing: int = 0
-
-@dataclass(frozen=True)
 class Summary:
     total: int
     interviewed: int
     households: int
     resident_people: int
-    charts: tuple[Chart, ...]
 
 def usable_integer(value: Scalar, maximum: int | None = None) -> int | None:
     if value is None or not isinstance(value, (int,float)) or not math.isfinite(value) or value < 0:
@@ -527,46 +507,13 @@ class Dataset:
         row = self.db.execute(f'SELECT {selected} FROM {module.value} WHERE {criteria}',values).fetchone()
         return True,[Field(v,display(value,v.codes),display(value)) for v,value in zip((v for v in variables if v.name not in ('hhid','pid')),row,strict=True)]
 
-    def summary(self, wave: int, filters: tuple[str, ...]) -> Summary:
-        """Charts of the selected people in `wave`; `filters` are the canonical `f=` filters that selected them."""
-        def drill(condition: str) -> tuple[str, ...]:
-            return filters if condition in filters else (*filters,condition)
-        def bucket(concept: str, low: int, high: int | None) -> tuple[str, ...]:
-            return drill(f'{concept}:{low}..'+('' if high is None else f'<{high}'))
+    def summary(self, wave: int) -> Summary:
+        """Counts of the selected people in `wave`."""
         where,values = self.cohort_where(wave)
-        base = f'FROM person_wave p LEFT JOIN household_wave h USING(wave,hhid) WHERE {where}'
-        age_ranges = [(0,14),(15,24),(25,34),(35,44),(45,54),(55,64),(65,130)]
-        age_counts = ','.join(f'count(*) FILTER(WHERE p.best_age_yrs BETWEEN {low} AND {high})' for low,high in age_ranges)
-        total,interviewed,households,residents,*ages = self.db.execute(f'''SELECT count(*),count(*) FILTER(WHERE ind_outcome=1),
-            count(DISTINCT p.hhid),count(*) FILTER(WHERE EXISTS(SELECT 1 FROM household_membership m WHERE m.wave=p.wave AND m.pid=p.pid AND m.r_pres=1)),
-            {age_counts} {base}''',values).fetchone()
-        age_bars = tuple(Bar(f'{low}–{high}' if high<130 else '65+',int(count),bucket('age',low,high+1 if high<130 else None))
-                         for (low,high),count in zip(age_ranges,ages,strict=True))
-        charts = [Chart('Age',int(total),'people',age_bars,int(total)-sum(b.count for b in age_bars))]
-        for title,column,codes,concept,states in [('Gender','best_gen',[1,2],'gender',GENDER_STATES),
-                                                  ('Employment','empl_stat',[0,1,2,3],'employment_status',EMPLOYMENT_STATES)]:
-            rows = self.db.execute(f'SELECT p.{column},count(*) {base} AND p.{column} IN ({",".join(str(c) for c in codes)}) GROUP BY p.{column} ORDER BY p.{column}',values).fetchall()
-            bars = tuple(Bar(self.profile_label(wave,column,r[0]),int(r[1]),drill(f'{concept}:{states[str(int(r[0]))]}')) for r in rows)
-            charts.append(Chart(title,int(total),'people',bars,int(total)-sum(b.count for b in bars)))
-        outcome_rows = self.db.execute(f'SELECT p.ind_outcome,count(*) {base} GROUP BY p.ind_outcome ORDER BY p.ind_outcome NULLS LAST',values).fetchall()
-        outcome_codes = self.outcome_labels(wave)
-        charts.append(Chart('Interview outcome',int(total),'people',tuple(Bar(display(r[0],outcome_codes),int(r[1]),
-            drill('interview_outcome:'+(OUTCOME_STATES[str(int(r[0]))] if r[0] is not None else 'missing'))) for r in outcome_rows)))
-        household_base = f'FROM (SELECT DISTINCT h.wave,h.hhid,h.hhsizer,h.hhincome {base} AND h.hhid IS NOT NULL) selected'
-        size_ranges = [(1,1),(2,2),(3,4),(5,6),(7,1000)]
-        income_ranges = [(0,2000),(2000,5000),(5000,10000),(10000,20000),(20000,None)]
-        household_counts = ','.join(
-            [f'count(*) FILTER(WHERE hhsizer BETWEEN {low} AND {high})' for low,high in size_ranges] +
-            [f'count(*) FILTER(WHERE hhincome>={low}'+(f' AND hhincome<{high}' if high is not None else '')+')' for low,high in income_ranges])
-        counts = self.db.execute(f'SELECT {household_counts} {household_base}',values).fetchone()
-        size_bars = tuple(Bar(str(low) if low==high else (f'{low}–{high}' if high<1000 else '7+'),int(count),
-                              bucket('household_residents',low,high+1 if high<1000 else None))
-                          for (low,high),count in zip(size_ranges,counts[:len(size_ranges)],strict=True))
-        charts.append(Chart('Household resident count',int(households),'linked households',size_bars,int(households)-sum(b.count for b in size_bars)))
-        income_bars = tuple(Bar(f'R{low:,}–<{high:,}' if high else f'R{low:,}+',int(count),bucket('household_income',low,high))
-                           for (low,high),count in zip(income_ranges,counts[len(size_ranges):],strict=True))
-        charts.append(Chart('Monthly household income',int(households),'linked households',income_bars,int(households)-sum(b.count for b in income_bars)))
-        return Summary(int(total),int(interviewed),int(households),int(residents),tuple(charts))
+        total,interviewed,households,residents = self.db.execute(f'''SELECT count(*),count(*) FILTER(WHERE ind_outcome=1),
+            count(DISTINCT p.hhid),count(*) FILTER(WHERE EXISTS(SELECT 1 FROM household_membership m WHERE m.wave=p.wave AND m.pid=p.pid AND m.r_pres=1))
+            FROM person_wave p LEFT JOIN household_wave h USING(wave,hhid) WHERE {where}''',values).fetchone()
+        return Summary(int(total),int(interviewed),int(households),int(residents))
 
     def coverage(self) -> list[tuple[int,int,int]]:
         return [(int(r[0]),int(r[1]),int(r[2])) for r in self.db.execute('SELECT wave,count(*),count(*) FILTER(WHERE ind_outcome=1) FROM person_wave GROUP BY wave ORDER BY wave').fetchall()]

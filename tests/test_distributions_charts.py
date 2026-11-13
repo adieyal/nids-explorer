@@ -3,7 +3,6 @@
 from dataclasses import replace
 from pathlib import Path
 import tempfile
-from typing import ClassVar
 import unittest
 
 from explorer.app import create_app
@@ -238,22 +237,6 @@ class TallyAdapterTests(unittest.TestCase):
 
 
 class DistributionApiTests(unittest.TestCase):
-    # Legacy overview chart title, new concept, and whether labels are expected to match too.
-    LEGACY: ClassVar[list[tuple[str, str, bool]]] = [
-        ('Age', 'age', True),
-        ('Household resident count', 'household_residents', True),
-        ('Monthly household income', 'household_income', True),
-        ('Gender', 'gender', False),
-        ('Employment', 'employment_status', False),
-    ]
-    SELECTIONS: ClassVar[list[str]] = [
-        'wave=4',
-        'wave=2&f=gender:male',
-        'wave=1&f=age:20..30&f=employment_status:unemployed_strict',
-        'wave=3&f=household_income:..<5000&f=race:african',
-        'wave=2&gender=2&size_min=3',
-    ]
-
     def setUp(self) -> None:
         self.directory = tempfile.TemporaryDirectory()
         self.addCleanup(self.directory.cleanup)
@@ -269,38 +252,11 @@ class DistributionApiTests(unittest.TestCase):
     def total(self, query: str) -> int:
         return self.client.get(f'/?{query}', headers=JSON).get_json()['data']['summary']['total']
 
-    def assert_matches_legacy_charts(self, selection: str) -> None:
-        legacy = {
-            chart['title']: chart
-            for chart in self.client.get(f'/?{selection}', headers=JSON).get_json()['data']['summary']['charts']
-        }
-        for title, concept, labels in self.LEGACY:
-            with self.subTest(selection=selection, chart=title):
-                new = self.chart(f'{selection}&concept={concept}')
-                bars = new.get('buckets', new.get('bars'))
-                old = [(bar['label'], bar['count']) for bar in legacy[title]['bars']]
-                if labels:
-                    self.assertEqual([(bar['label'], bar['count']) for bar in bars], old)
-                    self.assertEqual(
-                        [bar['filters'] for bar in bars], [bar['filters'] for bar in legacy[title]['bars']]
-                    )
-                else:
-                    self.assertEqual([bar['count'] for bar in bars], [count for _, count in old])
-        with self.subTest(selection=selection, chart='Interview outcome'):
-            outcome = self.chart(f'{selection}&concept=interview_outcome')
-            recorded = [bar['count'] for bar in legacy['Interview outcome']['bars'] if bar['label'] != 'Not recorded']
-            self.assertEqual([bar['count'] for bar in outcome['bars']], recorded)
-
-    def test_default_charts_match_the_legacy_overview(self) -> None:
-        for selection in self.SELECTIONS:
-            self.assert_matches_legacy_charts(selection)
-
     def test_charts_stay_within_the_active_saved_cohort(self) -> None:
         saved = self.client.post(
             '/saved-cohorts', data={'name': 'Charts', 'wave': '2', 'age_min': '20', 'age_max': '25'}, headers=JSON
         )
         self.assertEqual(saved.status_code, 200)
-        self.assert_matches_legacy_charts('wave=3&f=gender:female')
         self.assertEqual(self.chart('wave=2&concept=age')['total'], self.total('wave=2'))
 
     def test_category_response(self) -> None:

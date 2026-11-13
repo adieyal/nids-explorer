@@ -320,7 +320,7 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
         chosen = requested(current)
         sort = selected_sort()
         with dataset(chosen) as data:
-            summary = data.summary(current.wave,chosen.texts)
+            summary = data.summary(current.wave)
             pages = max(1,(summary.total+PAGE_SIZE-1)//PAGE_SIZE)
             page = min(positive_parameter('page'),pages)
             people=data.people(current.wave,PAGE_SIZE,(page-1)*PAGE_SIZE,sort)

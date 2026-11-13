@@ -5,7 +5,7 @@ import unittest
 
 from explorer.app import create_app
 from explorer.data import Dataset, Filters, Gender, Employment, Outcome, Module
-from tests.legacy_selection import RULES, selected
+from tests.legacy_selection import selected
 
 class ExplorerTests(unittest.TestCase):
     def test_person_timeline_retains_identity_and_all_waves(self) -> None:
@@ -52,23 +52,6 @@ class ExplorerTests(unittest.TestCase):
             self.assertEqual(fields[0].raw,'44')
             self.assertEqual(data.history(729458)[3].person.gender,'Unlabelled code -9')
 
-    def test_range_drilldowns_only_narrow_and_match_displayed_counts(self) -> None:
-        cases = [(Filters(age_min=20,age_max=40),'Age','total'),
-                 (Filters(size_min=4,size_max=5),'Household resident count','households'),
-                 (Filters(income_min=3000,income_max=7000),'Monthly household income','households')]
-        for filters,title,metric in cases:
-            with selected(filters) as data:
-                original_ids = {p.pid for p in data.people(filters.wave,limit=None)}
-                chart = next(c for c in data.summary(filters.wave,filters.predicate_filters()).charts if c.title==title)
-            for bar in chart.bars:
-                if not bar.count:
-                    continue
-                with self.subTest(title=title,bar=bar.label):
-                    narrowed = RULES.matching_people(RULES.parse_filters(bar.filters),filters.wave)
-                    with Dataset(selected=narrowed) as data:
-                        self.assertEqual(getattr(data.summary(filters.wave,bar.filters),metric),bar.count)
-                        self.assertTrue({p.pid for p in data.people(filters.wave,limit=None)} <= original_ids)
-
     def test_filter_list_and_export_match_independent_sql(self) -> None:
         filters = Filters(wave=4,gender=Gender.FEMALE,employment=Employment.EMPLOYED,
                           outcome=Outcome.SUCCESS,age_min=25,age_max=34,income_min=2000,income_max=10000)
@@ -78,7 +61,7 @@ class ExplorerTests(unittest.TestCase):
                 AND p.empl_stat=3 AND p.ind_outcome=1 AND p.best_age_yrs BETWEEN 25 AND 34
                 AND h.hhincome>=2000 AND h.hhincome<10000''').fetchall()}
             self.assertGreater(len(expected),0)
-            self.assertEqual(data.summary(4,filters.predicate_filters()).total,len(expected))
+            self.assertEqual(data.summary(4).total,len(expected))
             self.assertEqual({p.pid for p in data.people(4,limit=None)},expected)
         response = create_app().test_client().get('/export.csv',query_string=filters.query(sort='age'))
         self.assertEqual(response.status_code,200)
@@ -92,13 +75,6 @@ class ExplorerTests(unittest.TestCase):
             self.assertEqual(row['employment'],'Employed')
             self.assertEqual(row['individual_outcome'],'Interview completed')
             self.assertTrue(2000<=float(row['nominal_monthly_household_income_full_imputations'])<10000)
-
-    def test_charts_account_for_every_record_in_their_denominator(self) -> None:
-        with Dataset() as data:
-            for wave in range(1,5):
-                summary = data.summary(wave,())
-                for chart in summary.charts:
-                    self.assertEqual(sum(bar.count for bar in chart.bars)+chart.missing,chart.denominator)
 
     def test_routes_errors_lookup_and_source_modules(self) -> None:
         client = create_app().test_client()
