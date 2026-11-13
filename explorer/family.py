@@ -226,8 +226,8 @@ def household_family(data: Dataset, wave: int, hhid: int, residents_only: bool =
     return FamilyGraph(tuple(nodes[pid] for pid in sorted(nodes)),tuple(edges),tuple(readings),tuple(dict.fromkeys(notes)))
 
 
-def family_svg(graph: FamilyGraph, urls: dict[int,str], focus_pid: int | None = None) -> str:
-    """Render a local Graphviz SVG. All labels are quoted as plain DOT strings."""
+def family_svg(graph: FamilyGraph, urls: dict[int,str] | None = None, focus_pid: int | None = None) -> str:
+    """Render a local Graphviz SVG. All labels are quoted as plain DOT strings. Without `urls` the cards carry no links."""
     def q(value: str) -> str:
         return json.dumps(value,ensure_ascii=False)
     lines=['digraph family {','graph [rankdir=TB, bgcolor="transparent", nodesep=.25, ranksep=.5, pad=.18];',
@@ -259,7 +259,7 @@ def family_svg(graph: FamilyGraph, urls: dict[int,str], focus_pid: int | None = 
             attributes.extend(['style="rounded,dashed,filled"','fillcolor="#faf9f4"'])
         if node.pid==focus_pid:
             attributes.extend(['color="#17634f"','penwidth=2.5','fillcolor="#e0efe5"'])
-        if node.indexed:
+        if node.indexed and urls is not None:
             attributes.append('URL='+q(escape(urls[node.pid],quote=True)))
         lines.append(f'p{node.pid} [{", ".join(attributes)}];')
     for index,edge in enumerate(graph.links):
@@ -296,8 +296,8 @@ def family_svg(graph: FamilyGraph, urls: dict[int,str], focus_pid: int | None = 
         if element is not None:
             element.set('data-source',str(edge.source));element.set('data-target',str(edge.target))
             element.set('data-kind',edge.kind.value);element.set('data-label',edge.label)
-    names={url:f'Open person {pid} history' for pid,url in urls.items()}
-    descriptions={urls[node.pid]:f'{node.gender}; '+(f'{node.age} years' if node.age is not None else 'Age not recorded')+f'; {node.head_role}; {node.residency}; Marital: {node.marital_status}' for node in graph.nodes if node.pid in urls}
+    names={url:f'Open person {pid} history' for pid,url in (urls or {}).items()}
+    descriptions={} if urls is None else {urls[node.pid]:f'{node.gender}; '+(f'{node.age} years' if node.age is not None else 'Age not recorded')+f'; {node.head_role}; {node.residency}; Marital: {node.marital_status}' for node in graph.nodes if node.pid in urls}
     for anchor in root.iter('{http://www.w3.org/2000/svg}a'):
         href=anchor.attrib.get('{http://www.w3.org/1999/xlink}href')
         if href:

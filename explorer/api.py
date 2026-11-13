@@ -4,6 +4,7 @@ from typing import Literal
 
 from .cohorts import WaveSnapshot
 from .family import FamilyGraph
+from .layout import FamilyLayout
 
 type ResidencyView = Literal['0', '1']
 RESIDENCY_VIEWS: tuple[ResidencyView, ...] = ('0', '1')
@@ -22,4 +23,4 @@ class FamilySnapshot:
     hhid: int
     residents: ResidencyView
     family: FamilyGraph
-    family_diagram: str
+    layout: FamilyLayout

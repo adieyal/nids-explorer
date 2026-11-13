@@ -2,10 +2,11 @@
 from dataclasses import asdict
 import json
 import unittest
+from unittest import mock
 
 from explorer.data import Dataset
 from explorer.family import family_svg, household_family
-from explorer.layout import FamilyLayout, LayoutLink, LayoutNode, family_layout
+from explorer.layout import FamilyLayout, LayoutLink, LayoutNode, family_layout, household_layout
 from explorer.family import LinkKind
 
 
@@ -44,6 +45,19 @@ class LayoutTests(unittest.TestCase):
                     self.assertNotIn('source_name',wire)
                     self.assertNotIn('aria-description',wire)
                     self.assertNotIn('/people/',wire)
+
+    def test_household_layout_is_memoised_and_ignores_links_and_focus(self) -> None:
+        with Dataset() as data:
+            for wave,hhid,residents in ((1,101021,True),(4,412804,False)):
+                with self.subTest(wave=wave,hhid=hhid,residents=residents):
+                    graph,layout = household_layout(data,wave,hhid,residents)
+                    with mock.patch('explorer.family.subprocess.run',side_effect=AssertionError('dot ran again')):
+                        again = household_layout(data,wave,hhid,residents)
+                    self.assertIs(again[0],graph)
+                    self.assertIs(again[1],layout)
+                    urls = {node.pid:f'/people/{node.pid}?from=1' for node in graph.nodes if node.indexed}
+                    focused = family_layout(family_svg(graph,urls,focus_pid=graph.nodes[0].pid))
+                    self.assertEqual(layout,focused)
 
 
 if __name__ == '__main__':

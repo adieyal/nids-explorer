@@ -19,12 +19,11 @@ from .data import Dataset, Filters, Module, Sort, LookupKind, PERSON_MODULES, HO
 from .modules.domains import DomainConflict, DomainNotFound, InvalidDomain
 from .cohorts import EmploymentState, STATE_LABELS, baseline_description, cohort_history, trajectories, CohortHistory
 from .saved import CohortStore, SavedCohort, SavedSummary, STORE_PATH
-from .family import household_family, family_svg
 from .api import CohortSummary, FamilySnapshot, RESIDENCY_VIEWS
 from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, StoryData, HouseholdData,
                        CohortData, VariablesData, SavedCohortsData, TrajectoryValues, FamilyTableBuilder,
                        PredicateData, concept_detail, domain_indicators, field_values, indicator_values, story_snapshots, variable_id)
-from .layout import family_layout
+from .layout import household_layout
 from .composition import build_concepts, build_distributions, build_domains, build_rules, check_concepts, connect
 from .modules.concepts import ConceptNotFound, Entity, Kind
 from .modules.distributions import Category, Crosstab, Distribution
@@ -596,25 +595,12 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
             snapshot=history[current.wave-1]
             if requested_hhid is not None and requested_hhid not in {household.hhid for household in snapshot.households}:
                 abort(400,description='Choose one of this person’s recorded household associations in the selected wave.')
-            chosen=next((household for household in snapshot.households if household.hhid==requested_hhid),None)
-            if chosen is None and len(snapshot.households)==1:
-                chosen=snapshot.households[0]
-            family=None;diagram=''
-            if chosen is not None:
-                family=household_family(data,current.wave,chosen.hhid,residency=='1')
-                family_context=navigation | dict(from_household=str(chosen.hhid),from_wave=str(current.wave),from_residents=residency)
-                urls={node.pid:url_for('person',pid=node.pid,**current.query(**family_context)) for node in family.nodes if node.indexed}
-                diagram=family_svg(family,urls,focus_pid=pid) if family.nodes else ''
             snapshots: list[FamilySnapshot]=[]
             for observation in history:
-                wave_filters=current.at_wave(observation.wave)
                 for association in observation.households:
                     for residents in RESIDENCY_VIEWS:
-                        graph=family if (family is not None and chosen is not None and association.hhid==chosen.hhid and observation.wave==current.wave and residents==residency) else household_family(data,observation.wave,association.hhid,residents=='1')
-                        context=navigation | dict(from_household=str(association.hhid),from_wave=str(observation.wave),from_residents=residents)
-                        urls={node.pid:url_for('person',pid=node.pid,**wave_filters.query(**context)) for node in graph.nodes if node.indexed}
-                        svg=diagram if graph is family else (family_svg(graph,urls,focus_pid=pid) if graph.nodes else '')
-                        snapshots.append(FamilySnapshot(observation.wave,association.hhid,residents,graph,svg))
+                        graph,layout=household_layout(data,observation.wave,association.hhid,residents=='1')
+                        snapshots.append(FamilySnapshot(observation.wave,association.hhid,residents,graph,layout))
             snapshot_values,tables,layouts=story_snapshots(snapshots,catalog)
             wire=StoryData(current,pid,history,snapshot_values,tables,layouts,navigation)
             return render_page('person_households',wire)
@@ -636,14 +622,12 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
             all_members = data.members(wave,hhid)
             members = [member for member in all_members if member.resident or residency=='0']
             exists,fields = data.fields(wave,hhid,selected,search)
-            family=household_family(data,wave,hhid,residency=='1')
-            family_urls={node.pid:person_url(node.pid,current,hhid,wave,residency) for node in family.nodes if node.indexed}
-            diagram=family_svg(family,family_urls) if family.nodes else ''
+            family,layout=household_layout(data,wave,hhid,residency=='1')
             transitions=data.transitions(wave,hhid)
             builder=FamilyTableBuilder(catalog)
             family_values=builder.graph(wave,family)
             wire=HouseholdData(current,wave,hhid,record,members,len(all_members),sum(m.resident for m in all_members),residency,
-                family_values,builder.tables,family_layout(diagram),transitions,selected,search,exists,field_values(fields))
+                family_values,builder.tables,layout,transitions,selected,search,exists,field_values(fields))
             return render_page('household',wire)
 
     @app.get('/variables')

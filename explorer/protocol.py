@@ -11,7 +11,7 @@ from .modules.distributions import NumericPosition
 from .modules.domains import CategoryBar, ConceptCard, Domain, DomainEntry, DomainsFacade
 from .modules.rules import Issue
 from .family import FamilyGraph, FamilyNode, LinkKind, Reading
-from .layout import FamilyLayout, family_layout
+from .layout import FamilyLayout
 
 
 @dataclass(frozen=True)
@@ -314,7 +314,7 @@ def story_snapshots(snapshots: list[FamilySnapshot], catalog: MetadataCatalog) -
     layouts: list[FamilyLayout] = []
     layout_ids: dict[FamilyLayout, int] = {}
     for snapshot in snapshots:
-        layout = family_layout(snapshot.family_diagram)
+        layout = snapshot.layout
         index = layout_ids.get(layout)
         if index is None:
             index = len(layouts)
