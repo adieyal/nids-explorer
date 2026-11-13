@@ -2,11 +2,15 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import {
+  createContext,
   useCallback,
+  useContext,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type FormEvent,
+  type ReactNode,
 } from "react";
 import {
   filterQuery,
@@ -15,20 +19,23 @@ import {
   mutate,
   suggestionsSchema,
   waveSchema,
+  type Filters,
+  type Meta,
   type Page,
+  type View,
 } from "@/lib/api";
-import Overview from "./overview";
 import { pageRequest } from "@/lib/protocol";
-import PersonProfile from "./person";
-import { Household, HouseholdStory } from "./households";
-import Cohort from "./cohort";
-import Variables from "./variables";
-import { Heading, number } from "./ui";
+import { number } from "./ui";
 
-type LoadState =
+type LoadState<K extends Page["page"]> =
   | { kind: "loading" }
-  | { kind: "ready"; view: Page; resource: string }
+  | { kind: "ready"; view: View<K>; resource: string }
   | { kind: "error"; message: string };
+// What the shell chrome needs from the loaded page view.
+type Chrome = { filters: Filters; meta: Meta; refresh: () => void };
+const PublishChrome = createContext<((chrome: Chrome | null) => void) | null>(
+  null,
+);
 function Lookup({ wave }: { wave: number }) {
   const router = useRouter(),
     params = useSearchParams(),
@@ -176,203 +183,34 @@ function Lookup({ wave }: { wave: number }) {
     </div>
   );
 }
-export default function Explorer() {
+export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname(),
-    search = useSearchParams(),
     router = useRouter(),
-    [state, setState] = useState<LoadState>({ kind: "loading" }),
-    [revision, setRevision] = useState(0),
-    [actionError, setActionError] = useState(""),
-    [updateError, setUpdateError] = useState(""),
-    [pending, setPending] = useState(false);
-  const story = /^\/people\/\d+\/households$/.test(pathname),
-    query = new URLSearchParams(search);
-  // Wave/association/residency select already-loaded snapshots within this view.
-  if (story) {
-    query.delete("wave");
-    query.delete("hhid");
-    query.delete("residents");
-  }
-  query.sort();
-  const resource =
-    "/api" + pathname + (query.size ? "?" + query.toString() : "");
-  const initialRequest = useRef("");
-  initialRequest.current =
-    "/api" + pathname + (search.size ? "?" + search.toString() : "");
-  const refresh = useCallback(() => setRevision((value) => value + 1), []);
-  useEffect(() => {
-    const controller = new AbortController();
-    setPending(true);
-    setUpdateError("");
-    setState((current) =>
-      current.kind === "ready" &&
-      current.resource.split("?")[0] === resource.split("?")[0]
-        ? current
-        : { kind: "loading" },
-    );
-    const url = initialRequest.current;
-    void pageRequest(url, { signal: controller.signal })
-      .then((view) => {
-        if (!controller.signal.aborted)
-          setState({ kind: "ready", view, resource });
-      })
-      .catch((error) => {
-        if (!controller.signal.aborted) {
-          const message =
-            error instanceof Error
-              ? error.message
-              : "Could not load this view.";
-          setUpdateError(message);
-          setState((current) =>
-            current.kind === "ready" &&
-            current.resource.split("?")[0] === resource.split("?")[0]
-              ? current
-              : { kind: "error", message },
-          );
-        }
-      })
-      .finally(() => {
-        if (!controller.signal.aborted) setPending(false);
-      });
-    return () => controller.abort();
-  }, [resource, revision]);
-  const view = state.kind === "ready" ? state.view : null,
-    initialFilters = view?.data.filters,
-    localWave = waveSchema.safeParse(
-      Number(search.get("wave") ?? initialFilters?.wave ?? 4),
-    ),
-    filters =
-      initialFilters && view?.page === "person_households" && localWave.success
-        ? { ...initialFilters, wave: localWave.data }
-        : initialFilters,
-    meta = view?.meta,
+    [chrome, setChrome] = useState<Chrome | null>(null),
+    // Stamped with its path: a new route starts without the old error.
+    [actionError, setActionError] = useState({ pathname: "", message: "" });
+  const filters = chrome?.filters,
+    meta = chrome?.meta,
     navParams = filters ? filterQuery(filters) : new URLSearchParams();
-  useEffect(() => {
-    if (view)
-      document.title =
-        view.page === "person"
-          ? `Person ${view.data.pid} · NIDS explorer`
-          : view.page === "person_households"
-            ? `Households across waves · Person ${view.data.pid}`
-            : "NIDS · Data explorer";
-  }, [view]);
-  const positionedPath = useRef("");
-  useEffect(() => {
-    if (
-      state.kind !== "ready" ||
-      state.resource.split("?")[0] !== "/api" + pathname ||
-      positionedPath.current === pathname
-    )
-      return;
-    positionedPath.current = pathname;
-    if (location.hash) {
-      const frame = requestAnimationFrame(() =>
-        document.getElementById(location.hash.slice(1))?.scrollIntoView(),
-      );
-      return () => cancelAnimationFrame(frame);
-    }
-  }, [state, pathname]);
   async function activate(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setActionError("");
+    setActionError({ pathname, message: "" });
     try {
       const form = new FormData(event.currentTarget);
       form.set("return_to", pathname);
       const target = await mutate("/saved-cohorts/activate", form);
-      refresh();
+      chrome?.refresh();
       router.push(target);
     } catch (error) {
-      setActionError(
-        error instanceof Error ? error.message : "Could not change cohort.",
-      );
+      setActionError({
+        pathname,
+        message:
+          error instanceof Error ? error.message : "Could not change cohort.",
+      });
     }
   }
-  let content;
-  if (state.kind === "loading")
-    content = (
-      <div role="status">
-        <div className="loading-line" />
-        <p>Loading this view…</p>
-      </div>
-    );
-  else if (state.kind === "error")
-    content = (
-      <section className="page-error" role="alert">
-        <h1>Could not open this view</h1>
-        <p>{state.message}</p>
-        <button onClick={refresh}>Try again</button>{" "}
-        <Link prefetch={false} href="/">
-          Back to overview
-        </Link>
-      </section>
-    );
-  else {
-    switch (state.view.page) {
-      case "overview":
-        content = <Overview view={state.view} onSaved={refresh} />;
-        break;
-      case "person":
-        content = <PersonProfile view={state.view} />;
-        break;
-      case "person_households":
-        content = <HouseholdStory key={pathname} view={state.view} />;
-        break;
-      case "household":
-        content = <Household view={state.view} />;
-        break;
-      case "cohort":
-        content = <Cohort view={state.view} onSaved={refresh} />;
-        break;
-      case "variables":
-        content = <Variables view={state.view} />;
-        break;
-      case "saved_cohorts":
-        content = (
-          <>
-            <Heading eyebrow="Reusable groups of people" title="Saved cohorts">
-              Name a baseline selection once. Reuse the same people throughout
-              the explorer.
-            </Heading>
-            {state.view.meta.saved_cohorts.map((saved) => (
-              <article className="saved-card" key={saved.identifier}>
-                <h2>{saved.name}</h2>
-                <p>
-                  {number(saved.count)} fixed people · baseline wave{" "}
-                  {saved.baseline.wave} · saved {saved.created.slice(0, 10)}
-                </p>
-                <Link
-                  prefetch={false}
-                  className="button secondary"
-                  href={`/cohort?cohort_id=${saved.identifier}`}
-                >
-                  Open this cohort
-                </Link>
-                <details>
-                  <summary>Baseline definition</summary>
-                  <dl className="codes">
-                    {Object.entries(saved.baseline)
-                      .filter(([, value]) => value !== null)
-                      .map(([key, value]) => (
-                        <div key={key}>
-                          <dt>{key}</dt>
-                          <dd>{value}</dd>
-                        </div>
-                      ))}
-                  </dl>
-                </details>
-              </article>
-            ))}
-            {!state.view.meta.saved_cohorts.length && (
-              <p className="empty">
-                No saved cohorts yet. Define a selection on the overview and
-                save it by name.
-              </p>
-            )}
-          </>
-        );
-        break;
-    }
-  }
+  const shownError =
+    actionError.pathname === pathname ? actionError.message : "";
   return (
     <>
       <a className="skip" href="#main">
@@ -412,7 +250,8 @@ export default function Explorer() {
           <span className="local-badge">Local · read-only</span>
         </div>
       </header>
-      <Lookup wave={filters?.wave ?? 4} />
+      {/* Keyed so each route starts with a fresh lookup, as before. */}
+      <Lookup key={pathname} wave={filters?.wave ?? 4} />
       {meta && (
         <div className="saved-scope">
           <form onSubmit={activate}>
@@ -443,36 +282,168 @@ export default function Explorer() {
               fixed people
             </p>
           )}
-          {actionError && <p role="alert">{actionError}</p>}
+          {shownError && <p role="alert">{shownError}</p>}
         </div>
       )}
-      <main
-        id="main"
-        tabIndex={-1}
-        aria-busy={
-          pending ||
-          state.kind === "loading" ||
-          (state.kind === "ready" &&
-            state.resource !== resource &&
-            !updateError)
-        }
-      >
-        {pending && state.kind === "ready" && (
-          <p className="fetch-status" role="status">
-            Updating selection…
-          </p>
-        )}
-        {updateError && state.kind === "ready" && (
-          <p className="page-error" role="alert">
-            {updateError} The last valid selection is still displayed.
-          </p>
-        )}
-        {content}
-      </main>
+      <PublishChrome value={setChrome}>{children}</PublishChrome>
       <footer>
         <span>NIDS waves 1–4 · anonymised public releases</span>
         <span>Unweighted sample descriptions · nominal monthly rand</span>
       </footer>
     </>
+  );
+}
+export function ExplorerPage<K extends Page["page"]>({
+  page,
+  localParams = [],
+  children,
+}: {
+  page: K;
+  // Query parameters the view applies to already-loaded data without refetching.
+  localParams?: ReadonlyArray<string>;
+  children: (view: View<K>, refresh: () => void) => ReactNode;
+}) {
+  const publish = useContext(PublishChrome);
+  if (!publish) throw new Error("ExplorerPage must render inside Shell.");
+  const pathname = usePathname(),
+    search = useSearchParams(),
+    [state, setState] = useState<LoadState<K>>({ kind: "loading" }),
+    [revision, setRevision] = useState(0),
+    [updateError, setUpdateError] = useState(""),
+    [pending, setPending] = useState(false);
+  const query = new URLSearchParams(search);
+  for (const name of localParams) query.delete(name);
+  query.sort();
+  const resource =
+    "/api" + pathname + (query.size ? "?" + query.toString() : "");
+  const initialRequest = useRef("");
+  initialRequest.current =
+    "/api" + pathname + (search.size ? "?" + search.toString() : "");
+  const refresh = useCallback(() => setRevision((value) => value + 1), []);
+  useEffect(() => {
+    const controller = new AbortController();
+    setPending(true);
+    setUpdateError("");
+    setState((current) =>
+      current.kind === "ready" &&
+      current.resource.split("?")[0] === resource.split("?")[0]
+        ? current
+        : { kind: "loading" },
+    );
+    const url = initialRequest.current;
+    void pageRequest(url, { signal: controller.signal })
+      .then((view) => {
+        if (view.page !== page)
+          throw new Error(
+            `Expected a ${page} view but received ${view.page}.`,
+          );
+        if (!controller.signal.aborted)
+          setState({ kind: "ready", view: view as View<K>, resource });
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) {
+          const message =
+            error instanceof Error
+              ? error.message
+              : "Could not load this view.";
+          setUpdateError(message);
+          setState((current) =>
+            current.kind === "ready" &&
+            current.resource.split("?")[0] === resource.split("?")[0]
+              ? current
+              : { kind: "error", message },
+          );
+        }
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setPending(false);
+      });
+    return () => controller.abort();
+  }, [resource, revision, page]);
+  const view = state.kind === "ready" ? state.view : null,
+    initialFilters = view?.data.filters,
+    localWave = waveSchema.safeParse(
+      Number(search.get("wave") ?? initialFilters?.wave ?? 4),
+    ),
+    filters =
+      initialFilters && view?.page === "person_households" && localWave.success
+        ? { ...initialFilters, wave: localWave.data }
+        : initialFilters,
+    meta = view?.meta;
+  useLayoutEffect(() => {
+    if (!filters || !meta) return;
+    publish({ filters, meta, refresh });
+    return () => publish(null);
+  }, [publish, filters, meta, refresh]);
+  useEffect(() => {
+    const titled: Page | null = view;
+    if (titled)
+      document.title =
+        titled.page === "person"
+          ? `Person ${titled.data.pid} · NIDS explorer`
+          : titled.page === "person_households"
+            ? `Households across waves · Person ${titled.data.pid}`
+            : "NIDS · Data explorer";
+  }, [view]);
+  const positionedPath = useRef("");
+  useEffect(() => {
+    if (
+      state.kind !== "ready" ||
+      state.resource.split("?")[0] !== "/api" + pathname ||
+      positionedPath.current === pathname
+    )
+      return;
+    positionedPath.current = pathname;
+    if (location.hash) {
+      const frame = requestAnimationFrame(() =>
+        document.getElementById(location.hash.slice(1))?.scrollIntoView(),
+      );
+      return () => cancelAnimationFrame(frame);
+    }
+  }, [state, pathname]);
+  let content;
+  if (state.kind === "loading")
+    content = (
+      <div role="status">
+        <div className="loading-line" />
+        <p>Loading this view…</p>
+      </div>
+    );
+  else if (state.kind === "error")
+    content = (
+      <section className="page-error" role="alert">
+        <h1>Could not open this view</h1>
+        <p>{state.message}</p>
+        <button onClick={refresh}>Try again</button>{" "}
+        <Link prefetch={false} href="/">
+          Back to overview
+        </Link>
+      </section>
+    );
+  else content = children(state.view, refresh);
+  return (
+    <main
+      id="main"
+      tabIndex={-1}
+      aria-busy={
+        pending ||
+        state.kind === "loading" ||
+        (state.kind === "ready" &&
+          state.resource !== resource &&
+          !updateError)
+      }
+    >
+      {pending && state.kind === "ready" && (
+        <p className="fetch-status" role="status">
+          Updating selection…
+        </p>
+      )}
+      {updateError && state.kind === "ready" && (
+        <p className="page-error" role="alert">
+          {updateError} The last valid selection is still displayed.
+        </p>
+      )}
+      {content}
+    </main>
   );
 }
