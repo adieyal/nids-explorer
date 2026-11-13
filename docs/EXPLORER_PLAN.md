@@ -21,7 +21,7 @@ Each phase is split into PRs of at most 20 production files. Sizes: S ≈ 1 PR, 
 | 4 | Cohorts v2 | L | 2 | Dynamic cohorts, set algebra, comparison |
 | 5 | Rule language: text syntax and temporal rules | L | 4 | Same AST as phase 2, plus "across waves" |
 | 6 | Relational rules, life events, household graph | L | 5 | Household/kinship rules; events as built-in rules |
-| 7 | Analysis extras | M each | 1–6 | Weights, attrition, data quality, kinship, search |
+| 7 | Analysis extras | M each | 1–4 | Search, weights, attrition, data quality; kinship moves to phase 6 |
 
 Phases 3 and 4 can run in parallel once phase 2's predicate AST is fixed.
 
@@ -175,6 +175,7 @@ cohort recently_divorced = person where
 - Event timeline on the person page; event counts per cohort.
 - Household continuity network across all four waves (splits and merges), not only adjacent-wave cards.
 - Household cohorts (entity = household-wave), moved from phase 4: household-level selection needs a second matcher and member identity, and its useful rules are relational. The `cohort.entity` column is already reserved.
+- Cross-household kinship, moved from phase 7 (`docs/design/phase7.md` §6): a "Family elsewhere" panel on the person page listing, per wave, each linked mother, father and partner with their household and residency; and rule building blocks such as "lives apart from mother in wave *w*".
 
 ```
 define moved(a, b) = resident_overlap(household@a, household@b) < 0.5
@@ -185,13 +186,25 @@ cohort divorced_and_moved = recently_divorced where moved(a, b)
 
 ## Phase 7 — Analysis extras
 
-Each is independent once its prerequisites exist; order to be chosen then.
-
 - Survey weights toggle with explicit labelling (needs the correct panel/cross-sectional weight per wave).
 - Attrition view: who drops out and how they differed at baseline.
 - Data-quality flags (education regressing, age jumps, gender changes), written as rules so they are inspectable.
 - Cross-household kinship graph (parents and partners living elsewhere).
 - Command palette (Cmd-K) over people, households, variables, concepts, cohorts and views.
+
+**Decided (2026-11-13):** the full design is in `docs/design/phase7.md`, with ADRs 0020–0023. None of it depends on phases 5–6, except that phase 5 later replaces the quality flags' evaluator.
+
+- **Order:** command palette, survey weights, attrition view, data-quality flags. The kinship graph moves to phase 6: it is `mother`, `father`, `partner` and `household@w` applied to one person, plus a "Family elsewhere" panel on the person page. In wave 4, 4,922 people have a mother recorded in another household.
+- **Command palette:** a new `search` module serves `GET /search` with sectioned results (people, households, cohorts, views, curated concepts, variables) ranked by four match classes. Household IDs resolve their own wave, because each wave's IDs occupy a disjoint range. A native modal dialog with the combobox pattern replaces the shell lookup, `/lookup` and `/lookup/suggestions` (ADR 0023).
+- **Survey weights** (`weights=cs|panel`, carried like `cohort`; ADR 0020):
+  - Single-wave views use the household post-stratified weight `wgt`, for resident members.
+  - Trajectories use the baseline wave's cross-sectional weight, held across waves, so attrition stays visible.
+  - Panel weights (`pweight`, waves 2–4) apply only to trajectories from wave 1, using the end wave's weight.
+  - Ports return `(n, weight sum)` tallies; the domain computes the statistics, with integer counts unchanged. Axes and bins stay unweighted.
+  - Lists, exports, dots and quality counts are never weighted. Refusals are 400 `weights_unavailable` with a reason. There are no standard errors.
+- **Attrition:** per later wave, members are retained, attrited, not followed, deceased, no evidence or unrecorded, from `interview_outcome`. "Who drops out" is the attrition rate per baseline state, retained against attrited, built in `trajectories` on phase 4's compare (ADR 0021).
+- **Data-quality flags:** education went down (4,055 people), reported gender changed (20) and reported birth year moved by more than a year (68). They are written as phase-5-style rules over new *reported* concepts, because the harmonised `best_*` columns never change. A new `quality` module holds the catalogue and an interim evaluator. Flags show on the person timeline, the overview and a `/quality` page (ADR 0022).
+- **PRs** (eleven): P7-0 contracts first. Then S1 and S2 (search), W1, W2 and W4 (weights), A1 and A2 (attrition), and Q1 and Q2 (quality) in parallel. Then W3, the weights API across routes.
 
 ## Risks
 
