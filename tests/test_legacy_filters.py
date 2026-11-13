@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from contextlib import closing
-import json
 from pathlib import Path
 import sqlite3
 import sys
@@ -16,7 +15,6 @@ from flask.testing import FlaskClient
 
 from explorer.app import create_app
 from explorer.data import Employment, Filters, Gender, Outcome
-from explorer.saved import CohortStore
 from tests.legacy_selection import RULES
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -201,43 +199,48 @@ class SavedCohortDefinitionTests(unittest.TestCase):
         self.app = create_app(self.store_path)
         self.app.testing = True
 
-    def stored(self, identifier: str) -> str:
+    def legacy_row(self, identifier: str) -> str:
+        """The definition kept in the renamed legacy table."""
         with closing(sqlite3.connect(self.store_path)) as connection:
-            row = connection.execute('SELECT baseline FROM cohorts WHERE id=?', [identifier]).fetchone()
+            row = connection.execute('SELECT baseline FROM cohorts_v0 WHERE id=?', [identifier]).fetchone()
         return str(row[0])
 
-    def test_saving_stores_canonical_filters_and_the_view_wave(self) -> None:
+    def test_saving_stores_a_snapshot_with_canonical_filters_and_the_view_wave(self) -> None:
         response = self.app.test_client().post(
             '/saved-cohorts', data={'name': 'Women 20-30', 'wave': '2', 'gender': '2', 'f': 'age:20.0..30'}
         )
         self.assertEqual(response.status_code, 200)
         identifier = response.get_json()['redirect'].split('cohort_id=')[1]
-        self.assertEqual(json.loads(self.stored(identifier)), {'wave': 2, 'filters': ['gender:female', 'age:20..30']})
-        saved = CohortStore(self.store_path).get(identifier)
-        assert saved is not None
-        self.assertEqual(saved.filters, ('gender:female', 'age:20..30'))
-        self.assertEqual(saved.summary.baseline, Filters(wave=2))
-        expected = RULES.matching_people(RULES.parse_filters(saved.filters), 2)
-        self.assertEqual(saved.members, expected)
+        saved = self.app.test_client().get(f'/cohorts/{identifier}').get_json()
+        self.assertEqual((saved['kind'], saved['wave']), ('snapshot', 2))
+        self.assertEqual(saved['origin']['filters'], ['gender:female', 'age:20..30'])
+        expected = RULES.matching_people(RULES.parse_filters(saved['origin']['filters']), 2)
+        self.assertEqual(saved['count'], len(expected))
+        members = self.app.test_client().get(f'/members?cohort={identifier}&size=200').get_json()
+        self.assertEqual([row[0] for row in members['rows']], list(expected[:200]))
         cohort = self.app.test_client().get(f'/cohort?cohort_id={identifier}', headers=JSON).get_json()['data']
-        self.assertEqual(cohort['predicate'], {'filters': ['gender:female', 'age:20..30'], 'warnings': []})
-        self.assertEqual(cohort['conditions'], ['gender:female', 'age:20..30'])
+        self.assertEqual(cohort['predicate'], {'filters': [], 'warnings': []})
+        self.assertEqual(cohort['conditions'], ['In cohort Women 20-30'])
         self.assertEqual(cohort['history']['size'], len(expected))
 
-    def test_legacy_definitions_load_translated_and_are_never_rewritten(self) -> None:
+    def test_legacy_definitions_migrate_translated_and_are_never_rewritten(self) -> None:
         members = [314585, 760135]
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.store_path = Path(directory.name) / 'cohorts.sqlite'
         capture.create_store(self.store_path, members)
-        legacy = self.stored(capture.SAVED_ID)
-        saved = CohortStore(self.store_path).get(capture.SAVED_ID)
-        assert saved is not None
-        self.assertEqual(saved.summary.baseline, capture.SAVED_BASELINE)
-        self.assertEqual(saved.filters, ('gender:female', 'age:20..30'))
-        self.assertEqual(saved.members, tuple(members))
-        cohort = self.app.test_client().get(f'/cohort?cohort_id={capture.SAVED_ID}', headers=JSON).get_json()['data']
-        self.assertEqual(cohort['predicate'], {'filters': ['gender:female', 'age:20..30'], 'warnings': []})
-        self.assertEqual(cohort['conditions'], ['Female', 'Age ≥ 20', 'Age ≤ 30'])
-        self.assertEqual(self.app.test_client().get('/session').status_code, 200)
-        self.assertEqual(self.stored(capture.SAVED_ID), legacy)
+        with closing(sqlite3.connect(self.store_path)) as connection:
+            legacy = str(
+                connection.execute('SELECT baseline FROM cohorts WHERE id=?', [capture.SAVED_ID]).fetchone()[0]
+            )
+        app = create_app(self.store_path)
+        saved = app.test_client().get(f'/cohorts/{capture.SAVED_ID}').get_json()
+        self.assertEqual((saved['kind'], saved['wave'], saved['count']), ('snapshot', 2, 2))
+        self.assertEqual(saved['origin']['filters'], ['gender:female', 'age:20..30'])
+        cohort = app.test_client().get(f'/cohort?cohort_id={capture.SAVED_ID}', headers=JSON).get_json()['data']
+        self.assertEqual(cohort['history']['size'], 2)
+        self.assertEqual(app.test_client().get('/session').status_code, 200)
+        self.assertEqual(self.legacy_row(capture.SAVED_ID), legacy)
 
 
 if __name__ == '__main__':

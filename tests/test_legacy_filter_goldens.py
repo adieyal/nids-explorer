@@ -21,20 +21,43 @@ import capture_legacy_filter_goldens as capture  # noqa: E402
 FIXTURE = ROOT / 'tests/fixtures/legacy_filter_goldens.json'
 
 
+def wave_only(baseline: object) -> object:
+    return {'wave': baseline['wave']} if isinstance(baseline, dict) else baseline
+
+
 def normalise(response: object) -> object:
     """Drop what may change: the catalogue version (concepts.toml changed), the new `predicate` echo, and the overview's
-    `summary.charts`, which the page no longer computes (the `/distribution` endpoint serves its charts)."""
+    `summary.charts`, which the page no longer computes (the `/distribution` endpoint serves its charts).
+
+    Since saved cohorts moved into the cohorts store (phase 4 P4-4), a cohort's rule is no longer legacy filters. So
+    the session's `baseline` holds only the wave, the session revision (a hash of the session) changes, and the cohort
+    page under a saved cohort echoes the request's filters at the cohort's wave, naming the cohort in `conditions`.
+    The people, counts and CSVs are unchanged.
+    """
     if not isinstance(response, dict):
         return response
     body = response.get('body')
     if isinstance(body, dict):
-        body = {key: value for key, value in body.items() if key != 'metadata_version'}
+        body = {key: value for key, value in body.items() if key not in ('metadata_version', 'session_revision')}
+        if 'saved_cohorts' in body:
+            body = {key: value for key, value in body.items() if key != 'revision'}
+            body['saved_cohorts'] = [
+                {**saved, 'baseline': wave_only(saved['baseline'])} for saved in body['saved_cohorts']
+            ]
+            if isinstance(body['active_cohort'], dict):
+                body['active_cohort'] = {
+                    **body['active_cohort'],
+                    'baseline': wave_only(body['active_cohort']['baseline']),
+                }
         data = body.get('data')
         if isinstance(data, dict):
             data = {key: value for key, value in data.items() if key != 'predicate'}
             summary = data.get('summary')
             if isinstance(summary, dict):
                 data = {**data, 'summary': {key: value for key, value in summary.items() if key != 'charts'}}
+            if body.get('page') == 'cohort' and body.get('active_cohort_id'):
+                data = {key: value for key, value in data.items() if key != 'conditions'}
+                data['filters'] = wave_only(data['filters'])
             body = {**body, 'data': data}
     return {**response, 'body': body}
 
@@ -76,7 +99,12 @@ class LegacyFilterGoldenTests(unittest.TestCase):
                 self.assertEqual(found, [], '\n'.join(found[:20]))
 
     def test_saving_from_legacy_fields_stores_the_golden_members(self) -> None:
-        self.assertEqual(self.current['saves'], self.golden['saves'])
+        """Saving inside an active cohort is refused since P4-4: the cohorts store keeps what a rule selects, and a
+        selection within a cohort is a set intersection."""
+        expected = [save for save in self.golden['saves'] if 'cohort_id' not in save['form']]
+        self.assertEqual([save for save in self.current['saves'] if 'cohort_id' not in save['form']], expected)
+        inside = [save for save in self.current['saves'] if 'cohort_id' in save['form']]
+        self.assertEqual([(save['status'], save['count']) for save in inside], [(400, 0)])
 
     def test_only_overview_and_cohort_pages_gain_a_predicate(self) -> None:
         for url, response in self.current['responses'].items():

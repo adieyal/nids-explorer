@@ -191,7 +191,7 @@ class CreateTests(CohortsTestCase):
     def test_snapshot_freezes_the_people_selected_now(self) -> None:
         detail = self.cohorts.create('Girls now', CohortKind.SNAPSHOT, Definition(2, GIRLS))
         self.assertEqual((detail.ref.kind, detail.count, detail.definition), (CohortKind.SNAPSHOT, 3, None))
-        self.assertEqual(detail.origin, FromDefinition(Definition(2, GIRLS), None))
+        self.assertEqual(detail.origin, FromDefinition(2, Definition(2, GIRLS), None))
         self.assertEqual(self.store.snapshots[detail.ref.id], (1, 3, 5))
         self.assertIsNone(self.store.cohorts[detail.ref.id].current.predicate)
         self.assertEqual(self.store.cohorts[detail.ref.id].origin, StoredFromDefinition(2, to_document(GIRLS), None))
@@ -281,7 +281,7 @@ class DerivedCohortTests(CohortsTestCase):
         )
         snapshot = self.cohorts.create('Frozen', CohortKind.SNAPSHOT, Definition(2, GIRLS)).ref.id
         copy = self.cohorts.duplicate(snapshot, 'Frozen 2')
-        self.assertEqual(copy.origin, FromDefinition(Definition(2, GIRLS), None))
+        self.assertEqual(copy.origin, FromDefinition(2, Definition(2, GIRLS), None))
         self.assertEqual(self.store.snapshots[copy.ref.id], (1, 3, 5))
         with self.assertRaises(CohortConflict):
             self.cohorts.duplicate(snapshot, 'frozen')
@@ -291,12 +291,12 @@ class DerivedCohortTests(CohortsTestCase):
         self.cohorts.update(dynamic, 1, definition=Definition(3, GIRLS))
         detail = self.cohorts.snapshot(dynamic, 'Girls in wave 3')
         self.assertEqual((detail.ref.kind, detail.wave, detail.count), (CohortKind.SNAPSHOT, 3, 2))
-        self.assertEqual(detail.origin, FromDefinition(Definition(3, GIRLS), VersionRef(dynamic, 'Girls', 2)))
+        self.assertEqual(detail.origin, FromDefinition(3, Definition(3, GIRLS), VersionRef(dynamic, 'Girls', 2)))
 
     def test_snapshot_of_a_snapshot_keeps_the_rule_that_selected_it(self) -> None:
         first = self.cohorts.create('Frozen', CohortKind.SNAPSHOT, Definition(2, GIRLS)).ref.id
         detail = self.cohorts.snapshot(first, 'Frozen again')
-        self.assertEqual(detail.origin, FromDefinition(Definition(2, GIRLS), VersionRef(first, 'Frozen', 1)))
+        self.assertEqual(detail.origin, FromDefinition(2, Definition(2, GIRLS), VersionRef(first, 'Frozen', 1)))
         self.assertEqual(self.store.snapshots[detail.ref.id], (1, 3, 5))
 
     def test_snapshot_of_an_invalid_cohort_is_refused(self) -> None:
@@ -412,7 +412,7 @@ class InvalidTests(CohortsTestCase):
         )
         detail = self.cohorts.get(stored.id)
         self.assertEqual((detail.status, detail.count), (Status.OK, 2))
-        self.assertEqual(detail.origin, FromDefinition(None, None))
+        self.assertEqual(detail.origin, FromDefinition(2, None, None))
         self.assertEqual(self.cohorts.resolve(stored.id).members, frozenset({4, 9}))
 
 

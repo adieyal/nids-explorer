@@ -31,6 +31,7 @@ from explorer.persistence.sqlite.domains import SqliteDomainStore
 from explorer.persistence.sqlite.views import SqliteViewStore
 
 CONCEPTS_FILE = Path(__file__).with_name('concepts.toml')
+STORE_PATH = Path(__file__).resolve().parents[1] / 'data/cohorts.sqlite'  # the sqlite user store
 logger = logging.getLogger(__name__)
 
 

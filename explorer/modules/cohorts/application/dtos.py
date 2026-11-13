@@ -122,8 +122,10 @@ class CohortSummary:
 
 @dataclass(frozen=True)
 class FromDefinition:
-    """`definition` is None when the stored rule cannot be read; the snapshot's members are unaffected."""
+    """`definition` is None when the stored rule cannot be read; the snapshot's members are unaffected. `wave` is the
+    origin's wave, known either way."""
 
+    wave: int
     definition: Definition | None
     source: VersionRef | None
 

@@ -262,3 +262,12 @@ class ConceptEndpointTests(unittest.TestCase):
                 self.assertEqual(response.get_json(), {'error': {'status': status, 'message': message}})
         found = self.client.get('/lookup?kind=household&identifier=101028&wave=1', headers=JSON)
         self.assertIn('/households/1/101028', found.get_json()['redirect'])
+
+    def test_text_suggestions_have_real_field_and_variable_matches(self) -> None:
+        for scope in ('variables','fields'):
+            response=self.client.get('/search/suggestions',query_string={'q':'hhincome','scope':scope,'module':'household_derived','wave':'4','catalog_wave':'4'})
+            self.assertEqual(response.status_code,200)
+            self.assertTrue(any('hhincome' in identifier for identifier in response.get_json()['variables']))
+            self.assertLessEqual(len(response.get_json()['variables']),8)
+        self.assertEqual(self.client.get('/search/suggestions?q=x').get_json()['variables'],[])
+        self.assertEqual(self.client.get('/search/suggestions?module=invalid').status_code,400)

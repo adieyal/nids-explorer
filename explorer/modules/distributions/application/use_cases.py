@@ -62,3 +62,43 @@ def crosstab(
     counts = counter.tally((concepts.plan(key, wave), concepts.plan(by, wave)), wave, persons, unit)
     pairs = {(readings[0], readings[1]): count for readings, count in counts.items()}
     return charts.crosstab(concept, other, unit, pairs, current)
+
+
+def compare_distribution(
+    concepts: ConceptPlans,
+    counter: ValueCounts,
+    key: str,
+    wave: int,
+    persons_a: frozenset[int] | None,
+    persons_b: frozenset[int],
+    current: And | None,
+) -> charts.Comparison:
+    """Each side counted with the port; the axis comes from both sides' counts merged."""
+    concept = concepts.get_concept(key)
+    unit = charts.chart_unit(concept)
+    plans = (concepts.plan(key, wave),)
+    sides = tuple(
+        {readings[0]: count for readings, count in counter.tally(plans, wave, persons, unit).items()}
+        for persons in (persons_a, persons_b)
+    )
+    return charts.compare_distribution(concept, unit, sides[0], sides[1], current)
+
+
+def compare_crosstab(
+    concepts: ConceptPlans,
+    counter: ValueCounts,
+    key: str,
+    by: str,
+    wave: int,
+    persons_a: frozenset[int] | None,
+    persons_b: frozenset[int],
+    current: And | None,
+) -> charts.CrosstabComparison:
+    concept, other = concepts.get_concept(key), concepts.get_concept(by)
+    unit = charts.chart_unit(concept, other)
+    plans = (concepts.plan(key, wave), concepts.plan(by, wave))
+    sides = tuple(
+        {(readings[0], readings[1]): count for readings, count in counter.tally(plans, wave, persons, unit).items()}
+        for persons in (persons_a, persons_b)
+    )
+    return charts.compare_crosstab(concept, other, unit, sides[0], sides[1], current)

@@ -164,9 +164,12 @@ def create_store(path: Path, members: list[int]) -> None:
 
 
 def stored_members(path: Path, name: str) -> list[int]:
+    """The members of the snapshot cohort called `name`; none if the save was refused."""
     with closing(sqlite3.connect(path)) as connection:
-        row = connection.execute('SELECT members FROM cohorts WHERE name=?', [name]).fetchone()
-    members: list[int] = json.loads(row[0])
+        row = connection.execute(
+            'SELECT s.members FROM cohort c JOIN cohort_snapshot s ON s.cohort_id = c.id WHERE c.name = ?', [name]
+        ).fetchone()
+    members: list[int] = json.loads(row[0]) if row else []
     return members
 
 

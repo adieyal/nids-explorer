@@ -67,7 +67,7 @@ A module is created with its first real operation, never as empty scaffolding. N
 | `survey` | Variable dictionary, codebooks, coverage, source-field inspection, ID lookup | — | When `/variables`, lookup or source inspection is next touched |
 | `people` | Person history, listing and exports over a selection | — | Phase 2 |
 | `rules` | Predicate AST, filter syntax, validation against concepts, three-valued reference evaluation, selecting people for a predicate (`matching_people`); later text syntax, temporal and relational rules | — | Phase 2 (domain created) |
-| `cohorts` | Dynamic and snapshot cohorts, versions, set algebra (ADR 0009) | Cohorts and their versions (sqlite) | Phase 4 (legacy `saved.py` until P4-4) |
+| `cohorts` | Dynamic and snapshot cohorts, versions, set algebra (ADR 0009) | Cohorts and their versions (sqlite) | Phase 4 |
 | `views` | Saved views: named lists of one page's view parameters (ADR 0011) | Saved views (sqlite `saved_view`) | Phase 4 |
 | `trajectories` | A cohort followed across waves; states and transitions per concept; one person's timeline over many concepts (ADR 0007) | — | Phase 3 |
 | `households` | Snapshots, membership, continuity, a person's households across waves, family graphs | — | Phase 3 (continuity); family graphs move in phase 6 (ADR 0007) |
@@ -78,7 +78,7 @@ Ask before creating a module not listed here, or moving ownership between module
 
 ### Legacy code
 
-`data.py`, `cohorts.py`, `family.py`, `saved.py`, `protocol.py` and `app.py` are legacy. Fix existing behaviour where it lives; add no new rules there. New rules go in a module and legacy code calls its facade. Each phase moves the legacy code it touches into its module and deletes the original in the same PR series.
+`data.py`, `cohorts.py`, `family.py`, `protocol.py` and `app.py` are legacy. Fix existing behaviour where it lives; add no new rules there. New rules go in a module and legacy code calls its facade. Each phase moves the legacy code it touches into its module and deletes the original in the same PR series.
 
 ## Delivery: the JSON API
 
@@ -111,7 +111,7 @@ Tools run together through pre-commit (all hooks are local and use the locked to
 |---|---|
 | `ruff check`, `ruff format --check` | New code (`explorer/modules/`, `explorer/persistence/`, `explorer/composition.py`, `scripts/lint_architecture.py`, `tests/test_concepts_*.py`, `tests/test_rules_*.py`, `tests/test_lint_architecture.py`): rules E, F, W, I, UP, B, ANN, PGH, RUF and formatting. Legacy code: F and E9 only, not reformatted |
 | `mypy` | `strict` flags for `explorer.modules.*`, `explorer.persistence.*`, `explorer.composition`; default mode for legacy |
-| `lint-imports` | The import contracts above, plus `facade` above `application` above `domain` inside every module, and no module importing legacy code (`explorer.app`, `api`, `data`, `cohorts`, `family`, `saved`, `protocol`, `layout`) |
+| `lint-imports` | The import contracts above, plus `facade` above `application` above `domain` inside every module, and no module importing legacy code (`explorer.app`, `data`, `cohorts`, `family`, `protocol`, `layout`) |
 | `scripts/lint_architecture.py` | Over `explorer/modules/*`: module root holds only `__init__.py`, `facade.py`, `domain/`, `application/`; dataclasses in `domain/` and `application/dtos.py` are `frozen=True`; `facade.py` has a class with a `from_ports` classmethod; no `typing.Any`, `cast` or `# type: ignore` |
 | `eslint` (frontend) | The import boundaries above, `lib/` importing nothing from `features/`, `app/` or `components/`, and no `"use client"` in `app/**/page.tsx` or `layout.tsx` |
 | `tsc --noEmit` (frontend) | Types |
