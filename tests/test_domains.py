@@ -9,6 +9,17 @@ from explorer.composition import build_concepts, build_distributions, build_doma
 from explorer.modules.concepts import SurveyModule
 from explorer.modules.domains import ConceptCard, Domain
 
+# create_app() migrates its store, so the tests never use the real data/cohorts.sqlite.
+_STORE_DIR = tempfile.TemporaryDirectory()
+
+
+def tearDownModule() -> None:
+    _STORE_DIR.cleanup()
+
+
+def store() -> Path:
+    return Path(_STORE_DIR.name) / 'cohorts.sqlite'
+
 
 class DomainTests(unittest.TestCase):
     @classmethod
@@ -108,7 +119,7 @@ class DomainTests(unittest.TestCase):
         self.assertTrue(card.population.startswith('Saved cohort “Family” · Wave 4'))
 
     def test_six_domains_render_across_all_releases(self) -> None:
-        client = create_app().test_client()
+        client = create_app(store()).test_client()
         sizes = {definition.key: len(definition.concepts) for definition in self.domains.definitions()}
         for wave in range(1, 5):
             for domain in Domain:
@@ -122,7 +133,7 @@ class DomainTests(unittest.TestCase):
         self.assertEqual(client.get('/people/314585?domain=invalid').status_code, 400)
 
     def test_benchmarks_ignore_overview_filters_and_raw_fields_remain_available(self) -> None:
-        client = create_app().test_client()
+        client = create_app(store()).test_client()
         plain = client.get('/people/314585?domain=finances').get_json()['data']
         filtered = client.get('/people/314585?domain=finances&age_min=130&gender=1').get_json()['data']
         self.assertAlmostEqual(plain['indicator_cards'][0]['numeric']['percentile'], 15.0, places=0)

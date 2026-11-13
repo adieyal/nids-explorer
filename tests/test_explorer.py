@@ -1,11 +1,24 @@
 """Integration checks against the real consolidated, read-only survey database."""
 import csv
 import io
+import tempfile
 import unittest
+from pathlib import Path
 
 from explorer.app import create_app
 from explorer.data import Dataset, Filters, Gender, Employment, Outcome, Module, display
 from tests.legacy_selection import selected
+
+# create_app() migrates its store, so the tests never use the real data/cohorts.sqlite.
+_STORE_DIR = tempfile.TemporaryDirectory()
+
+
+def tearDownModule():
+    _STORE_DIR.cleanup()
+
+
+def store():
+    return Path(_STORE_DIR.name) / 'cohorts.sqlite'
 
 class ExplorerTests(unittest.TestCase):
     def test_person_timeline_retains_identity_and_all_waves(self) -> None:
@@ -63,7 +76,7 @@ class ExplorerTests(unittest.TestCase):
             self.assertGreater(len(expected),0)
             self.assertEqual(data.summary(4).total,len(expected))
             self.assertEqual({p.pid for p in data.people(4,limit=None)},expected)
-        response = create_app().test_client().get('/export.csv',query_string=filters.query(sort='age'))
+        response = create_app(store()).test_client().get('/export.csv',query_string=filters.query(sort='age'))
         self.assertEqual(response.status_code,200)
         rows = list(csv.DictReader(io.StringIO(response.data.decode('utf-8-sig'))))
         self.assertEqual({int(row['pid']) for row in rows},expected)
@@ -77,7 +90,7 @@ class ExplorerTests(unittest.TestCase):
             self.assertTrue(2000<=float(row['nominal_monthly_household_income_full_imputations'])<10000)
 
     def test_routes_errors_lookup_and_source_modules(self) -> None:
-        client = create_app().test_client()
+        client = create_app(store()).test_client()
         for url in ['/','/people/314585','/households/1/101028','/households/4/407986?residents=0',
                     '/variables?q=income','/people/314585?wave=4&module=adult&field=income',
                     '/people/600000?wave=1','/?gender=unknown','/?sort=income']:
@@ -97,7 +110,7 @@ class ExplorerTests(unittest.TestCase):
         self.assertIn('gender=2',lookup.get_json()['redirect'])
 
     def test_return_from_nonresident_keeps_everyone_listed_view(self) -> None:
-        client = create_app().test_client()
+        client = create_app(store()).test_client()
         url = '/people/316891?wave=1&from_household=106744&from_wave=1&from_residents=0'
         for target_url in [url,url+'&module=adult',url.replace('wave=1&from_household','wave=2&from_household')]:
             page = client.get(target_url)
@@ -120,7 +133,7 @@ class ExplorerTests(unittest.TestCase):
                 data.fields(1,316891,Module.ROSTER)
             _,fields = data.fields(4,700015,Module.ROSTER,'r_gen',405745)
             self.assertEqual(display(fields[0].raw,fields[0].variable.codes),'Female')
-        client = create_app().test_client()
+        client = create_app(store()).test_client()
         response = client.get('/people/700015?wave=4&module=household_membership&roster_hhid=405745&field=r_gen')
         self.assertEqual(response.status_code,200)
         data = response.get_json()['data']
@@ -135,7 +148,7 @@ class ExplorerTests(unittest.TestCase):
             self.assertIn('empl_stat',{variable.name for variable in variables})
 
     def test_person_autocomplete_matches_index_and_keeps_global_lookup(self) -> None:
-        client = create_app().test_client()
+        client = create_app(store()).test_client()
         response = client.get('/lookup/suggestions?q=314&kind=person&wave=4')
         self.assertEqual(response.status_code,200)
         self.assertEqual(response.headers['Cache-Control'],'no-store')
@@ -150,7 +163,7 @@ class ExplorerTests(unittest.TestCase):
         self.assertIn('no wave evidence',absent[0]['detail'])
 
     def test_household_autocomplete_is_wave_scoped(self) -> None:
-        client = create_app().test_client()
+        client = create_app(store()).test_client()
         for wave,prefix in [(1,'101'),(4,'407')]:
             response = client.get('/lookup/suggestions',query_string={'q':prefix,'kind':'household','wave':wave})
             self.assertEqual(response.status_code,200)
@@ -162,7 +175,7 @@ class ExplorerTests(unittest.TestCase):
         self.assertIn('4 derived residents',client.get('/lookup/suggestions?q=407986&kind=household&wave=4').json[0]['detail'])
 
     def test_autocomplete_empty_short_invalid_and_unmatched_input(self) -> None:
-        client = create_app().test_client()
+        client = create_app(store()).test_client()
         for query in ['q=','q=3','q=9999999999999999']:
             self.assertEqual(client.get('/lookup/suggestions?'+query).json,[])
         for query in ['q=31%25','q=abc','q=33333333333333333','q=314&kind=invalid','q=314&wave=9']:
