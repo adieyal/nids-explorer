@@ -8,7 +8,6 @@ import unittest
 from explorer.app import create_app
 from explorer.cohorts import cohort_history,trajectories
 from explorer.data import Dataset,Filters,Employment
-from explorer.domains import domain_cards,Domain
 from explorer.saved import CohortStore
 
 class SavedTrajectoryTests(unittest.TestCase):
@@ -55,11 +54,11 @@ class SavedTrajectoryTests(unittest.TestCase):
             response=client.get('/export.csv?wave=4')
             rows=list(csv.DictReader(io.StringIO(response.data.decode('utf-8-sig'))))
             self.assertEqual({int(row['pid']) for row in rows},{314585,760135})
-            with Dataset(scope_ids=saved.members,cohort_name='Known family') as data:
-                card=domain_cards(data,314585,4,407986,Domain.FINANCES)[0]
-                self.assertEqual(card.numeric.count,1)
-                self.assertEqual(card.numeric.percentile,50)
-                self.assertIn('Known family',card.population)
+            person=client.get('/people/314585?wave=4&domain=finances&cohort_id='+saved.summary.identifier,headers={'Accept':'application/json'})
+            card=person.get_json()['data']['indicator_cards'][0]
+            self.assertEqual(card['numeric']['count'],1)
+            self.assertEqual(card['numeric']['percentile'],50)
+            self.assertIn('Known family',card['population'])
             cleared=client.post('/saved-cohorts/activate',data={'cohort_id':'','return_to':'/'})
             self.assertEqual(cleared.status_code,200)
             self.assertEqual(cleared.get_json(),{'redirect':'/'})

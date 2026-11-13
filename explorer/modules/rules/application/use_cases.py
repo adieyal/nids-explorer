@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from explorer.modules.concepts import Concept, ConceptNotFound, Kind
+from explorer.modules.concepts import ConceptNotFound, Kind
 
 from ..domain.predicates import And, Predicate
 from ..domain.validation import ConceptTerms, ValidationReport, validate
@@ -11,7 +11,7 @@ def validate_predicate(concepts: ConceptLookup, predicate: Predicate) -> Validat
     known: dict[str, ConceptTerms] = {}
     for key in _concept_keys(predicate):
         try:
-            known[key] = _terms(concepts.get_concept(key))
+            known[key] = _terms(concepts, key)
         except ConceptNotFound:
             continue
     return validate(predicate, known, concepts.missing_reasons())
@@ -23,10 +23,11 @@ def _concept_keys(predicate: Predicate) -> set[str]:
     return {predicate.concept}
 
 
-def _terms(concept: Concept) -> ConceptTerms:
+def _terms(concepts: ConceptLookup, key: str) -> ConceptTerms:
+    concept = concepts.get_concept(key)
     return ConceptTerms(
         key=concept.key,
         categorical=concept.kind is Kind.CATEGORY,
         states=frozenset(state.key for state in concept.states),
-        waves=frozenset(wave for binding in concept.bindings for wave in binding.waves),
+        waves=frozenset(concepts.bound_waves(key)),
     )

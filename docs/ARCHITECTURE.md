@@ -76,7 +76,7 @@ Ask before creating a module not listed here, or moving ownership between module
 
 ### Legacy code
 
-`data.py`, `cohorts.py`, `domains.py`, `family.py`, `saved.py`, `protocol.py` and `app.py` are legacy. Fix existing behaviour where it lives; add no new rules there. New rules go in a module and legacy code calls its facade. Each phase moves the legacy code it touches into its module and deletes the original in the same PR series.
+`data.py`, `cohorts.py`, `family.py`, `saved.py`, `protocol.py` and `app.py` are legacy. Fix existing behaviour where it lives; add no new rules there. New rules go in a module and legacy code calls its facade. Each phase moves the legacy code it touches into its module and deletes the original in the same PR series.
 
 ## Delivery: the JSON API
 
@@ -109,7 +109,7 @@ Tools run together through pre-commit (all hooks are local and use the locked to
 |---|---|
 | `ruff check`, `ruff format --check` | New code (`explorer/modules/`, `explorer/persistence/`, `explorer/composition.py`, `scripts/lint_architecture.py`, `tests/test_concepts_*.py`, `tests/test_rules_*.py`, `tests/test_lint_architecture.py`): rules E, F, W, I, UP, B, ANN, PGH, RUF and formatting. Legacy code: F and E9 only, not reformatted |
 | `mypy` | `strict` flags for `explorer.modules.*`, `explorer.persistence.*`, `explorer.composition`; default mode for legacy |
-| `lint-imports` | The import contracts above, plus `facade` above `application` above `domain` inside every module, and no module importing legacy code (`explorer.app`, `api`, `data`, `cohorts`, `domains`, `family`, `saved`, `protocol`, `layout`) |
+| `lint-imports` | The import contracts above, plus `facade` above `application` above `domain` inside every module, and no module importing legacy code (`explorer.app`, `api`, `data`, `cohorts`, `family`, `saved`, `protocol`, `layout`) |
 | `scripts/lint_architecture.py` | Over `explorer/modules/*`: module root holds only `__init__.py`, `facade.py`, `domain/`, `application/`; dataclasses in `domain/` and `application/dtos.py` are `frozen=True`; `facade.py` has a class with a `from_ports` classmethod; no `typing.Any`, `cast` or `# type: ignore` |
 | `eslint` (frontend) | The import boundaries above, `lib/` importing nothing from `features/`, `app/` or `components/`, and no `"use client"` in `app/**/page.tsx` or `layout.tsx` |
 | `tsc --noEmit` (frontend) | Types |

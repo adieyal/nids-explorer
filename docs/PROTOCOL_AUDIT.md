@@ -6,7 +6,7 @@ The JSON interface now separates immutable definitions from record values. Sourc
 
 Source names alone are not unique: `pid` occurs in 25 definitions, and each historical household-ID source name occurs in nine modules. IDs therefore use `wave:module:source_name`, for example `3:individual_derived:w3_cwag_flg`.
 
-`GET /metadata` supplies the current version and catalogue URL. `GET /metadata/<sha256>` serves all 8,180 definitions, indicator/domain definitions, module labels, outcome/state codebooks and fixed sample coverage. Thirty-three source paths and 581 distinct codebooks are shared by reference within the catalogue. The version hashes the complete canonical catalogue, including UI definitions. A dataset/definition change followed by a backend restart produces a new URL.
+`GET /metadata` supplies the current version and catalogue URL. `GET /metadata/<sha256>` serves all 8,180 definitions, curated concepts (`concepts`: sources per wave in priority order, code maps, missing and dropped codes, ranges), indicator/domain definitions, module labels, outcome/state codebooks and fixed sample coverage. Thirty-three source paths and 581 distinct codebooks are shared by reference within the catalogue. The version hashes the complete canonical catalogue, including UI definitions. A dataset/definition change followed by a backend restart produces a new URL.
 
 The catalogue is 1,893,134 bytes before compression and **215,261 bytes with actual gzip transport**. The versioned response uses a weak ETag, `Vary: Accept-Encoding` and `Cache-Control: public, max-age=31536000, immutable`. Conditional requests return body-free 304s. The unversioned manifest is `no-cache`; invalid versions are `no-store`. The static catalogue ignores cohort selection and never sets a cohort cookie.
 
@@ -34,6 +34,7 @@ Mutable saved-cohort information is separate at `GET /session`, with `no-store`.
 | `GET /health` | Already minimal, unchanged. |
 | `GET /metadata`, `GET /metadata/<version>` | New cacheable definition interface described above. |
 | `GET /session` | New explicitly mutable, privately fetched shell state. |
+| `GET /concepts/<key>/coverage` | Per bound wave: observed count, counts per state (category concepts, else null) and missing counts per reason, over everyone with a record in one of the concept's sources. Unknown keys are a JSON 404. |
 
 All legacy HTML responses remain self-contained. Next.js consumes the JSON representation and no longer downloads or parses Graphviz markup. Python still computes layout; React renders compact geometry, labels and URLs from the graph values and navigation context.
 

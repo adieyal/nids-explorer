@@ -1,6 +1,7 @@
 # Curated concepts. Schema and rules: docs/adr/0001-concept-layer.md.
 # Each binding lists sources in priority order: the first source holding a record for the person or household wins.
-# `missing` lists source codes treated as missing; `codes` maps the remaining source codes onto the concept's states.
+# Each source lists the codes it treats as missing (`missing`) and maps its remaining codes onto the concept's states
+# (`codes`); a code it deliberately leaves out goes in `dropped`, with the reason.
 
 [[concept]]
 key = "highest_education"
@@ -40,11 +41,13 @@ states = [
 
 [[concept.binding]]
 waves = [1, 2]
-sources = [
-  { module = "individual_derived", column = "best_edu", group = "individual_derived" },
-]
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "best_edu"
+group = "individual_derived"
 missing = [-9, -8, -5, -3]
-[concept.binding.codes]
+[concept.binding.source.codes]
 0 = "grade_r"
 1 = "grade_1"
 2 = "grade_2"
@@ -75,11 +78,13 @@ missing = [-9, -8, -5, -3]
 
 [[concept.binding]]
 waves = [3, 4]
-sources = [
-  { module = "individual_derived", column = "best_edu", group = "individual_derived" },
-]
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "best_edu"
+group = "individual_derived"
 missing = [-9, -8, -5, -3]
-[concept.binding.codes]
+[concept.binding.source.codes]
 0 = "grade_r"
 1 = "grade_1"
 2 = "grade_2"
@@ -119,21 +124,25 @@ states = [
 
 [[concept.binding]]
 waves = [1, 3, 4]
-sources = [
-  { module = "adult", column = "a_edter", group = "adult" },
-]
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_edter"
+group = "adult"
 missing = [-9, -8, -5, -3]
-[concept.binding.codes]
+[concept.binding.source.codes]
 1 = "yes"
 2 = "no"
 
 [[concept.binding]]
 waves = [2]
-sources = [
-  { module = "adult", column = "a_edter", group = "adult" },
-]
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_edter"
+group = "adult"
 missing = [-9, -8, -5, -3, -2]
-[concept.binding.codes]
+[concept.binding.source.codes]
 1 = "yes"
 2 = "no"
 
@@ -146,19 +155,23 @@ unit = "residents"
 
 [[concept.binding]]
 waves = [1, 3, 4]
-sources = [
-  { module = "household_derived", column = "hhsizer", group = "household_derived" },
-]
-missing = [-9, -8, -5, -3]
 min = 0
+
+[[concept.binding.source]]
+module = "household_derived"
+column = "hhsizer"
+group = "household_derived"
+missing = [-9, -8, -5, -3]
 
 [[concept.binding]]
 waves = [2]
-sources = [
-  { module = "household_derived", column = "hhsizer", group = "household_derived" },
-]
-missing = [-9, -8, -5, -3, -2]
 min = 0
+
+[[concept.binding.source]]
+module = "household_derived"
+column = "hhsizer"
+group = "household_derived"
+missing = [-9, -8, -5, -3, -2]
 
 [[concept]]
 key = "marital_status"
@@ -175,11 +188,25 @@ states = [
 
 [[concept.binding]]
 waves = [1, 2, 3]
-sources = [
-  { module = "adult", column = "a_marstt", group = "adult" },
-]
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_marstt"
+group = "adult"
 missing = [-9, -8, -5, -3]
-[concept.binding.codes]
+[concept.binding.source.codes]
+1 = "married"
+2 = "living_with_partner"
+3 = "widowed"
+4 = "divorced_separated"
+5 = "never_married"
+
+[[concept.binding.source]]
+module = "proxy"
+column = "p_marstt"
+group = "proxy"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
 1 = "married"
 2 = "living_with_partner"
 3 = "widowed"
@@ -188,11 +215,13 @@ missing = [-9, -8, -5, -3]
 
 [[concept.binding]]
 waves = [4]
-sources = [
-  { module = "individual_derived", column = "best_marstt", group = "individual_derived" },
-]
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "best_marstt"
+group = "individual_derived"
 missing = [-9]
-[concept.binding.codes]
+[concept.binding.source.codes]
 1 = "married"
 2 = "living_with_partner"
 3 = "widowed"
@@ -213,11 +242,13 @@ states = [
 
 [[concept.binding]]
 waves = [1]
-sources = [
-  { module = "individual_derived", column = "empl_stat", group = "individual_derived" },
-]
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "empl_stat"
+group = "individual_derived"
 missing = [-9, -8, -5, -3]
-[concept.binding.codes]
+[concept.binding.source.codes]
 0 = "not_economically_active"
 1 = "unemployed_discouraged"
 2 = "unemployed_strict"
@@ -225,11 +256,13 @@ missing = [-9, -8, -5, -3]
 
 [[concept.binding]]
 waves = [2, 3, 4]
-sources = [
-  { module = "individual_derived", column = "empl_stat", group = "individual_derived" },
-]
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "empl_stat"
+group = "individual_derived"
 missing = [-8]
-[concept.binding.codes]
+[concept.binding.source.codes]
 0 = "not_economically_active"
 1 = "unemployed_discouraged"
 2 = "unemployed_strict"
@@ -245,21 +278,25 @@ note = "Primary occupation; usable reported hours only."
 
 [[concept.binding]]
 waves = [1, 3, 4]
-sources = [
-  { module = "adult", column = "a_em1hrs", group = "adult" },
-]
-missing = [-9, -8, -5, -3]
 min = 0
 max = 168
 
+[[concept.binding.source]]
+module = "adult"
+column = "a_em1hrs"
+group = "adult"
+missing = [-9, -8, -5, -3]
+
 [[concept.binding]]
 waves = [2]
-sources = [
-  { module = "adult", column = "a_em1hrs", group = "adult" },
-]
-missing = [-9, -8, -5, -3, -2]
 min = 0
 max = 168
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_em1hrs"
+group = "adult"
+missing = [-9, -8, -5, -3, -2]
 
 [[concept]]
 key = "monthly_take_home_pay"
@@ -271,19 +308,23 @@ note = "Primary and secondary jobs. Missing or inapplicable pay is not zero."
 
 [[concept.binding]]
 waves = [1, 3, 4]
-sources = [
-  { module = "individual_derived", column = "fwag", group = "individual_derived" },
-]
-missing = [-9, -8, -5, -3]
 min = 0
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "fwag"
+group = "individual_derived"
+missing = [-9, -8, -5, -3]
 
 [[concept.binding]]
 waves = [2]
-sources = [
-  { module = "individual_derived", column = "fwag", group = "individual_derived" },
-]
-missing = [-9, -8, -3]
 min = 0
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "fwag"
+group = "individual_derived"
+missing = [-9, -8, -3]
 
 [[concept]]
 key = "household_income"
@@ -295,19 +336,23 @@ note = "Nominal monthly rand, full imputations."
 
 [[concept.binding]]
 waves = [1, 3, 4]
-sources = [
-  { module = "household_derived", column = "hhincome", group = "household_derived" },
-]
-missing = [-9, -8, -5, -3]
 min = 0
+
+[[concept.binding.source]]
+module = "household_derived"
+column = "hhincome"
+group = "household_derived"
+missing = [-9, -8, -5, -3]
 
 [[concept.binding]]
 waves = [2]
-sources = [
-  { module = "household_derived", column = "hhincome", group = "household_derived" },
-]
-missing = [-9, -8, -5, -3, -2]
 min = 0
+
+[[concept.binding.source]]
+module = "household_derived"
+column = "hhincome"
+group = "household_derived"
+missing = [-9, -8, -5, -3, -2]
 
 [[concept]]
 key = "household_spending"
@@ -319,19 +364,23 @@ note = "Nominal monthly rand, with imputations."
 
 [[concept.binding]]
 waves = [1, 3, 4]
-sources = [
-  { module = "household_derived", column = "expenditure", group = "household_derived" },
-]
-missing = [-9, -8, -5, -3]
 min = 0
+
+[[concept.binding.source]]
+module = "household_derived"
+column = "expenditure"
+group = "household_derived"
+missing = [-9, -8, -5, -3]
 
 [[concept.binding]]
 waves = [2]
-sources = [
-  { module = "household_derived", column = "expenditure", group = "household_derived" },
-]
-missing = [-9, -8, -5, -3, -2]
 min = 0
+
+[[concept.binding.source]]
+module = "household_derived"
+column = "expenditure"
+group = "household_derived"
+missing = [-9, -8, -5, -3, -2]
 
 [[concept]]
 key = "net_worth"
@@ -342,9 +391,11 @@ note = "Pre-imputation net worth. Genuine negative balances are included; source
 
 [[concept.binding]]
 waves = [4]
-sources = [
-  { module = "individual_derived", column = "pi_net_worth_i", group = "individual_derived" },
-]
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "pi_net_worth_i"
+group = "individual_derived"
 missing = [-9, -8, -5, -3]
 
 [[concept]]
@@ -363,12 +414,25 @@ states = [
 
 [[concept.binding]]
 waves = [1, 4]
-sources = [
-  { module = "adult", column = "a_hldes", group = "adult" },
-  { module = "child", column = "c_hldes", group = "child" },
-]
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_hldes"
+group = "adult"
 missing = [-9, -8, -5, -3]
-[concept.binding.codes]
+[concept.binding.source.codes]
+1 = "excellent"
+2 = "very_good"
+3 = "good"
+4 = "fair"
+5 = "poor"
+
+[[concept.binding.source]]
+module = "child"
+column = "c_hldes"
+group = "child"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
 1 = "excellent"
 2 = "very_good"
 3 = "good"
@@ -377,12 +441,25 @@ missing = [-9, -8, -5, -3]
 
 [[concept.binding]]
 waves = [2, 3]
-sources = [
-  { module = "adult", column = "a_hldes", group = "adult" },
-  { module = "child", column = "c_hldes", group = "child" },
-]
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_hldes"
+group = "adult"
 missing = [-9, -8, -5, -3, -2]
-[concept.binding.codes]
+[concept.binding.source.codes]
+1 = "excellent"
+2 = "very_good"
+3 = "good"
+4 = "fair"
+5 = "poor"
+
+[[concept.binding.source]]
+module = "child"
+column = "c_hldes"
+group = "child"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
 1 = "excellent"
 2 = "very_good"
 3 = "good"
@@ -400,19 +477,23 @@ note = "First recorded reading. Sample position is not a clinical assessment."
 
 [[concept.binding]]
 waves = [1, 3, 4]
-sources = [
-  { module = "adult", column = "a_bpsys_1", group = "adult" },
-]
-missing = [-9, -8, -5, -3]
 min = 1
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_bpsys_1"
+group = "adult"
+missing = [-9, -8, -5, -3]
 
 [[concept.binding]]
 waves = [2]
-sources = [
-  { module = "adult", column = "a_bpsys_1", group = "adult" },
-]
-missing = [-9, -8, -5, -3, -2]
 min = 1
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_bpsys_1"
+group = "adult"
+missing = [-9, -8, -5, -3, -2]
 
 [[concept]]
 key = "life_satisfaction"
@@ -423,21 +504,25 @@ unit = "on the source scale"
 
 [[concept.binding]]
 waves = [1, 3, 4]
-sources = [
-  { module = "adult", column = "a_wbsat", group = "adult" },
-]
-missing = [-9, -8, -5, -3]
 min = 1
 max = 10
 
+[[concept.binding.source]]
+module = "adult"
+column = "a_wbsat"
+group = "adult"
+missing = [-9, -8, -5, -3]
+
 [[concept.binding]]
 waves = [2]
-sources = [
-  { module = "adult", column = "a_wbsat", group = "adult" },
-]
-missing = [-9, -8, -5, -3, -2]
 min = 1
 max = 10
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_wbsat"
+group = "adult"
+missing = [-9, -8, -5, -3, -2]
 
 [[concept]]
 key = "household_rooms"
@@ -448,19 +533,23 @@ unit = "rooms"
 
 [[concept.binding]]
 waves = [1, 3, 4]
-sources = [
-  { module = "household_questionnaire", column = "h_dwlrms", group = "household_questionnaire" },
-]
-missing = [-9, -8, -5, -3]
 min = 0
+
+[[concept.binding.source]]
+module = "household_questionnaire"
+column = "h_dwlrms"
+group = "household_questionnaire"
+missing = [-9, -8, -5, -3]
 
 [[concept.binding]]
 waves = [2]
-sources = [
-  { module = "household_questionnaire", column = "h_dwlrms", group = "household_questionnaire" },
-]
-missing = [-9, -8, -5, -3, -2]
 min = 0
+
+[[concept.binding.source]]
+module = "household_questionnaire"
+column = "h_dwlrms"
+group = "household_questionnaire"
+missing = [-9, -8, -5, -3, -2]
 
 [[concept]]
 key = "electricity_access"
@@ -474,21 +563,25 @@ states = [
 
 [[concept.binding]]
 waves = [1, 3, 4]
-sources = [
-  { module = "household_questionnaire", column = "h_enrgelec", group = "household_questionnaire" },
-]
+
+[[concept.binding.source]]
+module = "household_questionnaire"
+column = "h_enrgelec"
+group = "household_questionnaire"
 missing = [-9, -8, -5, -3]
-[concept.binding.codes]
+[concept.binding.source.codes]
 1 = "yes"
 2 = "no"
 
 [[concept.binding]]
 waves = [2]
-sources = [
-  { module = "household_questionnaire", column = "h_enrgelec", group = "household_questionnaire" },
-]
+
+[[concept.binding.source]]
+module = "household_questionnaire"
+column = "h_enrgelec"
+group = "household_questionnaire"
 missing = [-9, -8, -5, -3, -2]
-[concept.binding.codes]
+[concept.binding.source.codes]
 1 = "yes"
 2 = "no"
 
@@ -515,11 +608,13 @@ states = [
 
 [[concept.binding]]
 waves = [1]
-sources = [
-  { module = "household_questionnaire", column = "h_watsrc", group = "household_questionnaire" },
-]
+
+[[concept.binding.source]]
+module = "household_questionnaire"
+column = "h_watsrc"
+group = "household_questionnaire"
 missing = [-8, -3]
-[concept.binding.codes]
+[concept.binding.source.codes]
 1 = "piped_in_dwelling"
 2 = "piped_on_site"
 3 = "public_tap"
@@ -536,11 +631,13 @@ missing = [-8, -3]
 
 [[concept.binding]]
 waves = [2]
-sources = [
-  { module = "household_questionnaire", column = "h_watsrc", group = "household_questionnaire" },
-]
+
+[[concept.binding.source]]
+module = "household_questionnaire"
+column = "h_watsrc"
+group = "household_questionnaire"
 missing = [-9, -8, -5, -3]
-[concept.binding.codes]
+[concept.binding.source.codes]
 1 = "piped_in_dwelling"
 2 = "piped_on_site"
 3 = "public_tap"
@@ -557,11 +654,13 @@ missing = [-9, -8, -5, -3]
 
 [[concept.binding]]
 waves = [3, 4]
-sources = [
-  { module = "household_questionnaire", column = "h_watsrc", group = "household_questionnaire" },
-]
+
+[[concept.binding.source]]
+module = "household_questionnaire"
+column = "h_watsrc"
+group = "household_questionnaire"
 missing = [-9, -8, -5, -3]
-[concept.binding.codes]
+[concept.binding.source.codes]
 1 = "piped_in_dwelling"
 2 = "piped_on_site"
 3 = "public_tap"
@@ -574,3 +673,165 @@ missing = [-9, -8, -5, -3]
 10 = "well"
 11 = "spring"
 12 = "other"
+
+[[concept]]
+key = "age"
+title = "Age"
+entity = "person"
+kind = "number"
+unit = "years"
+
+[[concept.binding]]
+waves = [1, 2]
+min = 0
+max = 130
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "best_age_yrs"
+group = "individual_derived"
+missing = [-9, -8, -5, -3]
+
+[[concept.binding]]
+waves = [3, 4]
+min = 0
+max = 130
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "best_age_yrs"
+group = "individual_derived"
+missing = [-9, -3]
+
+[[concept]]
+key = "gender"
+title = "Gender"
+entity = "person"
+kind = "category"
+states = [
+  { key = "male", label = "Male" },
+  { key = "female", label = "Female" },
+]
+
+[[concept.binding]]
+waves = [1, 2]
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "best_gen"
+group = "individual_derived"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "male"
+2 = "female"
+
+[[concept.binding]]
+waves = [3]
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "best_gen"
+group = "individual_derived"
+missing = [-9, -3]
+[concept.binding.source.codes]
+1 = "male"
+2 = "female"
+
+[[concept.binding]]
+waves = [4]
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "best_gen"
+group = "individual_derived"
+missing = [-3, 999]
+[concept.binding.source.codes]
+1 = "male"
+2 = "female"
+
+[[concept]]
+key = "race"
+title = "Population group"
+entity = "person"
+kind = "category"
+note = "The survey's own population-group categories."
+states = [
+  { key = "african", label = "African" },
+  { key = "coloured", label = "Coloured" },
+  { key = "asian_indian", label = "Asian/Indian" },
+  { key = "white", label = "White" },
+  { key = "other", label = "Other" },
+]
+
+[[concept.binding]]
+waves = [1, 2, 3, 4]
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "best_race"
+group = "individual_derived"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "african"
+2 = "coloured"
+3 = "asian_indian"
+4 = "white"
+5 = "other"
+
+[[concept]]
+key = "interview_outcome"
+title = "Individual interview outcome"
+entity = "person"
+kind = "category"
+note = "From the wave 4 link file, which records every wave's outcome for each person."
+states = [
+  { key = "interviewed", label = "Successfully interviewed" },
+  { key = "refused_not_available", label = "Refused or not available" },
+  { key = "household_non_response", label = "Household-level non-response" },
+  { key = "not_located", label = "Not located" },
+  { key = "not_tracked", label = "Not tracked" },
+  { key = "household_deceased", label = "Whole household deceased" },
+  { key = "moved_outside_sa", label = "Moved outside South Africa" },
+  { key = "deceased_this_wave", label = "Deceased this wave" },
+  { key = "deceased_prior_wave", label = "Deceased in a prior wave" },
+  { key = "not_co_resident", label = "Not co-resident with any CSM" },
+]
+
+[[concept.binding]]
+waves = [1, 3, 4]
+
+[[concept.binding.source]]
+module = "link"
+column = "ind_outcome"
+group = "link"
+missing = []
+[concept.binding.source.codes]
+1 = "interviewed"
+2 = "refused_not_available"
+3 = "household_non_response"
+4 = "not_located"
+5 = "not_tracked"
+6 = "household_deceased"
+7 = "moved_outside_sa"
+8 = "deceased_this_wave"
+9 = "deceased_prior_wave"
+10 = "not_co_resident"
+
+[[concept.binding]]
+waves = [2]
+
+[[concept.binding.source]]
+module = "link"
+column = "ind_outcome"
+group = "link"
+missing = []
+[concept.binding.source.codes]
+1 = "interviewed"
+2 = "refused_not_available"
+3 = "household_non_response"
+4 = "not_located"
+5 = "not_tracked"
+6 = "household_deceased"
+7 = "moved_outside_sa"
+8 = "deceased_this_wave"
+9 = "deceased_prior_wave"

@@ -1,0 +1,42 @@
+.section {
+  margin-bottom: 36px;
+}
+.hint {
+  color: var(--muted);
+}
+.table {
+  width: 100%;
+  margin-bottom: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.table caption {
+  text-align: left;
+  color: var(--muted);
+  padding-bottom: 8px;
+}
+/* Row headers read as body text, not as the global column-header style. */
+.table tbody th {
+  background: transparent;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+  white-space: normal;
+}
+.number {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.share {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.absent {
+  color: var(--muted);
+  font-style: italic;
+}

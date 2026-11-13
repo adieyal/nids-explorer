@@ -1,0 +1,70 @@
+.heading {
+  max-width: 760px;
+  margin-bottom: 28px;
+}
+.meta {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+.key {
+  color: var(--muted);
+}
+.note {
+  margin-top: 12px;
+}
+.section {
+  margin-bottom: 36px;
+}
+.hint {
+  color: var(--muted);
+  max-width: 760px;
+}
+.states {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding: 0;
+  list-style: none;
+}
+.states li {
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--wash);
+}
+.states code {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+.binding {
+  padding: 18px 22px;
+  margin-bottom: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.binding h3 {
+  margin-top: 0;
+}
+.sources {
+  display: grid;
+  gap: 16px;
+  padding-left: 22px;
+}
+.source {
+  margin: 0 0 8px;
+}
+.codes {
+  width: auto;
+  min-width: 320px;
+}
+.codes caption {
+  text-align: left;
+  color: var(--muted);
+}
+.dropped dt {
+  font-weight: 600;
+}
+.dropped dd {
+  margin-left: 0;
+}

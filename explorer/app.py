@@ -16,7 +16,7 @@ from flask import Flask, Response, abort, request, url_for, g
 from werkzeug.exceptions import HTTPException
 
 from .data import Dataset, Filters, Module, Sort, LookupKind, PERSON_MODULES, HOUSEHOLD_MODULES
-from .domains import Domain, domain_cards
+from .modules.domains import Domain
 from .cohorts import EmploymentState, STATE_LABELS, baseline_description, cohort_history, trajectories, CohortHistory
 from .saved import CohortStore, SavedCohort, SavedSummary, STORE_PATH
 from .family import household_family, family_svg
@@ -25,6 +25,8 @@ from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, Stor
                        CohortData, VariablesData, SavedCohortsData, TrajectoryValues, FamilyTableBuilder,
                        field_values, indicator_values, story_snapshots, variable_id)
 from .layout import family_layout
+from .composition import build_concepts, build_distributions, build_domains, check_concepts, connect
+from .modules.concepts import ConceptNotFound
 
 PAGE_SIZE = 40
 
@@ -36,7 +38,13 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
     # opens its own connection, with its own temporary saved-cohort table.
     database = Dataset()
     finalize(app,database.close)
-    catalog=MetadataCatalog(database)
+    survey = connect()
+    finalize(app,survey.close)
+    concepts = build_concepts(survey)
+    check_concepts(concepts)
+    distributions = build_distributions(survey,concepts)
+    domains = build_domains(concepts,distributions)
+    catalog=MetadataCatalog(database,concepts,domains)
     catalog_json=app.json.dumps(catalog.data,separators=(',', ':'),sort_keys=True)
     metadata_version=hashlib.sha256(catalog_json.encode()).hexdigest()
     metadata_json='{"version":'+app.json.dumps(metadata_version)+','+catalog_json[1:]
@@ -231,12 +239,30 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
     @app.get('/lookup')
     def lookup() -> Response:
         current = filters()
-        identifier = positive_parameter('identifier')
-        if request.args.get('kind','person')=='person':
-            return redirect_page(person_url(identifier,current))
-        if request.args.get('kind')=='household':
+        try:
+            kind = LookupKind(request.args.get('kind','person'))
+        except ValueError:
+            abort(400,description='Choose person or household lookup.')
+        text = request.args.get('identifier','').strip()
+        if re.fullmatch(r'[0-9]{1,16}',text) is None:
+            abort(400,description=f'Enter a {kind.value} ID using digits only.')
+        identifier = int(text)
+        with dataset() as data:
+            if kind==LookupKind.PERSON:
+                if not data.has_person(identifier):
+                    abort(404,description=f'Person {identifier} is not in this dataset.')
+                return redirect_page(person_url(identifier,current))
+            if data.household(current.wave,identifier) is None:
+                abort(404,description=f'Household {identifier} was not found in wave {current.wave}.')
             return redirect_page(household_url(current.wave,identifier,current))
-        abort(400,description='Choose person or household lookup.')
+
+    @app.get('/concepts/<key>/coverage')
+    def concept_coverage(key: str) -> Response:
+        try:
+            coverage = distributions.coverage(key)
+        except ConceptNotFound:
+            abort(404,description=f'No curated concept is called {key!r}.')
+        return app.json.response(key=key,waves=coverage)
 
     @lru_cache(maxsize=4)
     def saved_history(baseline: Filters, members: tuple[int,...] | None) -> CohortHistory:
@@ -357,9 +383,11 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
                     context_hhid = roster_hhid
                 elif len(household_memberships)==1:
                     context_hhid = household_memberships[0][1]
-            cards=domain_cards(data,pid,current.wave,context_hhid,selected_domain)
+            saved=active_cohort()
+            cards=domains.cards(selected_domain,current.wave,pid=pid,hhid=context_hhid,
+                persons=frozenset(saved.members) if saved else None,cohort_name=saved.summary.name if saved else None)
             wire=PersonData(current,pid,history,household_memberships,selected,search,roster_hhid,exists,
-                field_values(fields),selected_domain,context_hhid,context_source,indicator_values(selected_domain,cards),cohort_back,navigation)
+                field_values(fields),selected_domain,context_hhid,context_source,indicator_values(selected_domain,cards,current.wave,catalog),cohort_back,navigation)
             return render_page('person',wire)
 
     @app.get('/people/<int:pid>/households')

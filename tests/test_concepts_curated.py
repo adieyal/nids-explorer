@@ -1,69 +1,116 @@
-"""The curated concepts file validates against the real dictionary and reproduces today's domain indicators."""
+"""The curated concepts file validates against the real dictionary, and its codes follow the dictionary's labels.
+
+Which sources, waves and ranges each concept uses is proven against the legacy domain cards by
+`tests/test_domain_cards_golden.py`.
+"""
 
 import unittest
 
-from explorer.composition import build_concepts
-from explorer.data import Dataset
-from explorer.domains import DOMAINS, Indicator, Measure, missing_label, source_variable
-from explorer.modules.concepts import Concept, Kind
+from explorer.composition import build_concepts, connect
+from explorer.modules.concepts import ConceptNotFound, Kind, MissingReason, SurveyModule
 
-WAVES = (1, 2, 3, 4)
+# Its labels say 'Refused/ Not Available', but refusal is an interview outcome here, not a missing answer.
+OUTCOME = 'interview_outcome'
+MISSING_WORDS = ('missing', 'refus', "don't know", 'not applicable', 'not asked', 'dead: no data')
+
+
+def missing_label(label: str) -> bool:
+    """The label wording the legacy domain cards used to recognise missing codes."""
+    folded = label.casefold().replace('\N{RIGHT SINGLE QUOTATION MARK}', "'")
+    return any(word in folded for word in MISSING_WORDS)
 
 
 class CuratedConceptTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.facade = build_concepts()
+        cls.connection = connect()
+        cls.facade = build_concepts(cls.connection)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.connection.close()
 
     def test_validates_without_errors_against_the_real_dictionary(self) -> None:
         report = self.facade.validate()
         self.assertEqual(report.errors, ())
         self.assertEqual(report.warnings, ())
 
-    def test_reproduces_every_domain_indicator(self) -> None:
-        indicators = [indicator for domain in DOMAINS.values() for indicator in domain.indicators]
-        concepts = {concept.title: concept for concept in self.facade.list_concepts()}
-        self.assertEqual(len(concepts), 16)
-        self.assertEqual(sorted(concepts), sorted(indicator.title for indicator in indicators))
-        with Dataset() as data:
-            for indicator in indicators:
-                concept = concepts[indicator.title]
-                with self.subTest(indicator.title):
-                    self.assertEqual(concept.kind.value, indicator.measure.value)
-                    self.assertEqual((concept.unit, concept.note), (indicator.unit, indicator.note))
-                    for wave in WAVES:
-                        self.assert_wave_matches(data, concept, indicator, wave)
+    def test_each_source_treats_exactly_its_missing_labelled_codes_as_missing(self) -> None:
+        concepts = self.facade.list_concepts()
+        self.assertEqual(len(concepts), 20)
+        for concept in concepts:
+            if concept.key == OUTCOME:
+                continue
+            for binding in concept.bindings:
+                for source in binding.sources:
+                    self.assertEqual(source.group, source.module)
+                    self.assertEqual(dict(source.dropped), {})
+                    for wave in binding.waves:
+                        with self.subTest(concept=concept.key, wave=wave, column=source.column):
+                            variable = self.facade.source_variable(wave, source)
+                            assert variable is not None
+                            labels = variable.codes
+                            missing = {code for code, label in labels.items() if missing_label(label)}
+                            self.assertEqual(source.missing, missing)
+                            if concept.kind is Kind.CATEGORY:
+                                usable = {code for code, label in labels.items() if code >= 0 and code not in missing}
+                                self.assertEqual(set(source.codes), usable)
+                                self.assertEqual((binding.minimum, binding.maximum), (None, None))
+                            else:
+                                self.assertEqual(dict(source.codes), {})
 
-    def assert_wave_matches(self, data: Dataset, concept: Concept, indicator: Indicator, wave: int) -> None:
-        present = [
-            (source, variable)
-            for source in indicator.sources
-            if (variable := source_variable(data, wave, source)) is not None
-        ]
-        bindings = [binding for binding in concept.bindings if wave in binding.waves]
-        if not present:
-            self.assertEqual(bindings, [], f'wave {wave} should not be collected')
-            return
-        (binding,) = bindings
+    def test_interview_outcome_maps_every_labelled_code_and_treats_none_as_missing(self) -> None:
+        concept = self.facade.get_concept(OUTCOME)
+        for binding in concept.bindings:
+            (source,) = binding.sources
+            self.assertEqual((source.module, source.column, source.missing), (SurveyModule.LINK, 'ind_outcome', set()))
+            for wave in binding.waves:
+                with self.subTest(wave=wave):
+                    variable = self.facade.source_variable(wave, source)
+                    assert variable is not None
+                    self.assertEqual(set(source.codes), set(variable.codes))
+
+    def test_seed_concepts_read_the_overview_filter_columns(self) -> None:
+        expected = {
+            'age': (SurveyModule.INDIVIDUAL_DERIVED, 'best_age_yrs'),
+            'gender': (SurveyModule.INDIVIDUAL_DERIVED, 'best_gen'),
+            'race': (SurveyModule.INDIVIDUAL_DERIVED, 'best_race'),
+            'employment_status': (SurveyModule.INDIVIDUAL_DERIVED, 'empl_stat'),
+            OUTCOME: (SurveyModule.LINK, 'ind_outcome'),
+            'household_residents': (SurveyModule.HOUSEHOLD_DERIVED, 'hhsizer'),
+            'household_income': (SurveyModule.HOUSEHOLD_DERIVED, 'hhincome'),
+        }
+        for key, column in expected.items():
+            with self.subTest(key):
+                self.assertEqual(self.facade.bound_waves(key), (1, 2, 3, 4))
+                for wave in range(1, 5):
+                    self.assertEqual([(s.module, s.column) for s in self.facade.plan(key, wave).sources], [column])
+        age = self.facade.plan('age', 3)
+        self.assertEqual((age.kind, age.minimum, age.maximum), (Kind.NUMBER, 0, 130))
+
+    def test_marital_status_reads_adult_then_proxy_answers_and_best_marstt_in_wave_4(self) -> None:
+        for wave in (1, 2, 3):
+            sources = self.facade.plan('marital_status', wave).sources
+            self.assertEqual(
+                [(s.module, s.column, s.group) for s in sources],
+                [
+                    (SurveyModule.ADULT, 'a_marstt', 'adult'),
+                    (SurveyModule.PROXY, 'p_marstt', 'proxy'),
+                ],
+            )
+        (source,) = self.facade.plan('marital_status', 4).sources
+        self.assertEqual(source.column, 'best_marstt')
+
+    def test_bound_waves_and_missing_reasons(self) -> None:
+        self.assertEqual(self.facade.bound_waves('net_worth'), (4,))
+        self.assertEqual(self.facade.bound_waves('weekly_work_hours'), (1, 2, 3, 4))
+        with self.assertRaises(ConceptNotFound):
+            self.facade.bound_waves('no_such_concept')
         self.assertEqual(
-            [(source.module, source.column) for source in binding.sources],
-            [(source.module.value, source.column) for source, _ in present],
-            f'wave {wave} sources',
+            self.facade.missing_reasons(),
+            {'not_collected', 'no_record', 'missing_code', 'out_of_range', 'unmapped'},
         )
-        self.assertEqual([source.group for source in binding.sources], [source.module for source in binding.sources])
-        labels = [{int(code): label for code, label in variable.codes.items()} for _, variable in present]
-        missing = {code for codes in labels for code, label in codes.items() if missing_label(label)}
-        self.assertEqual(binding.missing, missing, f'wave {wave} missing codes')
-        if indicator.measure is Measure.CATEGORY:
-            category = {
-                code for codes in labels for code, label in codes.items() if not missing_label(label) and code >= 0
-            }
-            self.assertEqual(set(binding.codes), category, f'wave {wave} category codes')
-            self.assertEqual(binding.dropped, {})
-            self.assertEqual((binding.minimum, binding.maximum), (None, None))
-        else:
-            self.assertEqual(concept.kind is Kind.CATEGORY, False)
-            self.assertEqual((binding.minimum, binding.maximum), (indicator.minimum, indicator.maximum))
+        self.assertEqual(self.facade.missing_reasons(), frozenset(MissingReason))
 
 
 if __name__ == '__main__':

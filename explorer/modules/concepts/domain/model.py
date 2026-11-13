@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import dataclass
 from enum import StrEnum
 
@@ -18,12 +18,56 @@ class Entity(StrEnum):
     HOUSEHOLD = 'household'
 
 
+class SurveyModule(StrEnum):
+    """Survey modules a concept can read; each holds at most one record per person or household and wave."""
+
+    INDIVIDUAL_DERIVED = 'individual_derived'
+    ADULT = 'adult'
+    CHILD = 'child'
+    PROXY = 'proxy'
+    LINK = 'link'
+    HOUSEHOLD_DERIVED = 'household_derived'
+    HOUSEHOLD_QUESTIONNAIRE = 'household_questionnaire'
+
+    @property
+    def entity(self) -> Entity:
+        household = (SurveyModule.HOUSEHOLD_DERIVED, SurveyModule.HOUSEHOLD_QUESTIONNAIRE)
+        return Entity.HOUSEHOLD if self in household else Entity.PERSON
+
+
 class MissingReason(StrEnum):
     NOT_COLLECTED = 'not_collected'
     NO_RECORD = 'no_record'
     MISSING_CODE = 'missing_code'
     OUT_OF_RANGE = 'out_of_range'
     UNMAPPED = 'unmapped'
+
+
+class FrozenMap[K, V](Mapping[K, V]):
+    """An immutable, hashable mapping, so definitions holding code maps are hashable values."""
+
+    __slots__ = ('_items',)
+
+    def __init__(self, items: Mapping[K, V] | Iterable[tuple[K, V]] = ()) -> None:
+        self._items: dict[K, V] = dict(items)
+
+    def __getitem__(self, key: K) -> V:
+        return self._items[key]
+
+    def __iter__(self) -> Iterator[K]:
+        return iter(self._items)
+
+    def __len__(self) -> int:
+        return len(self._items)
+
+    def __hash__(self) -> int:
+        return hash(frozenset(self._items.items()))
+
+    def __eq__(self, other: object) -> bool:
+        return isinstance(other, Mapping) and self._items == dict(other.items())
+
+    def __repr__(self) -> str:
+        return f'FrozenMap({self._items!r})'
 
 
 @dataclass(frozen=True)
@@ -34,11 +78,14 @@ class State:
 
 @dataclass(frozen=True)
 class Source:
-    """One survey column; values are compared only with others from the same `group`."""
+    """One survey column, with its own codes; values are compared only with others from the same `group`."""
 
-    module: str
+    module: SurveyModule
     column: str
     group: str
+    missing: frozenset[int]
+    codes: FrozenMap[int, str]
+    dropped: FrozenMap[int, str]
 
 
 @dataclass(frozen=True)
@@ -47,9 +94,6 @@ class Binding:
 
     waves: tuple[int, ...]
     sources: tuple[Source, ...]
-    missing: frozenset[int]
-    codes: Mapping[int, str]
-    dropped: Mapping[int, str]
     minimum: float | None
     maximum: float | None
 
@@ -71,6 +115,6 @@ class SourceVariable:
     """A column as the survey's variable dictionary describes it in one wave."""
 
     wave: int
-    module: str
+    module: SurveyModule
     column: str
     codes: Mapping[int, str]

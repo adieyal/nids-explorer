@@ -4,7 +4,10 @@ from pathlib import Path
 import tempfile
 import unittest
 
+from unittest import mock
+
 from explorer.app import create_app
+from explorer.composition import CONCEPTS_FILE, build_concepts, connect
 from explorer.data import Dataset, Filters, Module
 
 
@@ -153,3 +156,106 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(exported.status_code, 200)
         self.assertIn('text/csv', exported.content_type)
         self.assertIn('pid', exported.data.decode())
+
+
+class ConceptEndpointTests(unittest.TestCase):
+    """Curated concepts in the versioned catalogue, concept coverage, and lookup errors."""
+
+    @classmethod
+    def setUpClass(cls) -> None:
+        cls.directory = tempfile.TemporaryDirectory()
+        cls.app = create_app(Path(cls.directory.name) / 'cohorts.sqlite')
+        cls.client = cls.app.test_client()
+        manifest = cls.client.get('/metadata').get_json()
+        cls.version = manifest['version']
+        cls.metadata = cls.client.get(manifest['url']).get_json()
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.directory.cleanup()
+
+    def test_catalogue_lists_curated_concepts_in_the_contract_shape(self) -> None:
+        concepts = self.metadata['concepts']
+        self.assertEqual(len(concepts), 20)
+        for concept in concepts:
+            with self.subTest(concept['key']):
+                self.assertEqual(set(concept), {'key','title','entity','kind','unit','note','states','waves','bindings'})
+                self.assertTrue(all(set(state) == {'key','label'} for state in concept['states']))
+                self.assertEqual(concept['waves'], sorted(wave for binding in concept['bindings'] for wave in binding['waves']))
+                for binding in concept['bindings']:
+                    self.assertEqual(set(binding), {'waves','minimum','maximum','sources'})
+                    for source in binding['sources']:
+                        self.assertEqual(set(source), {'module','column','group','codes','missing','dropped'})
+        marital = next(concept for concept in concepts if concept['key'] == 'marital_status')
+        codes = {'1':'married','2':'living_with_partner','3':'widowed','4':'divorced_separated','5':'never_married'}
+        self.assertEqual(marital, {
+            'key':'marital_status','title':'Marital status','entity':'person','kind':'category','unit':'','note':'',
+            'states':[{'key':'married','label':'Married'},{'key':'living_with_partner','label':'Living with partner'},
+                      {'key':'widowed','label':'Widowed'},{'key':'divorced_separated','label':'Divorced or separated'},
+                      {'key':'never_married','label':'Never married'}],
+            'waves':[1,2,3,4],
+            'bindings':[
+                {'waves':[1,2,3],'minimum':None,'maximum':None,'sources':[
+                    {'module':'adult','column':'a_marstt','group':'adult','codes':codes,'missing':[-9,-8,-5,-3],'dropped':{}},
+                    {'module':'proxy','column':'p_marstt','group':'proxy','codes':codes,'missing':[-9,-8,-5,-3],'dropped':{}}]},
+                {'waves':[4],'minimum':None,'maximum':None,'sources':[
+                    {'module':'individual_derived','column':'best_marstt','group':'individual_derived','codes':codes,
+                     'missing':[-9],'dropped':{}}]}]})
+        age = next(concept for concept in concepts if concept['key'] == 'age')
+        self.assertEqual((age['kind'], age['unit'], age['states']), ('number', 'years', []))
+        self.assertEqual({(binding['minimum'], binding['maximum']) for binding in age['bindings']}, {(0, 130)})
+
+    def test_catalogue_version_changes_with_the_curated_concepts(self) -> None:
+        # Gender is in no domain, so only its catalogue concept entry can carry this change.
+        original = '{ key = "male", label = "Male" }'
+        text = CONCEPTS_FILE.read_text(encoding='utf-8')
+        self.assertEqual(text.count(original), 1)
+        edited = Path(self.directory.name) / 'concepts.toml'
+        edited.write_text(text.replace(original, '{ key = "male", label = "Men" }'), encoding='utf-8')
+        with mock.patch('explorer.app.build_concepts', lambda connection: build_concepts(connection, edited)):
+            other = create_app(Path(self.directory.name) / 'other.sqlite').test_client()
+        manifest = other.get('/metadata').get_json()
+        self.assertNotEqual(manifest['version'], self.version)
+        gender = next(concept for concept in other.get(manifest['url']).get_json()['concepts'] if concept['key'] == 'gender')
+        self.assertEqual(gender['states'][0], {'key':'male','label':'Men'})
+
+    def test_coverage_counts_each_bound_wave(self) -> None:
+        response = self.client.get('/concepts/marital_status/coverage')
+        self.assertEqual(response.status_code, 200)
+        payload = response.get_json()
+        self.assertEqual((payload['key'], [entry['wave'] for entry in payload['waves']]), ('marital_status', [1,2,3,4]))
+        wave2 = payload['waves'][1]
+        connection = connect()
+        self.addCleanup(connection.close)
+        rows = connection.execute("""SELECT code, count(*) FROM (
+                SELECT a_marstt AS code FROM adult WHERE wave = 2 UNION ALL SELECT p_marstt FROM proxy WHERE wave = 2)
+            GROUP BY ALL""").fetchall()
+        counts = {code: count for code, count in rows}
+        states = {'married':1,'living_with_partner':2,'widowed':3,'divorced_separated':4,'never_married':5}
+        self.assertEqual(wave2['states'], {state: counts.get(code, 0) for state, code in states.items()})
+        self.assertEqual(wave2['observed'], sum(wave2['states'].values()))
+        self.assertEqual(wave2['missing'], {'missing_code': sum(counts.values()) - wave2['observed']})
+        net_worth = self.client.get('/concepts/net_worth/coverage').get_json()['waves']
+        self.assertEqual([(entry['wave'], entry['states']) for entry in net_worth], [(4, None)])
+
+    def test_coverage_of_an_unknown_concept_is_a_json_404(self) -> None:
+        response = self.client.get('/concepts/no_such_concept/coverage')
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.get_json(), {'error': {'status': 404, 'message': "No curated concept is called 'no_such_concept'."}})
+
+    def test_lookup_rejects_absent_records_and_non_numeric_ids_readably(self) -> None:
+        cases = {
+            '/lookup?kind=person&identifier=999999999&wave=2': (404, 'Person 999999999 is not in this dataset.'),
+            '/lookup?kind=household&identifier=1&wave=2': (404, 'Household 1 was not found in wave 2.'),
+            '/lookup?kind=person&identifier=abc': (400, 'Enter a person ID using digits only.'),
+            '/lookup?kind=household&identifier=12a': (400, 'Enter a household ID using digits only.'),
+            '/lookup?kind=person&identifier=': (400, 'Enter a person ID using digits only.'),
+            '/lookup?kind=family&identifier=1': (400, 'Choose person or household lookup.'),
+        }
+        for url, (status, message) in cases.items():
+            with self.subTest(url):
+                response = self.client.get(url, headers=JSON)
+                self.assertEqual(response.status_code, status)
+                self.assertEqual(response.get_json(), {'error': {'status': status, 'message': message}})
+        found = self.client.get('/lookup?kind=household&identifier=101028&wave=1', headers=JSON)
+        self.assertIn('/households/1/101028', found.get_json()['redirect'])
