@@ -317,53 +317,6 @@ tbody tr:hover {
 .empty .button {
   margin-top: 15px;
 }
-.timeline {
-  display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 13px;
-  margin: 26px 0 38px;
-}
-.wave-card {
-  padding: 23px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  color: var(--ink);
-  text-decoration: none;
-  display: flex;
-  flex-direction: column;
-  gap: 13px;
-  min-width: 0;
-}
-.wave-card .eyebrow {
-  margin-bottom: 0;
-  color: var(--muted);
-}
-.wave-card > strong {
-  font-size: 1.3rem;
-  font-weight: 550;
-  line-height: 1.3;
-}
-.wave-card > span:not(.eyebrow) {
-  font-size: 0.76rem;
-}
-.wave-card small {
-  color: var(--muted);
-  font-size: var(--text-xs);
-  margin-top: auto;
-  padding-top: 5px;
-}
-.wave-card.selected {
-  border-color: var(--accent);
-  box-shadow: inset 0 3px 0 var(--accent);
-  background: #eef4ed;
-}
-.wave-card.selected .eyebrow {
-  color: var(--accent);
-}
-.wave-status {
-  font-weight: 600;
-}
 .detail-stats {
   margin-bottom: 20px;
 }
@@ -379,40 +332,6 @@ tbody tr:hover {
 .family-strip .muted {
   flex-basis: 100%;
   font-size: var(--text-xs);
-}
-.membership-cards {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-}
-.membership-card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  text-decoration: none;
-  min-width: 255px;
-  max-width: 100%;
-}
-.membership-card:hover {
-  border-color: var(--accent);
-}
-.membership-card .eyebrow {
-  margin-bottom: 0;
-}
-.membership-card strong {
-  font-size: 1.05rem;
-}
-.membership-card > span:not(.eyebrow) {
-  font-size: 0.78rem;
-  color: var(--ink);
-}
-.membership-card small {
-  font-size: var(--text-xs);
-  color: var(--muted);
 }
 .source-section {
   margin-top: 45px;
@@ -553,9 +472,6 @@ tbody tr:hover {
   font-size: 2.7rem;
 }
 @media (max-width: 1050px) {
-  .timeline {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .transition-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -618,28 +534,8 @@ tbody tr:hover {
   .section-heading > a {
     font-size: 0.77rem;
   }
-  .timeline {
-    gap: 10px;
-  }
-  .wave-card {
-    padding: 17px;
-    gap: 11px;
-  }
-  .wave-card > strong {
-    font-size: 1.12rem;
-  }
-  .wave-card > span:not(.eyebrow) {
-    font-size: 0.78rem;
-  }
-  .wave-card small {
-    font-size: var(--text-xs);
-  }
   .transition-grid {
     grid-template-columns: 1fr;
-  }
-  .membership-card {
-    width: 100%;
-    min-width: 0;
   }
   .segmented {
     max-width: 100%;
@@ -734,12 +630,6 @@ tbody tr:hover {
   color: var(--muted);
   max-width: 105ch;
   margin-bottom: 24px;
-}
-.indicator-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 20px;
-  align-items: start;
 }
 .indicator-card {
   background: var(--surface);
@@ -966,15 +856,7 @@ tbody tr:hover {
 .domain-section {
   scroll-margin-top: 20px;
 }
-@media (max-width: 1050px) {
-  .indicator-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
 @media (max-width: 650px) {
-  .indicator-grid {
-    grid-template-columns: 1fr;
-  }
   .indicator-card {
     padding: 23px;
   }

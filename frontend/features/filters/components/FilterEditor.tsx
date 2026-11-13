@@ -101,6 +101,8 @@ const toggled = (values: string[], value: string, on: boolean) =>
 // Edits one filter. Every complete change is committed at once (bounds after a
 // pause in typing); an incomplete one is explained and not committed. `text`
 // is the filter's current URL form, undefined for a filter not yet added.
+// `onDone` adds a "Done" button; inside a chip editor, whose own "Done" closes
+// the chip, it is left out.
 export function FilterEditor({
   concept,
   text,
@@ -112,7 +114,7 @@ export function FilterEditor({
   text: string | undefined;
   filter: Filter | null;
   onCommit: (text: string) => void;
-  onDone: () => void;
+  onDone?: () => void;
 }) {
   const [draft, setDraft] = useState(() => draftFrom(filter)),
     committed = useRef(text),
@@ -320,9 +322,11 @@ export function FilterEditor({
           {text === undefined ? " The filter is added once it is complete." : ""}
         </p>
       )}
-      <button type="button" className={styles.done} onClick={onDone}>
-        Done
-      </button>
+      {onDone && (
+        <button type="button" className={styles.done} onClick={onDone}>
+          Done
+        </button>
+      )}
     </div>
   );
 }
