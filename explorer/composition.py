@@ -14,6 +14,7 @@ from explorer.modules.domains import DomainsFacade
 from explorer.modules.households import HouseholdsFacade
 from explorer.modules.rules import RulesFacade
 from explorer.modules.trajectories import TrajectoriesFacade
+from explorer.modules.views import ViewsFacade
 from explorer.persistence.duckdb.concepts.raw_variables import DuckDbRawVariables
 from explorer.persistence.duckdb.concepts.values import DuckDbConceptValues
 from explorer.persistence.duckdb.concepts.variable_catalogue import DuckDbVariableCatalogue
@@ -23,6 +24,7 @@ from explorer.persistence.duckdb.rules.matching import DuckDbPeopleMatcher
 from explorer.persistence.duckdb.trajectories.reader import DuckDbTrajectoryReader
 from explorer.persistence.files.concepts import TomlConceptRepository
 from explorer.persistence.sqlite.domains import SqliteDomainStore
+from explorer.persistence.sqlite.views import SqliteViewStore
 
 CONCEPTS_FILE = Path(__file__).with_name('concepts.toml')
 logger = logging.getLogger(__name__)
@@ -61,6 +63,11 @@ def build_rules(connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade)
 
 def build_trajectories(connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade) -> TrajectoriesFacade:
     return TrajectoriesFacade.from_ports(reader=DuckDbTrajectoryReader(connection), concepts=concepts)
+
+
+def build_views(concepts: ConceptsFacade, store_path: Path) -> ViewsFacade:
+    """Saved views are kept in the sqlite user store at `store_path`."""
+    return ViewsFacade.from_ports(store=SqliteViewStore(store_path), concepts=concepts)
 
 
 def check_concepts(concepts: ConceptsFacade) -> None:

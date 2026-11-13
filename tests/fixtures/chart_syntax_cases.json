@@ -1,0 +1,23 @@
+{
+  "valid": [
+    {"text": "age", "concept": "age", "by": null},
+    {"text": "employment_status:by=gender", "concept": "employment_status", "by": "gender"},
+    {"text": "adult.a_marstt", "concept": "adult.a_marstt", "by": null},
+    {"text": "household_income:by=adult.a_marstt", "concept": "household_income", "by": "adult.a_marstt"},
+    {"text": "age:by=a=b", "concept": "age", "by": "a=b"},
+    {"text": "age:by=by=", "concept": "age", "by": "by="}
+  ],
+  "invalid": [
+    "",
+    ":",
+    ":by=gender",
+    "age:",
+    "age:by",
+    "age:by=",
+    "age:gender",
+    "age:split=gender",
+    "age::by=gender",
+    "age:by=gender:",
+    "a:by=b:by=c"
+  ]
+}

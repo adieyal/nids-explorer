@@ -25,7 +25,8 @@ from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, Stor
                        PredicateData, WireIndicatorCard, concept_detail, domain_indicators, field_values, indicator_metadata, indicator_values,
                        story_snapshots, variable_id)
 from .layout import household_layout
-from .composition import build_concepts, build_distributions, build_domains, build_households, build_rules, check_concepts, connect
+from .composition import build_concepts, build_distributions, build_domains, build_households, build_rules, build_views, check_concepts, connect
+from .views_routes import view_routes
 from .modules.concepts import ConceptNotFound, Entity, Kind, Provenance
 from .modules.distributions import Category, Crosstab, Distribution
 from .modules.rules import And, FilterSyntaxError, InRange, Issue, RulesFacade
@@ -103,6 +104,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     domains = build_domains(concepts,distributions,store_path)
     rules = build_rules(survey,concepts)
     households = build_households(survey)
+    app.register_blueprint(view_routes(build_views(concepts,store_path)))
     catalog=MetadataCatalog(database,concepts,domains)
     catalog_json=app.json.dumps(catalog.data,separators=(',', ':'),sort_keys=True)
     metadata_version=hashlib.sha256(catalog_json.encode()).hexdigest()
