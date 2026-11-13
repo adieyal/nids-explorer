@@ -33,6 +33,7 @@ import {
 import { loadSession, searchOf, viewError } from "@/lib/page";
 import { readCatalogue } from "@/lib/protocol";
 import {
+  Button,
   Chip,
   Disclosure,
   EmptyState,
@@ -65,6 +66,13 @@ const attempt = <T,>(promise: Promise<T>): Promise<T | Problem> =>
   promise.catch((error: unknown) => viewError(error));
 const failed = (value: unknown): value is Problem =>
   typeof value === "object" && value !== null && "message" in value && "issues" in value;
+
+// The cohort editor's URL for the baseline: its wave and applied filters.
+function saveQuery(wave: number, filters: readonly string[]) {
+  const query = new URLSearchParams({ wave: String(wave) });
+  for (const text of filters) query.append("f", text);
+  return query;
+}
 
 // Cohort over time: the baseline cohort followed across the four waves for one
 // concept, as Flows (default), a transition Matrix or Individuals. Everything
@@ -139,9 +147,18 @@ export default async function CohortPage({ searchParams }: Props) {
         }
         actions={
           data && data.size > 0 ? (
-            <a className={styles.export} href={exportHref(search)} download>
-              Export history (CSV)
-            </a>
+            <>
+              {/* A selection within a cohort is a set intersection, not a
+                  rule, so it is saved only over the entire dataset. */}
+              {!session.active_cohort && !search.get("cohort") && (
+                <Button href={`/cohorts/new?${saveQuery(data.baseline_wave, data.filters)}`}>
+                  Save cohort
+                </Button>
+              )}
+              <a className={styles.export} href={exportHref(search)} download>
+                Export history (CSV)
+              </a>
+            </>
           ) : undefined
         }
         toolbar={

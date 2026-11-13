@@ -1,0 +1,311 @@
+/* The saved-cohort pages: list, detail, editor and the repair panel. */
+.hint,
+.muted {
+  color: var(--ink-2);
+}
+.hint {
+  margin: 0;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* Tables */
+.scroll {
+  min-width: 0;
+  overflow-x: auto;
+  max-width: 100%;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-variant-numeric: tabular-nums;
+}
+.table caption {
+  padding-bottom: var(--space-2);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  text-align: left;
+}
+.table :where(th, td) {
+  height: 36px;
+  padding: 4px var(--space-2);
+  border-bottom: 1px solid var(--line);
+  min-width: 0;
+  background: none;
+  vertical-align: middle;
+  text-align: left;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  white-space: nowrap;
+}
+.table thead th {
+  color: var(--ink-2);
+  font-weight: var(--weight-medium);
+}
+.table tbody th {
+  font-weight: var(--weight-medium);
+}
+.table a:not([class]) {
+  color: var(--ink);
+}
+.table .number {
+  text-align: right;
+}
+/* The cohort list stacks each row below 600 px (design audit §3.3). */
+@media (max-width: 600px) {
+  .stack thead {
+    display: none;
+  }
+  .stack tr {
+    display: grid;
+    gap: var(--space-1);
+    padding: var(--space-3) 0;
+    border-bottom: 1px solid var(--line);
+  }
+  .stack :where(th, td) {
+    display: block;
+    height: auto;
+    padding: 0;
+    border: 0;
+    white-space: normal;
+  }
+  .stack .number {
+    text-align: left;
+  }
+}
+.badge,
+.badgeQuiet {
+  display: inline-block;
+  margin-left: var(--space-2);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-medium);
+}
+.badge {
+  background: color-mix(in srgb, var(--danger) 12%, transparent);
+  color: var(--danger);
+}
+.badgeQuiet {
+  background: var(--wash);
+  color: var(--ink-2);
+}
+.rowActions,
+.menu,
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+.actions {
+  gap: var(--space-2);
+}
+.pages {
+  display: flex;
+  gap: var(--space-4);
+  align-items: center;
+  padding-top: var(--space-3);
+  font-size: var(--text-sm);
+  color: var(--ink-2);
+}
+
+/* Forms */
+.sheetForm,
+.saveForm {
+  display: grid;
+  gap: var(--space-4);
+}
+.sheetForm p {
+  margin: 0;
+  color: var(--ink-2);
+}
+.combine {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11rem, 1fr));
+  gap: var(--space-3);
+  align-items: end;
+}
+.combine > :last-child {
+  grid-column: 1 / -1;
+}
+.combineSubmit {
+  padding-bottom: 2px;
+}
+.restore {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+}
+.kinds {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.kinds legend {
+  margin-bottom: var(--space-1);
+  font-weight: var(--weight-medium);
+  font-size: var(--text-sm);
+}
+.kinds label {
+  display: flex;
+  flex-direction: row;
+  font-weight: var(--weight-regular);
+  gap: var(--space-2);
+  align-items: baseline;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.kinds input {
+  flex: none;
+  width: auto;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--accent);
+}
+.failed,
+.stale {
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.failed {
+  border-left: 3px solid var(--danger);
+  background: color-mix(in srgb, var(--danger) 8%, transparent);
+}
+.stale {
+  border-left: 3px solid var(--accent);
+  background: var(--accent-wash);
+}
+.failed p,
+.stale p {
+  margin: 0;
+}
+.failed ul,
+.stale ul {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-4);
+}
+
+/* Editor */
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(16rem, 2fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+.editor > :only-child {
+  grid-column: 1 / -1;
+  max-width: 36rem;
+}
+.count {
+  margin: var(--space-4) 0 0;
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 900px) {
+  .editor {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Detail */
+.detail {
+  display: grid;
+  gap: var(--space-4);
+}
+.detail section > :where(p, ul, div) + :where(p, ul, div) {
+  margin-top: var(--space-3);
+}
+.warnings {
+  margin: 0;
+  padding-left: var(--space-4);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.versions {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.versions > li {
+  display: grid;
+  gap: var(--space-2);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--line);
+}
+.versions > li:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+.versionHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  align-items: center;
+  font-size: var(--text-sm);
+}
+.operands {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-5);
+}
+
+/* Repair panel */
+.problem {
+  display: grid;
+  gap: var(--space-3);
+  max-width: var(--measure);
+  padding: var(--space-5);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--danger);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.problem h2,
+.problem p {
+  margin: 0;
+}
+.problem h2 {
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+}
+.issues {
+  margin: 0;
+  padding-left: var(--space-4);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.editor > .problem {
+  grid-column: 1 / -1;
+}
+/* Words a stacked row needs that the table's headings otherwise give. */
+.unit {
+  display: none;
+}
+@media (max-width: 600px) {
+  .unit {
+    display: inline;
+    color: var(--ink-2);
+  }
+}

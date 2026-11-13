@@ -42,7 +42,7 @@ const navigation = [
   },
   {
     group: "Saved",
-    links: [{ path: "/saved-cohorts", label: "Saved cohorts", cohortParams: false }],
+    links: [{ path: "/cohorts", label: "Saved cohorts", cohortParams: false }],
   },
 ];
 
