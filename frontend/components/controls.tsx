@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { searchSuggestions } from "@/lib/protocol";
 import type { CSSProperties, FormEvent, MouseEvent, ReactNode } from "react";
-import { useRouter, usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "@/features/shell";
 import {
@@ -355,16 +355,16 @@ export function SourceFields({
   );
 }
 // `params` carries the selection's `f=` filters, sent with the legacy filters.
+// Saving sets the new cohort's cookie and returns its page, which renders
+// again with the shell, so the shell lists the new cohort.
 export function SaveCohort({
   filters,
   params,
-  onSaved,
 }: {
   filters: Filters;
   params: URLSearchParams;
-  onSaved: () => void;
 }) {
-  const router = useRouter();
+  const navigate = useNavigate();
   const [error, setError] = useState(""),
     [saving, setSaving] = useState(false);
   async function submit(event: FormEvent<HTMLFormElement>) {
@@ -376,8 +376,7 @@ export function SaveCohort({
       for (const [key, value] of filterQuery(filters)) form.set(key, value);
       for (const text of params.getAll("f")) form.append("f", text);
       const target = await mutate("/saved-cohorts", form);
-      onSaved();
-      router.push(target);
+      navigate(target, { refresh: true });
     } catch (error) {
       setError(
         error instanceof Error ? error.message : "Could not save cohort.",

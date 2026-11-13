@@ -59,13 +59,6 @@ const noUseClientInRoutes = {
   },
 };
 
-// Legacy exemption: these route files still render a client component tree
-// directly and keep their "use client" directive. Each moves to a Server
-// Component page with client leaves in a later phase; delete its line here when
-// it does. Nothing new joins this list. "[" and "]" are escaped because the
-// entries are globs.
-const legacyClientRoutes = ["app/cohort/page.tsx"];
-
 export default tseslint.config(
   { ignores: [".next/**", "node_modules/**", "next-env.d.ts"] },
   {
@@ -76,10 +69,6 @@ export default tseslint.config(
     files: ["app/**/page.tsx", "app/**/layout.tsx"],
     plugins: { local: { rules: { "no-use-client": noUseClientInRoutes } } },
     rules: { "local/no-use-client": "error" },
-  },
-  {
-    files: legacyClientRoutes,
-    rules: { "local/no-use-client": "off" },
   },
   {
     files: ["app/**/*.{ts,tsx}"],

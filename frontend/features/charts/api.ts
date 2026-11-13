@@ -1,12 +1,12 @@
 import { z } from "zod";
-import { jsonRequest, missingReasonSchema } from "@/lib/api";
-import type { ChartSpec } from "./params";
+import { missingReasonSchema } from "@/lib/api";
+import { BackendError, backendJson } from "@/lib/backend";
+import { chartTexts, parseChart, type ChartSpec } from "./params";
 
 // `/distribution`: one concept's bars or buckets over the selection, or a
-// crosstab against a second concept. Charts are fetched in the browser
-// through the /api rewrite, like the rest of the overview, so the saved-cohort
-// cookie applies. Every `filters` list is the complete `f=` list of its
-// drill-down.
+// crosstab against a second concept. Charts are fetched on the server with the
+// browser's cookie, so the saved cohort applies. Every `filters` list is the
+// complete `f=` list of its drill-down.
 
 const count = z.number().int().nonnegative();
 const percent = z.number().nullable();
@@ -72,20 +72,57 @@ export type Crosstab = z.infer<typeof crosstabSchema>;
 export type ChartData =
   | { kind: "distribution"; data: Distribution }
   | { kind: "crosstab"; data: Crosstab };
+// A chart, or why it could not be loaded.
+export type ChartResult = { chart: ChartData } | { error: string };
 
-// The chart over `selection` (its `wave` and `f=` parameters).
-export async function fetchChart(
+// The chart over `selection` (its `wave` and filter parameters).
+async function fetchChart(
   selection: URLSearchParams,
   chart: ChartSpec,
-  signal: AbortSignal,
+  cookie: string,
 ): Promise<ChartData> {
   const query = new URLSearchParams(selection);
   query.set("concept", chart.concept);
   if (chart.by) query.set("by", chart.by);
-  const body = await jsonRequest(`/api/distribution?${query.toString()}`, {
-    signal,
-  });
+  const path = `/distribution?${query.toString()}`,
+    init = { cache: "no-store" } as const;
   return chart.by
-    ? { kind: "crosstab", data: crosstabSchema.parse(body) }
-    : { kind: "distribution", data: distributionSchema.parse(body) };
+    ? { kind: "crosstab", data: await backendJson(path, crosstabSchema, init, cookie) }
+    : {
+        kind: "distribution",
+        data: await backendJson(path, distributionSchema, init, cookie),
+      };
+}
+
+// The chart `text` (a `c=` parameter) over `selection`; an API error is the
+// result rather than thrown, so one failed chart leaves the others.
+export async function loadChart(
+  selection: URLSearchParams,
+  text: string,
+  cookie: string,
+): Promise<ChartResult> {
+  const chart = parseChart(text);
+  if (!chart) return { error: `“${text}” is not a chart.` };
+  try {
+    return { chart: await fetchChart(selection, chart, cookie) };
+  } catch (error) {
+    if (error instanceof BackendError) return { error: error.message };
+    throw error;
+  }
+}
+
+// Every chart the overview URL `search` lists, fetched in parallel over the
+// URL's selection (its wave and filters), keyed by `c=` text.
+export async function loadCharts(
+  search: URLSearchParams,
+  cookie: string,
+): Promise<Record<string, ChartResult>> {
+  const selection = new URLSearchParams(search);
+  for (const name of ["c", "add", "page", "sort", "concept", "by"])
+    selection.delete(name);
+  const texts = [...new Set(chartTexts(search))].filter(parseChart);
+  const results = await Promise.all(
+    texts.map((text) => loadChart(selection, text, cookie)),
+  );
+  return Object.fromEntries(texts.map((text, index) => [text, results[index]]));
 }

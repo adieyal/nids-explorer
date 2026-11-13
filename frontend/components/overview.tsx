@@ -1,16 +1,10 @@
-"use client";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { ChartGrid } from "@/features/charts";
-import {
-  ADD_FILTER,
-  FilterChips,
-  selectionQuery,
-  type FilterConcept,
-} from "@/features/filters";
+import { Suspense } from "react";
+import { ChartGrid, type ChartResult } from "@/features/charts";
+import { FilterChips, selectionQuery, type FilterConcept } from "@/features/filters";
 import { ShellSidebar } from "@/features/shell";
-import { href, type View } from "@/lib/api";
-import { ExplorerPage, type ViewStatus } from "./explorer";
+import { href, type Issue, type View } from "@/lib/api";
+import { ErrorState, Skeleton } from "@/ui";
 import styles from "./overview.module.css";
 import {
   number,
@@ -20,38 +14,77 @@ import {
   SaveCohort,
   Stats,
 } from "./ui";
-// The overview route's client part: loads the view for the URL and renders it.
-// `concepts` come from the server-side catalogue, for the filter chips.
-export function OverviewView({ concepts }: { concepts: FilterConcept[] }) {
+// The overview, rendered on the server. `search` is the page URL's query,
+// `concepts` the curated concepts (for the filter chips) and `charts` the
+// server's charts, which stream in after the view. When the API rejects the
+// URL's filters, `problem` replaces the view; the filter chips stay mounted in
+// the same place, so an open filter editor survives to correct them.
+export function Overview({
+  view,
+  problem,
+  concepts,
+  search,
+  charts,
+}: {
+  view: View<"overview"> | null;
+  problem: { message: string; issues: string[]; filterIssues: Issue[] } | null;
+  concepts: FilterConcept[];
+  search: URLSearchParams;
+  charts: Promise<Record<string, ChartResult>>;
+}) {
+  const wave = view?.data.filters.wave ?? Number(search.get("wave") ?? 4);
   return (
-    // Charts (`c=`) are fetched by each chart, not with the overview; `add=`
-    // only opens the filter editor. Neither changes the selection.
-    <ExplorerPage page="overview" localParams={["c", ADD_FILTER]}>
-
-      {(view, refresh, status) => (
-        <Overview
+    <>
+      <ShellSidebar>
+        <section className={styles.filters}>
+          <h2>Define your cohort</h2>
+          <QueryForm className={styles.form} values={{ wave }}>
+            <label>
+              Viewed wave
+              <select name="wave" defaultValue={wave}>
+                {[1, 2, 3, 4].map((w) => (
+                  <option key={w}>{w}</option>
+                ))}
+              </select>
+            </label>
+          </QueryForm>
+          <FilterChips
+            concepts={concepts}
+            predicate={view?.data.predicate}
+            current={view !== null}
+            issues={problem?.filterIssues ?? []}
+          />
+        </section>
+      </ShellSidebar>
+      {view ? (
+        <OverviewBody
           view={view}
-          onSaved={refresh}
-          status={status}
           concepts={concepts}
+          search={search}
+          charts={charts}
+        />
+      ) : (
+        <ErrorState
+          title="These filters could not be applied"
+          message={problem?.message ?? ""}
+          issues={problem?.issues}
         />
       )}
-    </ExplorerPage>
+    </>
   );
 }
-function Overview({
+function OverviewBody({
   view,
-  onSaved,
-  status,
   concepts,
+  search,
+  charts,
 }: {
   view: View<"overview">;
-  onSaved: () => void;
-  status: ViewStatus;
   concepts: FilterConcept[];
+  search: URLSearchParams;
+  charts: Promise<Record<string, ChartResult>>;
 }) {
-  const search = useSearchParams(),
-    { data, meta } = view,
+  const { data, meta } = view,
     { filters, summary } = data,
     params = selectionQuery(filters.wave, search);
   return (
@@ -59,7 +92,6 @@ function Overview({
       <div className={styles.titleRow}>
         <h1>People, households, and the years between</h1>
         <Link
-          prefetch={false}
           className="button secondary"
           href={href("/people/314585", params)}
         >
@@ -83,28 +115,7 @@ function Overview({
           </QueryLink>
         ))}
       </div>
-      <ShellSidebar>
-        <section className={styles.filters}>
-          <h2>Define your cohort</h2>
-          <QueryForm className={styles.form} values={{ wave: filters.wave }}>
-            <label>
-              Viewed wave
-              <select name="wave" defaultValue={filters.wave}>
-                {[1, 2, 3, 4].map((w) => (
-                  <option key={w}>{w}</option>
-                ))}
-              </select>
-            </label>
-          </QueryForm>
-          <FilterChips
-            concepts={concepts}
-            predicate={data.predicate}
-            current={status.current}
-            issues={status.issues}
-          />
-        </section>
-      </ShellSidebar>
-      <SaveCohort filters={filters} params={params} onSaved={onSaved} />
+      <SaveCohort filters={filters} params={params} />
       <Stats
         items={[
           ["Selected people", number(summary.total)],
@@ -121,19 +132,18 @@ function Overview({
             {filters.wave} and see them in all four waves.
           </p>
         </div>
-        <Link
-          prefetch={false}
-          className="button"
-          href={href("/cohort", params)}
-        >
+        <Link className="button" href={href("/cohort", params)}>
           Follow this cohort
         </Link>
       </section>
-      <ChartGrid
-        concepts={concepts}
-        wave={filters.wave}
-        filters={data.predicate.filters}
-      />
+      <Suspense fallback={<Skeleton shape="chart" />}>
+        <ChartGrid
+          concepts={concepts}
+          wave={filters.wave}
+          filters={data.predicate.filters}
+          charts={charts}
+        />
+      </Suspense>
       <section>
         <div className="section-heading">
           <h2>People in this cohort</h2>
@@ -166,6 +176,7 @@ function Overview({
                 <th>Household</th>
               </tr>
             </thead>
+            {/* Row links stay unprefetched: two per row would each prefetch. */}
             <tbody>
               {data.people.map((person) => (
                 <tr key={person.pid}>
