@@ -2,7 +2,7 @@
 // The legacy components' interactive parts: URL-driven links and forms, the
 // field search and the cohort form. Re-exported by ./ui.
 import Link from "next/link";
-import { searchSuggestions } from "@/lib/protocol";
+import { suggest } from "@/lib/actions";
 import type { CSSProperties, FormEvent, MouseEvent, ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
@@ -11,7 +11,6 @@ import {
   filterQuery,
   href,
   mutate,
-  textSuggestionsSchema,
   type Changes,
   type Field,
   type Filters,
@@ -36,11 +35,11 @@ export function SearchInput({
   const id = useId(),
     [query, setQuery] = useState(value),
     [suggestions, setSuggestions] = useState<
-      ReturnType<typeof textSuggestionsSchema.parse>
+      { value: string; label: string }[]
     >([]);
   useEffect(() => setQuery(value), [value]);
   useEffect(() => {
-    const controller = new AbortController();
+    let current = true;
     if (query.length < 2) {
       setSuggestions([]);
       return;
@@ -52,17 +51,19 @@ export function SearchInput({
       [scope === "fields" ? "wave" : "catalog_wave"]: wave,
     });
     const timer = setTimeout(() => {
-      void searchSuggestions("/api/search/suggestions?" + params, scope, {
-        signal: controller.signal,
-      })
-        .then(setSuggestions)
-        .catch(() => {
-          if (!controller.signal.aborted) setSuggestions([]);
-        });
+      // A Server Action cannot be aborted; a stale answer is ignored.
+      suggest(params.toString(), scope).then(
+        (found) => {
+          if (current) setSuggestions(found);
+        },
+        () => {
+          if (current) setSuggestions([]);
+        },
+      );
     }, 150);
     return () => {
+      current = false;
       clearTimeout(timer);
-      controller.abort();
     };
   }, [query, scope, module, wave]);
   return (

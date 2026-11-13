@@ -22,7 +22,6 @@ const featureInternals = {
 // these modules until a later phase moves each one into features/ or ui/;
 // delete its line here when it moves. Nothing new joins this list.
 const legacyComponents = [
-  "@/components/explorer",
   "@/components/overview",
   "@/components/cohort",
   "@/components/person",

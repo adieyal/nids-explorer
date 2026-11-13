@@ -51,7 +51,6 @@ export function Shell({
     search = useSearchParams(),
     router = useRouter(),
     [pending, startTransition] = useTransition(),
-    [busy, setBusy] = useState(false),
     [sidebarSlot, setSidebarSlot] = useState<HTMLElement | null>(null),
     [drawerOpen, setDrawerOpen] = useState(false),
     [drawerPathname, setDrawerPathname] = useState(pathname),
@@ -74,8 +73,8 @@ export function Shell({
     [router],
   );
   const shell = useMemo(
-    () => ({ navigate, sidebarSlot, session, reportBusy: setBusy }),
-    [navigate, sidebarSlot, session],
+    () => ({ navigate, sidebarSlot }),
+    [navigate, sidebarSlot],
   );
   // Navigating to another path closes the drawer; filter changes (same path,
   // new query) keep it open. Reset during render so it never shows on arrival.
@@ -200,7 +199,7 @@ export function Shell({
               id="main"
               tabIndex={-1}
               className={styles.main}
-              aria-busy={pending || busy}
+              aria-busy={pending}
               data-pending={pending}
             >
               {children}

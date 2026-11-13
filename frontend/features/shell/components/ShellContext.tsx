@@ -1,7 +1,6 @@
 "use client";
 import { createContext, useContext, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { Session } from "@/lib/protocol";
 
 export type NavigateOptions = {
   scroll?: boolean;
@@ -17,10 +16,6 @@ type ShellContextValue = {
   navigate: (href: string, options?: NavigateOptions) => void;
   // The sidebar element that a page fills through ShellSidebar.
   sidebarSlot: HTMLElement | null;
-  // The saved cohorts and the active one, read on the server for this render.
-  session: Session;
-  // A client-fetched legacy view reports while it is loading.
-  reportBusy: (busy: boolean) => void;
 };
 
 export const ShellContext = createContext<ShellContextValue | null>(null);
@@ -35,14 +30,6 @@ function useShell(caller: string) {
 // progress bar and the dimmed view show while the server renders.
 export function useNavigate() {
   return useShell("useNavigate").navigate;
-}
-
-export function useShellSession() {
-  return useShell("useShellSession").session;
-}
-
-export function useReportBusy() {
-  return useShell("useReportBusy").reportBusy;
 }
 
 // Renders a page's own controls in the shell sidebar (the drawer on narrow

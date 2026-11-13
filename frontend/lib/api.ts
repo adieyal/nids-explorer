@@ -515,6 +515,3 @@ export async function mutate(url: string, form: FormData) {
 export const suggestionsSchema = z.array(
   z.object({ identifier: z.number(), detail: z.string() }),
 );
-export const textSuggestionsSchema = z.array(
-  z.object({ value: z.string(), label: z.string() }),
-);

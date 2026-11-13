@@ -4,16 +4,14 @@
 import { notFound } from "next/navigation";
 import { cache } from "react";
 import type { Page, View } from "./api";
-import { BackendError, backendJson, catalogueReader } from "./backend";
+import { BackendError, backendJson } from "./backend";
 import {
   hydrate,
-  metadataSchema,
+  readCatalogue,
   sessionSchema,
   wirePageSchema,
   type Session,
 } from "./protocol";
-
-const readCatalogue = catalogueReader(metadataSchema);
 
 // The saved cohorts and the active one. Cached per request, so the shell and
 // the page share one fetch.
