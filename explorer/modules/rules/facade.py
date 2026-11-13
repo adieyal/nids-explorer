@@ -53,5 +53,5 @@ class RulesFacade:
         """
         return self._matching(predicate, view_wave)
 
-    def _select(self, predicate: Predicate, view_wave: int) -> tuple[int, ...]:
+    def _select(self, predicate: Predicate | None, view_wave: int) -> tuple[int, ...]:
         return matching_people(self._concepts, self._people, predicate, view_wave)
