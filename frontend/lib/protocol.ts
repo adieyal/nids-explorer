@@ -351,7 +351,7 @@ function hydrate(wire: WirePage, catalog: Metadata, session: Session): Page {
           from_residents: navigation.from_residents ?? null,
           fields: data.fields.map((field) => fieldFor(catalog, field)),
           indicator_cards: data.indicator_cards.map((card) => {
-            const indicator = catalog.indicators[card.indicator_id];
+            const indicator = data.domain_indicators[card.indicator_id];
             if (!indicator)
               throw new Error(`Unknown indicator ${card.indicator_id}.`);
             return {

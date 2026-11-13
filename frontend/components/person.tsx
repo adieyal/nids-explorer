@@ -1,15 +1,53 @@
 "use client";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { selectionQuery } from "@/features/filters";
-import { href, type View } from "@/lib/api";
+import { useRouter, useSearchParams } from "next/navigation";
+import { DomainEditor } from "@/features/domains";
+import { selectionQuery, type FilterConcept } from "@/features/filters";
+import { domainSchema, href, type View } from "@/lib/api";
+import { ExplorerPage } from "./explorer";
 import { Heading, number, SourceFields } from "./ui";
-export default function PersonProfile({ view }: { view: View<"person"> }) {
+// The person route's client part. `concepts` come from the server-side
+// catalogue, for the domain editor's concept picker.
+export function PersonView({ concepts }: { concepts: FilterConcept[] }) {
+  return (
+    <ExplorerPage page="person">
+      {(view, refresh) => (
+        <PersonProfile view={view} concepts={concepts} refresh={refresh} />
+      )}
+    </ExplorerPage>
+  );
+}
+function PersonProfile({
+  view,
+  concepts,
+  refresh,
+}: {
+  view: View<"person">;
+  concepts: FilterConcept[];
+  refresh: () => void;
+}) {
   const { data, meta } = view,
+    router = useRouter(),
     params = new URLSearchParams(useSearchParams()),
     base = selectionQuery(data.filters.wave, params),
     cohort = data.navigation_context,
-    path = `/people/${data.pid}`;
+    path = `/people/${data.pid}`,
+    domain = data.domain_tabs.find((tab) => tab.id === data.selected_domain);
+  if (!domain)
+    throw new Error(`The selected domain ${data.selected_domain} is not listed.`);
+  const builtInKey = domainSchema.safeParse(domain.id),
+    basedOn = domain.based_on ? data.domains[domain.based_on] : undefined,
+    description = domain.builtin
+      ? builtInKey.success && data.domains[builtInKey.data].description
+      : basedOn
+        ? `Your domain, first copied from ${basedOn.title}.`
+        : "Your domain.",
+    titles = Object.fromEntries(
+      domain.concepts.flatMap((key, index) => {
+        const indicator = data.domain_indicators[`${domain.id}:${index}`];
+        return indicator ? [[key, indicator.title]] : [];
+      }),
+    );
   return (
     <>
       <div className="breadcrumbs">
@@ -114,24 +152,35 @@ export default function PersonProfile({ view }: { view: View<"person"> }) {
       )}
       <section id="domains">
         <nav className="domain-nav" aria-label="Indicator domains">
-          {Object.entries(data.domains).map(([key, definition]) => (
+          {data.domain_tabs.map((tab) => (
             <Link
               prefetch={false}
-              key={key}
-              aria-current={key === data.selected_domain ? "page" : undefined}
-              href={href(path, params, { domain: key }) + "#domains"}
+              key={tab.id}
+              aria-current={tab.id === data.selected_domain ? "page" : undefined}
+              href={href(path, params, { domain: tab.id }) + "#domains"}
             >
-              {definition.title}
+              {tab.name}
             </Link>
           ))}
         </nav>
         <div className="section-heading">
           <div>
-            <h2>{data.domains[data.selected_domain].title}</h2>
-            <p>{data.domains[data.selected_domain].description}</p>
+            <h2>{domain.name}</h2>
+            {description && <p>{description}</p>}
           </div>
           <span className="tag">Same-wave sample context</span>
         </div>
+        <DomainEditor
+          selected={domain}
+          titles={titles}
+          concepts={concepts}
+          onRefresh={refresh}
+          onSelect={(id) =>
+            router.push(href(path, params, { domain: id }) + "#domains", {
+              scroll: false,
+            })
+          }
+        />
         <p className="comparison-note">
           {meta.active_cohort
             ? `Comparisons use saved cohort “${meta.active_cohort.name}” with usable values in the same wave.`

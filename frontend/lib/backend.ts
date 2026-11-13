@@ -18,17 +18,11 @@ export class BackendError extends Error {
   }
 }
 
-// Fetches a JSON endpoint and parses it with `schema`. A non-2xx response
+// Fetches `path` from the API. A 204 answers undefined; a non-2xx response
 // throws a BackendError carrying the API's own error message.
-export async function backendJson<T extends z.ZodType>(
-  path: string,
-  schema: T,
-  init: RequestInit = { cache: "no-store" },
-): Promise<z.output<T>> {
-  const response = await fetch(new URL(path, BACKEND_URL), {
-    ...init,
-    headers: { Accept: "application/json" },
-  });
+async function backendRequest(path: string, init: RequestInit): Promise<unknown> {
+  const response = await fetch(new URL(path, BACKEND_URL), init);
+  if (response.status === 204) return undefined;
   const body: unknown = await response.json();
   if (!response.ok) {
     const parsed = errorSchema.safeParse(body);
@@ -39,7 +33,42 @@ export async function backendJson<T extends z.ZodType>(
         : `The explorer API answered ${response.status}.`,
     );
   }
-  return schema.parse(body);
+  return body;
+}
+
+// Fetches a JSON endpoint and parses it with `schema`.
+export async function backendJson<T extends z.ZodType>(
+  path: string,
+  schema: T,
+  init: RequestInit = { cache: "no-store" },
+): Promise<z.output<T>> {
+  return schema.parse(
+    await backendRequest(path, {
+      ...init,
+      headers: { Accept: "application/json" },
+    }),
+  );
+}
+
+// Sends `body` as JSON with `method` (for Server Actions) and parses the
+// answer with `schema`; a 204 answer parses as undefined.
+export async function backendSend<T extends z.ZodType>(
+  path: string,
+  method: "POST" | "PUT" | "DELETE",
+  body: unknown,
+  schema: T,
+): Promise<z.output<T>> {
+  return schema.parse(
+    await backendRequest(path, {
+      method,
+      cache: "no-store",
+      headers: {
+        Accept: "application/json",
+        "Content-Type": "application/json",
+      },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    }),
+  );
 }
 
 const manifestSchema = z.object({ version: z.string(), url: z.string() });

@@ -1,6 +1,11 @@
 "use client";
-import type { View } from "@/lib/api";
+import Link from "next/link";
+import { automaticKey, ConceptDistribution } from "@/features/concepts";
+import { AddToDomain } from "@/features/domains";
+import { addFilterQuery } from "@/features/filters";
+import { href, type View } from "@/lib/api";
 import { Heading, number, Pagination, QueryForm, SearchInput } from "./ui";
+import styles from "./variables.module.css";
 export default function Variables({ view }: { view: View<"variables"> }) {
   const { data, meta } = view;
   return (
@@ -56,40 +61,61 @@ export default function Variables({ view }: { view: View<"variables"> }) {
       </p>
       <h2>{number(data.total)} matching definitions</h2>
       <div className="variable-list">
-        {data.records.map((variable) => (
-          <article
-            className="variable"
-            key={`${variable.wave}-${variable.module}-${variable.name}`}
-          >
-            <div>
-              <span className="eyebrow">
-                Wave {variable.wave} · {variable.module}
-              </span>
-              <h3>
-                <code>{variable.source_name}</code>
-              </h3>
-              <p>{variable.label || "No description in source metadata"}</p>
-              <small>
-                Consolidated column: <code>{variable.name}</code>
-              </small>
-            </div>
-            <details>
-              <summary>Category codes and source</summary>
-              <p className="path">{variable.source}</p>
-              <dl className="codes">
-                {Object.entries(variable.codes).map(([code, label]) => (
-                  <div key={code}>
-                    <dt>{code}</dt>
-                    <dd>{label}</dd>
+        {data.records.map((variable) => {
+          const key = automaticKey(variable.module, variable.name);
+          return (
+            <article
+              className="variable"
+              key={`${variable.wave}-${variable.module}-${variable.name}`}
+            >
+              <div>
+                <span className="eyebrow">
+                  Wave {variable.wave} · {variable.module}
+                </span>
+                <h3>
+                  <code>{variable.source_name}</code>
+                </h3>
+                <p>{variable.label || "No description in source metadata"}</p>
+                <small>
+                  Consolidated column: <code>{variable.name}</code>
+                </small>
+              </div>
+              <details>
+                <summary>Category codes and source</summary>
+                <p className="path">{variable.source}</p>
+                <dl className="codes">
+                  {Object.entries(variable.codes).map(([code, label]) => (
+                    <div key={code}>
+                      <dt>{code}</dt>
+                      <dd>{label}</dd>
+                    </div>
+                  ))}
+                </dl>
+                {!Object.keys(variable.codes).length && (
+                  <p>No category labels supplied.</p>
+                )}
+              </details>
+              {key && (
+                <div className={styles.concept}>
+                  <ConceptDistribution conceptKey={key} />
+                  <div className={styles.actions}>
+                    <Link
+                      prefetch={false}
+                      className="button secondary"
+                      // The overview opens at this variable's wave.
+                      href={href("/", addFilterQuery(key), {
+                        wave: variable.wave,
+                      })}
+                    >
+                      Filter by
+                    </Link>
+                    <AddToDomain conceptKey={key} />
                   </div>
-                ))}
-              </dl>
-              {!Object.keys(variable.codes).length && (
-                <p>No category labels supplied.</p>
+                </div>
               )}
-            </details>
-          </article>
-        ))}
+            </article>
+          );
+        })}
       </div>
       {!data.records.length && (
         <p className="empty">

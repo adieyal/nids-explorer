@@ -1,0 +1,17 @@
+/* The variable guide's concept tools under each variable. */
+.concept {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  grid-column: 1 / -1;
+  /* Grid items keep their content width by default; let the coverage tables
+     scroll instead of being clipped by the list. */
+  min-width: 0;
+  overflow-x: auto;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
