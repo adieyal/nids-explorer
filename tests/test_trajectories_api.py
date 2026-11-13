@@ -186,12 +186,10 @@ class TrajectoryTests(TrajectoryRouteCase):
         self.assertTrue(other['members'])
         self.assertLessEqual(len(items(folded['states'])), 8 + 3)
 
-    def test_filters_and_a_saved_cohort_select_the_cohort_as_cohort_does(self) -> None:
+    def test_filters_and_a_saved_cohort_select_the_cohort(self) -> None:
         client = self.app.test_client()
         everyone = number(mapping(self.get('/trajectories?wave=1'))['size'])
         young = number(mapping(self.get('/trajectories?wave=1&f=age:15..24'))['size'])
-        legacy = client.get('/cohort?wave=1&f=age:15..24').get_json()['data']['history']['size']
-        self.assertEqual(legacy, young)
         self.assertLess(young, everyone)
         saved = client.post(
             '/cohorts', json={'wave': 1, 'filters': ['age:15..24'], 'name': 'Young', 'kind': 'snapshot'}
@@ -409,7 +407,8 @@ class CatalogueTests(TrajectoryRouteCase):
             {'*missing': 'Not recorded', '*deceased': 'Recorded deceased', '*no_evidence': 'No wave evidence'},
             catalogue['trajectory_states'],
         )
-        self.assertIn('states', catalogue)  # kept until the legacy /cohort page is removed (PR E)
+        self.assertNotIn('states', catalogue)
+        self.assertNotIn('state_labels', catalogue)
 
 
 if __name__ == '__main__':

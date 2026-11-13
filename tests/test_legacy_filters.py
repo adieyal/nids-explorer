@@ -38,10 +38,17 @@ def translated(url: str) -> str:
     return f'{parts.path}?{urlencode(query)}'
 
 
+def live(url: str) -> str:
+    """The route that follows a cohort baseline today: the trajectories routes replaced `/cohort` and `/cohort.csv`."""
+    parts = urlsplit(url)
+    path = {'/cohort': '/trajectories', '/cohort.csv': '/trajectories.csv'}.get(parts.path, parts.path)
+    return f'{path}?{parts.query}'
+
+
 def comparable(body: object) -> object:
-    """A response without the legacy filter echo and the cohort's wording of it, which name the parameters used."""
+    """A response without the legacy filter echo, which names the parameters used."""
     if isinstance(body, dict) and isinstance(body.get('data'), dict):
-        data = {key: value for key, value in body['data'].items() if key not in ('filters', 'conditions')}
+        data = {key: value for key, value in body['data'].items() if key != 'filters'}
         return {**body, 'data': data}
     return body
 
@@ -122,6 +129,7 @@ class LegacyAndFilterUrlTests(unittest.TestCase):
             path = urlsplit(url).path
             if path not in ('/', '/export.csv', '/cohort', '/cohort.csv') or 'cohort_id' in url:
                 continue
+            url = live(url)
             legacy = self.client().get(url, headers=JSON)
             if legacy.status_code != 200:
                 continue
@@ -154,7 +162,7 @@ class LegacyAndFilterUrlTests(unittest.TestCase):
             'f=age:male': ('age', 'age is not a category concept'),
             'f=gender:missing(lost)': ('gender', "'lost' is not a missing reason"),
         }
-        for path in ('/', '/export.csv', '/cohort', '/cohort.csv'):
+        for path in ('/', '/export.csv', '/trajectories', '/trajectories.csv'):
             for query, (concept, message) in cases.items():
                 with self.subTest(path=path, query=query):
                     response = self.client().get(f'{path}?{query}', headers=JSON)
@@ -188,9 +196,8 @@ class LegacyAndFilterUrlTests(unittest.TestCase):
                 ],
             },
         )
-        cohort = self.client().get('/cohort?wave=2&f=gender:female&f=age:20..30', headers=JSON).get_json()['data']
-        self.assertEqual(cohort['predicate'], {'filters': ['gender:female', 'age:20..30'], 'warnings': []})
-        self.assertEqual(cohort['conditions'], ['gender:female', 'age:20..30'])
+        cohort = self.client().get('/trajectories?wave=2&f=gender:female&f=age:20..30').get_json()
+        self.assertEqual((cohort['filters'], cohort['warnings']), (['gender:female', 'age:20..30'], []))
 
 
 class SavedCohortDefinitionTests(unittest.TestCase):
@@ -221,10 +228,9 @@ class SavedCohortDefinitionTests(unittest.TestCase):
         self.assertEqual(saved['count'], len(expected))
         members = self.app.test_client().get(f'/members?cohort={identifier}&size=200').get_json()
         self.assertEqual([row[0] for row in members['rows']], list(expected[:200]))
-        cohort = self.app.test_client().get(f'/cohort?cohort={identifier}', headers=JSON).get_json()['data']
-        self.assertEqual(cohort['predicate'], {'filters': [], 'warnings': []})
-        self.assertEqual(cohort['conditions'], ['In cohort Women 20-30'])
-        self.assertEqual(cohort['history']['size'], len(expected))
+        cohort = self.app.test_client().get(f'/trajectories?cohort={identifier}').get_json()
+        self.assertEqual((cohort['filters'], cohort['warnings']), ([], []))
+        self.assertEqual(cohort['size'], len(expected))
 
     def test_legacy_definitions_migrate_translated_and_are_never_rewritten(self) -> None:
         members = [314585, 760135]
@@ -240,8 +246,9 @@ class SavedCohortDefinitionTests(unittest.TestCase):
         saved = app.test_client().get(f'/cohorts/{capture.SAVED_ID}').get_json()
         self.assertEqual((saved['kind'], saved['wave'], saved['count']), ('snapshot', 2, 2))
         self.assertEqual(saved['origin']['filters'], ['gender:female', 'age:20..30'])
-        cohort = app.test_client().get(f'/cohort?cohort={capture.SAVED_ID}', headers=JSON).get_json()['data']
-        self.assertEqual(cohort['history']['size'], 2)
+        cohort = app.test_client().get(f'/trajectories?cohort={capture.SAVED_ID}').get_json()
+        # Person 760135 has no wave-2 record: the trajectories follow only the members observed at the baseline.
+        self.assertEqual(cohort['size'], 1)
         self.assertEqual(self.legacy_row(capture.SAVED_ID), legacy)
 
 

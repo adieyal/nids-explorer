@@ -13,6 +13,8 @@ import sys
 import tempfile
 import unittest
 
+from explorer.app import create_app
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))
 
@@ -21,18 +23,12 @@ import capture_legacy_filter_goldens as capture  # noqa: E402
 FIXTURE = ROOT / 'tests/fixtures/legacy_filter_goldens.json'
 
 
-def wave_only(baseline: object) -> object:
-    return {'wave': baseline['wave']} if isinstance(baseline, dict) else baseline
-
-
-def normalise(response: object, scoped: bool) -> object:
+def normalise(response: object) -> object:
     """Drop what may change: the catalogue version (concepts.toml changed), the new `predicate` echo, and the overview's
     `summary.charts`, which the page no longer computes (the `/distribution` endpoint serves its charts).
 
-    Since saved cohorts moved into the cohorts store (phase 4 P4-4), a cohort's rule is no longer legacy filters, so
-    the cohort page under a saved cohort (`scoped`) echoes the request's filters at the cohort's wave, naming the
-    cohort in `conditions`. Since the URL names the cohort (P4-8), pages carry no `active_cohort_id` or
-    `session_revision`. The people, counts and CSVs are unchanged.
+    Since the URL names the cohort (P4-8), pages carry no `active_cohort_id` or `session_revision`. The people, counts
+    and CSVs are unchanged.
     """
     if not isinstance(response, dict):
         return response
@@ -46,9 +42,6 @@ def normalise(response: object, scoped: bool) -> object:
             summary = data.get('summary')
             if isinstance(summary, dict):
                 data = {**data, 'summary': {key: value for key, value in summary.items() if key != 'charts'}}
-            if body.get('page') == 'cohort' and scoped:
-                data = {key: value for key, value in data.items() if key != 'conditions'}
-                data['filters'] = wave_only(data['filters'])
             body = {**body, 'data': data}
     return {**response, 'body': body}
 
@@ -73,6 +66,16 @@ def deleted(url: str) -> bool:
     return url.split('?')[0] in capture.DELETED_ROUTES
 
 
+def cohort_page(url: str) -> bool:
+    """The legacy `/cohort` page and CSV, deleted in phase 3 (PR E); the trajectories routes replaced them."""
+    return url.split('?')[0] in ('/cohort', '/cohort.csv')
+
+
+def live(url: str) -> str:
+    path, _, query = capture.current_url(url).partition('?')
+    return f'{path.replace("/cohort", "/trajectories")}?{query}'
+
+
 class LegacyFilterGoldenTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
@@ -82,6 +85,7 @@ class LegacyFilterGoldenTests(unittest.TestCase):
         store = Path(directory.name) / 'cohorts.sqlite'
         capture.create_store(store, cls.golden['saved_cohort']['members'])
         cls.current = capture.capture(store, cls.golden['saved_cohort'])
+        cls.client = create_app(store).test_client()
 
     def test_fixture_covers_the_capture_script(self) -> None:
         self.assertEqual(sorted(self.golden['responses']), sorted(capture.URLS))
@@ -90,14 +94,31 @@ class LegacyFilterGoldenTests(unittest.TestCase):
     def test_legacy_urls_return_the_golden_responses(self) -> None:
         """A URL that named the saved cohort by `cohort_id=` returns the same response when it names it by `cohort=`."""
         for url, expected in self.golden['responses'].items():
-            if deleted(url):
+            if deleted(url) or cohort_page(url):
                 continue
             with self.subTest(url=url):
-                scoped = 'cohort_id=' in url
-                found = list(
-                    differences(normalise(expected, scoped), normalise(self.current['responses'][url], scoped))
-                )
+                found = list(differences(normalise(expected), normalise(self.current['responses'][url])))
                 self.assertEqual(found, [], '\n'.join(found[:20]))
+
+    def test_cohort_baselines_have_the_golden_sizes(self) -> None:
+        """The golden `/cohort` pages and CSVs count the people of a baseline; the trajectories routes count the same
+        people for the same URL, and the trajectories CSV has one row per person and wave like the legacy CSV."""
+        checked = 0
+        for url, expected in self.golden['responses'].items():
+            if not cohort_page(url):
+                continue
+            with self.subTest(url=url):
+                response = self.client.get(live(url))
+                self.assertEqual(response.status_code, expected['status'])
+                if url.startswith('/cohort.csv'):
+                    lines = response.get_data(as_text=True).splitlines()
+                    golden = expected['body']
+                    count = golden['lines'] if isinstance(golden, dict) else len(golden.splitlines())
+                    self.assertEqual(len(lines), count)
+                else:
+                    self.assertEqual(response.get_json()['size'], expected['body']['data']['history']['size'])
+                checked += 1
+        self.assertGreaterEqual(checked, 9)
 
     def test_the_cookie_routes_are_deleted(self) -> None:
         urls = [url for url in capture.URLS if deleted(url)]
@@ -106,13 +127,13 @@ class LegacyFilterGoldenTests(unittest.TestCase):
             with self.subTest(url=url):
                 self.assertEqual(self.current['responses'][url]['status'], 404)
 
-    def test_only_overview_and_cohort_pages_gain_a_predicate(self) -> None:
+    def test_only_the_overview_page_gains_a_predicate(self) -> None:
         for url, response in self.current['responses'].items():
             body = response['body']
             if not isinstance(body, dict) or not isinstance(body.get('data'), dict):
                 continue
             with self.subTest(url=url):
-                self.assertEqual('predicate' in body['data'], body['page'] in ('overview', 'cohort'))
+                self.assertEqual('predicate' in body['data'], body['page'] == 'overview')
 
 
 if __name__ == '__main__':

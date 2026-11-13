@@ -35,7 +35,7 @@ def main() -> None:
     parser.add_argument('--max-median-ms',type=float,default=400)
     args=parser.parse_args()
     timings: list[PaginationTiming]=[]
-    for route in ('/?wave=4','/cohort?wave=1'):
+    for route in ('/?wave=4',):
         initial,_=request_timing(args.base_url+route)
         samples=tuple(request_timing(args.base_url+route+f'&page={page}') for page in (2,3,4))
         timings.append(PaginationTiming(route,initial,tuple(sample[0] for sample in samples),samples[-1][1]))

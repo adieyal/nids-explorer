@@ -27,7 +27,7 @@ export function PersonProfile({
 }) {
   const { data, meta } = view,
     base = selectionQuery(data.filters.wave, params),
-    cohort = data.navigation_context,
+    baseline = params.get("cohort_wave"),
     path = `/people/${data.pid}`,
     domain = data.domain_tabs.find((tab) => tab.id === data.selected_domain);
   if (!domain)
@@ -64,15 +64,12 @@ export function PersonProfile({
           },
           { label: `Person ${data.pid}` },
         ]
-      : cohort.cohort_wave
+      : baseline
         ? [
             overview,
             {
               label: "Cohort over time",
-              href: href("/cohort", selectionQuery(Number(cohort.cohort_wave), params), {
-                follow_wave: cohort.cohort_follow,
-                state: cohort.cohort_state,
-              }),
+              href: href("/cohort", selectionQuery(Number(baseline), params)),
             },
             { label: `Person ${data.pid}` },
           ]

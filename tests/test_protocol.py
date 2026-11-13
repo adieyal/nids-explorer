@@ -6,9 +6,7 @@ import tempfile
 import unittest
 
 from explorer.app import create_app
-from explorer.cohorts import cohort_history, trajectories
-from explorer.data import Dataset, Filters, Module, display
-from tests.legacy_selection import selected
+from explorer.data import Dataset, Module, display
 
 JSON = {'Accept': 'application/json'}
 
@@ -128,17 +126,6 @@ class ProtocolTests(unittest.TestCase):
                     self.assertLess(evidence, len(tables['readings']))
             for index in family['readings']:
                 self.assertLess(index, len(tables['readings']))
-
-    def test_cohort_state_codes_preserve_every_actual_trajectory(self) -> None:
-        data = self.client.get('/cohort?wave=2&age_min=20&age_max=20', headers=JSON).get_json()['data']
-        self.assertNotIn('selected', data)
-        self.assertNotIn('state_labels', data)
-        self.assertEqual(set(data['trajectory_data']), {'waves', 'people'})
-        with selected(Filters.parse({'wave': '2', 'age_min': '20', 'age_max': '20'})) as dataset:
-            expected = trajectories(cohort_history(dataset, 2))
-        decoded = [(pid, [self.metadata['states'][state] for state in states]) for pid, states in data['trajectory_data']['people']]
-        self.assertEqual(decoded, [(person.pid, list(person.states)) for person in expected.people])
-        self.assertEqual(data['trajectory_data']['waves'], list(expected.waves))
 
     def test_dictionary_and_suggestions_reference_metadata(self) -> None:
         data = self.client.get('/variables?q=income&catalog_wave=2', headers=JSON).get_json()['data']

@@ -255,8 +255,6 @@ class CohortRouteTests(unittest.TestCase):
             '/',
             '/distribution?concept=gender',
             '/members',
-            '/cohort',
-            '/cohort.csv',
             '/export.csv',
             '/people/314585',
             '/trajectories',
@@ -349,7 +347,7 @@ class CohortRouteTests(unittest.TestCase):
 
     def test_cohort_scope_sets_no_cookie(self) -> None:
         women = self.create('Women', filters=('gender:female',))
-        for path in ('/', '/cohort', '/members', '/distribution?concept=gender', '/cohorts'):
+        for path in ('/', '/trajectories', '/members', '/distribution?concept=gender', '/cohorts'):
             with self.subTest(path=path):
                 joiner = '&' if '?' in path else '?'
                 response = self.client.get(f'{path}{joiner}cohort={women["id"]}', headers=JSON)
@@ -360,7 +358,7 @@ class CohortRouteTests(unittest.TestCase):
 class UrlScopeTests(unittest.TestCase):
     """The active cohort is `cohort=` alone; the cookie, `cohort_id`, `/session` and `/saved-cohorts` are gone."""
 
-    def test_a_snapshot_scopes_the_cohort_page_and_its_export_by_url(self) -> None:
+    def test_a_snapshot_scopes_the_trajectories_and_their_export_by_url(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             client = create_app(Path(root) / 'cohorts.sqlite').test_client()
             filters = ['employment_status:unemployed_discouraged,unemployed_strict', 'age:..24']
@@ -373,30 +371,29 @@ class UrlScopeTests(unittest.TestCase):
             identifier, count = str(detail['id']), as_int(detail['count'])
             self.assertGreater(count, 0)
             self.assertEqual(as_dict(detail['origin'])['filters'], filters)
-            # The cohort scopes the page and keeps its own wave as the cohort baseline.
-            page = body(client.get(f'/cohort?wave=4&cohort={identifier}', headers=JSON))
+            # The cohort scopes the trajectories and keeps its own wave as the baseline.
+            page = body(client.get(f'/trajectories?wave=4&cohort={identifier}'))
             self.assertNotIn('active_cohort_id', page)
-            self.assertEqual(as_dict(as_dict(page['data'])['history'])['size'], count)
-            self.assertEqual(as_dict(page['data'])['conditions'], ['In cohort Unemployed under-25s'])
+            self.assertEqual((page['size'], page['baseline_wave']), (count, 1))
             export = list(
                 csv.DictReader(
-                    io.StringIO(client.get(f'/cohort.csv?wave=4&cohort={identifier}').data.decode('utf-8-sig'))
+                    io.StringIO(client.get(f'/trajectories.csv?wave=4&cohort={identifier}').data.decode('utf-8-sig'))
                 )
             )
             self.assertEqual(len(export), count * 4)
             self.assertEqual({row['baseline_wave'] for row in export}, {'1'})
             # The request's filters narrow the cohort at its wave.
-            narrowed = body(client.get(f'/cohort?wave=4&cohort={identifier}&f=age:..19', headers=JSON))
-            self.assertLess(as_int(as_dict(as_dict(narrowed['data'])['history'])['size']), count)
+            narrowed = body(client.get(f'/trajectories?wave=4&cohort={identifier}&f=age:..19'))
+            self.assertLess(as_int(narrowed['size']), count)
             # No cohort, or an empty one, is the entire dataset; a cookie or `cohort_id` names nothing.
-            everyone = as_dict(as_dict(body(client.get('/cohort?wave=1&cohort=', headers=JSON))['data'])['history'])
+            everyone = body(client.get('/trajectories?wave=1&cohort='))
             self.assertGreater(as_int(everyone['size']), count)
             client.set_cookie('nids_cohort', identifier)
             for query in ('wave=1', f'wave=1&cohort_id={identifier}'):
                 with self.subTest(query=query):
-                    page = body(client.get(f'/cohort?{query}', headers=JSON))
-                    self.assertEqual(as_dict(as_dict(page['data'])['history'])['size'], everyone['size'])
-            unknown = client.get('/cohort?cohort=unknown', headers=JSON)
+                    page = body(client.get(f'/trajectories?{query}'))
+                    self.assertEqual(page['size'], everyone['size'])
+            unknown = client.get('/trajectories?cohort=unknown')
             self.assertEqual((unknown.status_code, as_dict(body(unknown)['error'])['code']), (404, 'cohort_not_found'))
             for method, path in (
                 ('get', '/session'),

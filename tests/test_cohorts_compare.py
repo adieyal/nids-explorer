@@ -182,7 +182,7 @@ class CompareRouteTests(unittest.TestCase):
                     self.assertEqual((gone.status_code, as_dict(body(gone)['error'])['cohort']), (404, 'gone'))
                     invalid = self.client.get(f'{path}{joiner}vs={broken["id"]}', headers=JSON)
                     self.assertEqual(as_dict(body(invalid)['error'])['code'], 'cohort_invalid')
-            for path in ('/members?wave=2&size=0&vs=gone', '/people/314585?vs=gone', '/cohort?vs=gone'):
+            for path in ('/members?wave=2&size=0&vs=gone', '/people/314585?vs=gone', '/trajectories/people?vs=gone'):
                 with self.subTest(path=path):
                     self.assertEqual(self.client.get(path, headers=JSON).status_code, 200)
         finally:
