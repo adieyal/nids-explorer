@@ -13,7 +13,8 @@ import {
 import { BackendError } from "@/lib/backend";
 import { loadPage, searchOf, viewError } from "@/lib/page";
 import { readCatalogue } from "@/lib/protocol";
-import { readScope } from "@/lib/scope";
+import { href } from "@/lib/api";
+import { readScope, scopeQuery, withScope } from "@/lib/scope";
 import { ErrorState, PageHeader, formatNumber, type Wave } from "@/ui";
 import { WaveRuler } from "@/ui/charts";
 
@@ -65,7 +66,10 @@ export default async function HouseholdPage({ params, searchParams }: Props) {
   const header = (
     <PageHeader
       breadcrumbs={[
-        { label: "Overview", href: `/?wave=${wave}` },
+        {
+          label: "Overview",
+          href: href("/", withScope(new URLSearchParams({ wave: String(wave) }), readScope(search))),
+        },
         { label: `Household ${hhid} · wave ${wave}` },
       ]}
       title={`Household ${hhid}`}
@@ -80,7 +84,9 @@ export default async function HouseholdPage({ params, searchParams }: Props) {
           present={Object.fromEntries(frames.map((f) => [f.wave, f.hhid !== null])) as Record<Wave, boolean>}
           hrefFor={(w) => {
             const frame = frames.find((f) => f.wave === w);
-            return frame?.hhid && w !== wave ? `/households/${w}/${frame.hhid}` : undefined;
+            return frame?.hhid && w !== wave
+              ? href(`/households/${w}/${frame.hhid}`, scopeQuery(search))
+              : undefined;
           }}
         />
       }
@@ -103,7 +109,7 @@ export default async function HouseholdPage({ params, searchParams }: Props) {
       {header}
       <Household
         view={view}
-        filmstrip={<Filmstrip frames={frames} wave={wave} />}
+        filmstrip={<Filmstrip frames={frames} wave={wave} scope={scopeQuery(search)} />}
         cards={<HouseholdCards cards={cards} domains={domains} domainHref={domainHref} />}
       />
     </>

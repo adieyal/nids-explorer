@@ -13,6 +13,7 @@ import {
 import { ADD_FILTER, selectionQuery } from "@/features/filters";
 import { refresh } from "@/lib/actions";
 import { href } from "@/lib/api";
+import { scopeQuery } from "@/lib/scope";
 import { NavigationPending, ProgressBar } from "@/ui";
 import { Lookup } from "./Lookup";
 import { ShellContext, type NavigateOptions } from "./ShellContext";
@@ -22,7 +23,8 @@ import styles from "./Shell.module.css";
 const wideScreen = "(min-width: 901px)";
 
 // Tasks, then reference material, then saved work (design audit §3.2).
-// `cohortParams` links carry the URL's selection (viewed wave and filters).
+// `cohortParams` links carry the URL's selection (viewed wave and filters);
+// every link carries its cohort scope (ADR 0010).
 const navigation = [
   {
     group: "Explore",
@@ -108,10 +110,12 @@ export function Shell({
   }
   const rail = railRoutes.has(pathname),
     drawerOpen = rail && panel === "rail",
-    // Concepts are not scoped to a cohort, so their links drop the selection.
+    // Concepts are not scoped to a cohort, so their links drop the selection
+    // but keep the cohort scope.
     scoped = !/^\/(concepts|design)(\/|$)/.test(pathname),
     wave = viewedWave(pathname, search),
-    navParams = scoped ? selectionQuery(wave, search) : new URLSearchParams(),
+    scope = scopeQuery(search),
+    navParams = scoped ? selectionQuery(wave, search) : scope,
     filterCount = search.getAll("f").filter(Boolean).length;
   useEffect(() => {
     const query = matchMedia(wideScreen);
@@ -158,7 +162,7 @@ export function Shell({
           Skip to content
         </a>
         <header className={styles.topbar} inert={drawerOpen}>
-          <Link className={styles.brand} href="/">
+          <Link className={styles.brand} href={href("/", scope)}>
             <span className={styles.brandMark} aria-hidden="true">
               <i />
               <i />
@@ -187,7 +191,7 @@ export function Shell({
                           ? "page"
                           : undefined
                       }
-                      href={cohortParams ? href(path, navParams) : path}
+                      href={href(path, cohortParams ? navParams : scope)}
                     >
                       {label}
                     </Link>

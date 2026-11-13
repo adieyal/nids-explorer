@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readScope, withScope } from "./scope";
+import { readScope, withScope, scopeQuery } from "./scope";
 
 describe("readScope", () => {
   it("reads cohort and vs from URLSearchParams", () => {
@@ -39,5 +39,14 @@ describe("withScope", () => {
       "cohort=c3&wave=3",
     );
     expect(input.toString()).toBe("cohort=a1&vs=b2&wave=3");
+  });
+});
+
+describe("scopeQuery", () => {
+  it("keeps only the scope", () => {
+    expect(scopeQuery(new URLSearchParams("wave=2&vs=b&cohort=a&f=x")).toString()).toBe(
+      "cohort=a&vs=b",
+    );
+    expect(scopeQuery({ wave: "2", cohort: "" }).toString()).toBe("");
   });
 });

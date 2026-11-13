@@ -1,12 +1,22 @@
 import Link from "next/link";
+import { href } from "@/lib/api";
 import { FamilyDiagram } from "./FamilyDiagram";
 import type { Frame } from "../api";
 import styles from "./Filmstrip.module.css";
 
 // The household's main line across the four waves: one family diagram per
 // wave, the residents shared between neighbouring frames, and an empty frame
-// where the main line stops. `wave` is the page's own household.
-export function Filmstrip({ frames, wave }: { frames: Frame[]; wave: number }) {
+// where the main line stops. `wave` is the page's own household; `scope` is the
+// URL's cohort scope, which the links carry.
+export function Filmstrip({
+  frames,
+  wave,
+  scope,
+}: {
+  frames: Frame[];
+  wave: number;
+  scope: URLSearchParams;
+}) {
   // `shared` counts residents in common with the frame towards the anchor.
   const neighbour = (frame: number) => (frame < wave ? frame + 1 : frame - 1);
   return (
@@ -36,7 +46,7 @@ export function Filmstrip({ frames, wave }: { frames: Frame[]; wave: number }) {
               ) : frame.wave === wave ? (
                 <strong>Household {frame.hhid}</strong>
               ) : (
-                <Link href={`/households/${frame.wave}/${frame.hhid}`}>
+                <Link href={href(`/households/${frame.wave}/${frame.hhid}`, scope)}>
                   Household {frame.hhid}
                 </Link>
               )}
@@ -58,7 +68,7 @@ export function Filmstrip({ frames, wave }: { frames: Frame[]; wave: number }) {
                 urls={Object.fromEntries(
                   frame.family.nodes
                     .filter((node) => node.indexed)
-                    .map((node) => [String(node.pid), `/people/${node.pid}?wave=${frame.wave}`]),
+                    .map((node) => [String(node.pid), href(`/people/${node.pid}`, scope, { wave: frame.wave })]),
                 )}
               />
             )}

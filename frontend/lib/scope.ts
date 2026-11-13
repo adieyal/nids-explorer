@@ -34,3 +34,8 @@ export function withScope(target: URLSearchParams, scope: Scope): URLSearchParam
     else query.delete(name);
   return query;
 }
+
+// Only the scope of `search`: the query for a link that carries nothing else.
+export function scopeQuery(search: Search): URLSearchParams {
+  return withScope(new URLSearchParams(), readScope(search));
+}

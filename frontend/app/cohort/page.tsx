@@ -30,9 +30,10 @@ import {
   type LoadedTrajectory,
   type PeoplePage as People,
 } from "@/features/trajectories";
+import { href } from "@/lib/api";
 import { searchOf, viewError } from "@/lib/page";
 import { readCatalogue } from "@/lib/protocol";
-import { readScope } from "@/lib/scope";
+import { readScope, scopeQuery, withScope } from "@/lib/scope";
 import {
   Button,
   Chip,
@@ -89,7 +90,10 @@ export default async function CohortPage({ searchParams }: Props) {
     return (
       <>
         <PageHeader
-          breadcrumbs={[{ label: "Overview", href: "/" }, { label: "Cohort over time" }]}
+          breadcrumbs={[
+            { label: "Overview", href: href("/", scopeQuery(search)) },
+            { label: "Cohort over time" },
+          ]}
           title="Cohort over time"
         />
         <CohortProblem problem={active.problem} path="/cohort" search={search} />
@@ -336,7 +340,9 @@ function SelectedPeople({
       people={people}
       views={stateViews(states, labels)}
       at={at}
-      personHref={(pid) => `/people/${pid}?wave=${wave}`}
+      personHref={(pid) =>
+        href(`/people/${pid}`, withScope(new URLSearchParams({ wave: String(wave) }), readScope(search)))
+      }
       pageHref={(page) => trajectoryHref(search, { page })}
       clearHref={trajectoryHref(search, { at: [] })}
     />

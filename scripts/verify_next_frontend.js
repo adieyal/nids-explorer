@@ -403,10 +403,34 @@ async (page) => {
       (await page.getByRole("combobox", { name: "Cohort", exact: true }).inputValue()) === usable.id,
       "The cohort in scope must survive a reload through the URL",
     );
+    // Every internal link carries the scope: walk the shell's navigation, a
+    // concept and its breadcrumb, and come back to the overview.
+    const nav = page.getByRole("navigation", { name: "Main navigation" });
+    const follow = async (link, path) => {
+      await link.click();
+      await page.waitForURL((url) => url.pathname === path);
+      await ready();
+      assert(
+        new URL(page.url()).searchParams.get("cohort") === usable.id,
+        `The cohort in scope must survive the link to ${path}`,
+      );
+    };
+    await follow(nav.getByRole("link", { name: "Variables" }), "/variables");
+    await follow(nav.getByRole("link", { name: "Concepts" }), "/concepts");
+    const concept = page.locator("main tbody th a").first();
+    const conceptPath = new URL(await concept.getAttribute("href"), base).pathname;
+    await follow(concept, conceptPath);
+    await follow(page.getByRole("navigation", { name: /breadcrumb/i }).getByRole("link", { name: "Concepts" }), "/concepts");
+    await follow(nav.getByRole("link", { name: "Cohorts", exact: true }), "/cohort");
+    await follow(nav.getByRole("link", { name: "Overview" }), "/");
+    assert(
+      (await page.getByRole("combobox", { name: "Cohort", exact: true }).inputValue()) === usable.id,
+      "The rail must show the cohort in scope after navigating",
+    );
     await page.getByRole("combobox", { name: "Cohort", exact: true }).selectOption("");
     await page.waitForURL((url) => !url.searchParams.has("cohort"));
     await ready();
-    checks.push("cohort scope in the URL: select, reload and clear");
+    checks.push("cohort scope in the URL: select, reload, navigate and clear");
   }
 
   await page.setViewportSize({ width: 390, height: 844 });

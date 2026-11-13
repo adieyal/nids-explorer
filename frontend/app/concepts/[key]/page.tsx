@@ -12,9 +12,13 @@ import {
 import { AddToDomain } from "@/features/domains";
 import { addFilterQuery } from "@/features/filters";
 import { href } from "@/lib/api";
+import { scopeQuery } from "@/lib/scope";
 import { Button, PageHeader } from "@/ui";
 
-type Props = { params: Promise<{ key: string }> };
+type Props = {
+  params: Promise<{ key: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+};
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const concept = await findConcept((await params).key);
@@ -25,15 +29,17 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 // A concept: how it spreads across the four waves first, then its coverage
 // and its sources with their code maps.
-export default async function ConceptPage({ params }: Props) {
+export default async function ConceptPage({ params, searchParams }: Props) {
   const concept = await findConcept((await params).key);
   if (!concept) notFound();
+  // Links carry the URL's cohort scope back to the scoped pages.
+  const scope = scopeQuery(await searchParams);
   const coverage = await conceptCoverage(concept.key);
   return (
     <>
       <PageHeader
         breadcrumbs={[
-          { label: "Concepts", href: "/concepts" },
+          { label: "Concepts", href: href("/concepts", scope) },
           { label: concept.title },
         ]}
         title={concept.title}
@@ -52,11 +58,11 @@ export default async function ConceptPage({ params }: Props) {
         }
         actions={
           <>
-            <Button href={href("/", addFilterQuery(concept.key))}>Filter by</Button>
+            <Button href={href("/", addFilterQuery(concept.key, scope))}>Filter by</Button>
             <Button
               href={href(
                 "/",
-                withCharts(new URLSearchParams(), [
+                withCharts(scope, [
                   ...DEFAULT_CHARTS,
                   `${concept.key}:waves`,
                 ]),

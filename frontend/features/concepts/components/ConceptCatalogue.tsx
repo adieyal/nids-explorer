@@ -1,11 +1,19 @@
 import Link from "next/link";
+import { href } from "@/lib/api";
 import { PageHeader } from "@/ui";
 import { WaveRuler } from "@/ui/charts";
 import type { Concept } from "../api";
 import { ENTITY_LABELS, KIND_LABELS, WAVES } from "../labels";
 import styles from "./ConceptCatalogue.module.css";
 
-export function ConceptCatalogue({ concepts }: { concepts: Concept[] }) {
+// `scope` is the URL's cohort scope, carried by the concept links.
+export function ConceptCatalogue({
+  concepts,
+  scope,
+}: {
+  concepts: Concept[];
+  scope: URLSearchParams;
+}) {
   return (
     <>
       <PageHeader
@@ -31,7 +39,7 @@ export function ConceptCatalogue({ concepts }: { concepts: Concept[] }) {
                 <th scope="row">
                   <Link
                     prefetch={false}
-                    href={`/concepts/${encodeURIComponent(concept.key)}`}
+                    href={href(`/concepts/${encodeURIComponent(concept.key)}`, scope)}
                   >
                     {concept.title}
                   </Link>

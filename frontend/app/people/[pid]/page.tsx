@@ -5,7 +5,8 @@ import { listConcepts } from "@/features/concepts";
 import { filterConcepts } from "@/features/filters";
 import { loadTimeline } from "@/features/people";
 import { loadPage, searchOf, viewError } from "@/lib/page";
-import { readScope } from "@/lib/scope";
+import { href } from "@/lib/api";
+import { readScope, scopeQuery } from "@/lib/scope";
 import { ErrorState, PageHeader } from "@/ui";
 
 type Props = {
@@ -27,7 +28,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
   if (scope.problem)
     return (
       <>
-        <PageHeader breadcrumbs={[{ label: "Overview", href: "/" }]} title={`Person ${pid}`} />
+        <PageHeader breadcrumbs={[{ label: "Overview", href: href("/", scopeQuery(search)) }]} title={`Person ${pid}`} />
         <CohortProblem problem={scope.problem} path={`/people/${pid}`} search={search} />
       </>
     );
@@ -40,7 +41,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
     <ErrorState
       title="Could not open this view"
       {...error}
-      breadcrumbs={[{ label: "Overview", href: "/" }]}
+      breadcrumbs={[{ label: "Overview", href: href("/", scopeQuery(search)) }]}
     />
   );
   if (!("page" in view)) return failed(view);

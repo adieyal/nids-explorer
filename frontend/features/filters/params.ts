@@ -1,5 +1,7 @@
 // The filters' part of the URL: repeated `f=` parameters, ANDed (docs/adr/0004).
 
+import { readScope, withScope } from "@/lib/scope";
+
 const FILTER = "f";
 // `add=<concept>` asks the overview to open a new filter for the concept.
 export const ADD_FILTER = "add";
@@ -27,9 +29,10 @@ export function hasLegacyFilters(search: URLSearchParams): boolean {
   return LEGACY_FILTERS.some((name) => search.has(name));
 }
 
-// The selection carried to another view: the viewed wave and the filters.
+// The selection carried to another view: the cohort scope, the viewed wave
+// and the filters.
 export function selectionQuery(wave: number, search: URLSearchParams) {
-  const query = new URLSearchParams({ wave: String(wave) });
+  const query = withScope(new URLSearchParams({ wave: String(wave) }), readScope(search));
   for (const text of filterTexts(search)) query.append(FILTER, text);
   return query;
 }
@@ -63,9 +66,11 @@ export function withoutFilters(search: URLSearchParams) {
   return withFilters(search, []);
 }
 
-// The overview query that opens a new filter on `concept`.
-export function addFilterQuery(concept: string) {
-  return new URLSearchParams({ [ADD_FILTER]: concept });
+// The overview query that opens a new filter on `concept`, added to `base`.
+export function addFilterQuery(concept: string, base = new URLSearchParams()) {
+  const query = new URLSearchParams(base);
+  query.set(ADD_FILTER, concept);
+  return query;
 }
 
 // `search` without the request to open a filter.

@@ -41,9 +41,11 @@ describe("filmstrip", () => {
   });
 
   it("shows four frames, links the other households and marks where the line stops", () => {
-    const html = renderToStaticMarkup(<Filmstrip frames={frames} wave={2} />);
+    const html = renderToStaticMarkup(
+      <Filmstrip frames={frames} wave={2} scope={new URLSearchParams({ cohort: "c1" })} />,
+    );
     expect(html.match(/<li /g)).toHaveLength(4);
-    expect(html).toContain('href="/households/1/101011"');
+    expect(html).toContain('href="/households/1/101011?cohort=c1"');
     expect(html).not.toContain('href="/households/2/201455"');
     expect(html).toContain("3 residents shared with W2");
     expect(html).toContain("No household in wave 3 shares residents");

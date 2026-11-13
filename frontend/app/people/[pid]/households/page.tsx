@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { HouseholdStory } from "@/components/households";
 import { CohortProblem, loadScope } from "@/features/cohorts";
 import { loadPage, searchOf, viewError } from "@/lib/page";
-import { readScope } from "@/lib/scope";
+import { href } from "@/lib/api";
+import { readScope, scopeQuery } from "@/lib/scope";
 import { ErrorState, PageHeader } from "@/ui";
 
 type Props = {
@@ -37,7 +38,7 @@ export default async function PersonHouseholdsPage({
       <ErrorState
         title="Could not open this view"
         {...view}
-        breadcrumbs={[{ label: `Person ${pid}`, href: `/people/${pid}` }]}
+        breadcrumbs={[{ label: `Person ${pid}`, href: href(`/people/${pid}`, scopeQuery(search)) }]}
       />
     );
   return <HouseholdStory view={view} />;

@@ -1,8 +1,8 @@
 import Variables, { type VariableColumn } from "@/components/variables";
 import { CohortProblem, loadScope } from "@/features/cohorts";
-import type { View } from "@/lib/api";
+import { href, type View } from "@/lib/api";
 import { loadPage, searchOf, viewError } from "@/lib/page";
-import { readScope } from "@/lib/scope";
+import { readScope, scopeQuery } from "@/lib/scope";
 import { ErrorState, PageHeader } from "@/ui";
 
 type Props = {
@@ -58,7 +58,7 @@ export default async function VariablesPage({ searchParams }: Props) {
       <ErrorState
         title="Could not open this view"
         {...first}
-        breadcrumbs={[{ label: "Overview", href: "/" }]}
+        breadcrumbs={[{ label: "Overview", href: href("/", scopeQuery(search)) }]}
       />
     );
   // Nothing is listed before a search or a module is chosen.
