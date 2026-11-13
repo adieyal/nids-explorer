@@ -1,0 +1,97 @@
+{
+  "q": "4018",
+  "groups": [
+    {
+      "kind": "person",
+      "more": true,
+      "items": [
+        {
+          "pid": 401800,
+          "gender": "male",
+          "born": 2000,
+          "waves": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "pid": 401801,
+          "gender": "male",
+          "born": 1999,
+          "waves": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "pid": 401802,
+          "gender": "female",
+          "born": 2000,
+          "waves": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "pid": 401803,
+          "gender": "male",
+          "born": 1997,
+          "waves": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "pid": 401806,
+          "gender": "female",
+          "born": 2003,
+          "waves": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "household",
+      "more": true,
+      "items": [
+        {
+          "wave": 4,
+          "hhid": 401800,
+          "residents": 3
+        },
+        {
+          "wave": 4,
+          "hhid": 401802,
+          "residents": 3
+        },
+        {
+          "wave": 4,
+          "hhid": 401803,
+          "residents": 1
+        },
+        {
+          "wave": 4,
+          "hhid": 401804,
+          "residents": null
+        },
+        {
+          "wave": 4,
+          "hhid": 401805,
+          "residents": null
+        }
+      ]
+    }
+  ]
+}

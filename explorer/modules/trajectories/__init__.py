@@ -2,7 +2,17 @@
 
 from .application.dtos import MemberPage, PersonMarks
 from .application.errors import PersonNotFound
-from .application.ports import ConceptPlans, TrajectoryReader
+from .application.ports import BaselineCompare, ConceptPlans, TrajectoryReader
+from .domain.attrition import (
+    CLASS_ORDER,
+    DEFAULT_BASELINE_CONCEPTS,
+    Attrition,
+    AttritionClass,
+    AttritionWave,
+    BaselineComparison,
+    BaselineRow,
+    class_filter,
+)
 from .domain.binning import Binning
 from .domain.observations import (
     DEATH_CONCEPT,
@@ -23,11 +33,19 @@ from .domain.trajectory import Flow, Trajectory, TransitionMatrix, WaveCounts
 from .facade import TrajectoriesFacade
 
 __all__ = [
+    'CLASS_ORDER',
     'DEATH_CONCEPT',
     'DEATH_STATES',
+    'DEFAULT_BASELINE_CONCEPTS',
     'MAX_VALUE_STATES',
     'TIMELINE_HEADER',
     'WAVES',
+    'Attrition',
+    'AttritionClass',
+    'AttritionWave',
+    'BaselineCompare',
+    'BaselineComparison',
+    'BaselineRow',
     'Binning',
     'Cohort',
     'ConceptPlans',
@@ -52,4 +70,5 @@ __all__ = [
     'WaveCounts',
     'WavePlan',
     'WaveStatus',
+    'class_filter',
 ]

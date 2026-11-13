@@ -19,6 +19,7 @@ from .domain.model import (
 )
 from .domain.plan import ConceptValue, ValuePlan
 from .domain.validation import Issue, Severity
+from .domain.weights import Tally, WeightKind, WeightPlan
 from .facade import ConceptsFacade
 
 __all__ = [
@@ -44,7 +45,10 @@ __all__ = [
     'SourceVariable',
     'State',
     'SurveyModule',
+    'Tally',
     'ValidationReport',
     'ValuePlan',
     'VariableCatalogue',
+    'WeightKind',
+    'WeightPlan',
 ]

@@ -15,6 +15,9 @@ MISSING_WORDS = ('missing', 'refus', "don't know", 'not applicable', 'not asked'
 # Missing codes a wave's dictionary does not label but its data holds: 15 wave 4 genders are -9, "Don't know" in
 # waves 1 to 3.
 UNLABELLED_MISSING = {('gender', 4): {-9}}
+# The reported concepts read the adult, child and proxy questionnaires as one group, because they ask the same question
+# (docs/design/phase7.md §4.2).
+SHARED_GROUPS = {'reported_gender': 'reported', 'reported_birth_year': 'reported'}
 
 
 def missing_label(label: str) -> bool:
@@ -40,13 +43,13 @@ class CuratedConceptTests(unittest.TestCase):
 
     def test_each_source_treats_exactly_its_missing_labelled_codes_as_missing(self) -> None:
         concepts = self.facade.list_concepts()
-        self.assertEqual(len(concepts), 20)
+        self.assertEqual(len(concepts), 22)
         for concept in concepts:
             if concept.key == OUTCOME:
                 continue
             for binding in concept.bindings:
                 for source in binding.sources:
-                    self.assertEqual(source.group, source.module)
+                    self.assertEqual(source.group, SHARED_GROUPS.get(concept.key, source.module))
                     self.assertEqual(dict(source.dropped), {})
                     for wave in binding.waves:
                         with self.subTest(concept=concept.key, wave=wave, column=source.column):

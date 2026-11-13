@@ -1,0 +1,173 @@
+{
+  "concept": "marital_status",
+  "by": "gender",
+  "unit": "people",
+  "rows": [
+    {
+      "key": "married",
+      "label": "Married"
+    },
+    {
+      "key": "living_with_partner",
+      "label": "Living with partner"
+    },
+    {
+      "key": "widowed",
+      "label": "Widowed"
+    },
+    {
+      "key": "divorced_separated",
+      "label": "Divorced or separated"
+    },
+    {
+      "key": "never_married",
+      "label": "Never married"
+    }
+  ],
+  "columns": [
+    {
+      "key": "male",
+      "label": "Male"
+    },
+    {
+      "key": "female",
+      "label": "Female"
+    }
+  ],
+  "cells": [
+    [
+      {
+        "count": 3505044,
+        "n": 1737,
+        "row_percent": 48.16229705166518,
+        "filters": [
+          "marital_status:married",
+          "gender:male"
+        ]
+      },
+      {
+        "count": 3772524,
+        "n": 2148,
+        "row_percent": 51.837702948334815,
+        "filters": [
+          "marital_status:married",
+          "gender:female"
+        ]
+      }
+    ],
+    [
+      {
+        "count": 960115,
+        "n": 519,
+        "row_percent": 49.3911143224715,
+        "filters": [
+          "marital_status:living_with_partner",
+          "gender:male"
+        ]
+      },
+      {
+        "count": 983787,
+        "n": 611,
+        "row_percent": 50.6088856775285,
+        "filters": [
+          "marital_status:living_with_partner",
+          "gender:female"
+        ]
+      }
+    ],
+    [
+      {
+        "count": 261835,
+        "n": 157,
+        "row_percent": 14.210288127922764,
+        "filters": [
+          "marital_status:widowed",
+          "gender:male"
+        ]
+      },
+      {
+        "count": 1580736,
+        "n": 1089,
+        "row_percent": 85.78971187207723,
+        "filters": [
+          "marital_status:widowed",
+          "gender:female"
+        ]
+      }
+    ],
+    [
+      {
+        "count": 157896,
+        "n": 86,
+        "row_percent": 28.49079754601227,
+        "filters": [
+          "marital_status:divorced_separated",
+          "gender:male"
+        ]
+      },
+      {
+        "count": 396304,
+        "n": 248,
+        "row_percent": 71.50920245398773,
+        "filters": [
+          "marital_status:divorced_separated",
+          "gender:female"
+        ]
+      }
+    ],
+    [
+      {
+        "count": 7703204,
+        "n": 4322,
+        "row_percent": 49.29371610090735,
+        "filters": [
+          "marital_status:never_married",
+          "gender:male"
+        ]
+      },
+      {
+        "count": 7923948,
+        "n": 5108,
+        "row_percent": 50.70628389909265,
+        "filters": [
+          "marital_status:never_married",
+          "gender:female"
+        ]
+      }
+    ]
+  ],
+  "row_totals": [
+    7277567,
+    1943902,
+    1842570,
+    554200,
+    15627153
+  ],
+  "row_n": [
+    3885,
+    1130,
+    1246,
+    334,
+    9430
+  ],
+  "column_totals": [
+    12588093,
+    14657299
+  ],
+  "column_n": [
+    6821,
+    9204
+  ],
+  "total": 27245392,
+  "n": 16025,
+  "missing": 21258873,
+  "weighting": {
+    "kind": "cs",
+    "concept": "household_weight",
+    "wave": 2,
+    "unit": "person",
+    "covered": 30286,
+    "uncovered": 4930,
+    "population": 48504265
+  }
+}

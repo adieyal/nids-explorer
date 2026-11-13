@@ -69,6 +69,20 @@
       ]
     }
   },
+  "flags": [
+    {
+      "key": "education_regressed",
+      "concept": "highest_education",
+      "pairs": [[1, 2]],
+      "cells": ["grade_7", "grade_5", null, null]
+    },
+    {
+      "key": "birth_year_shifted",
+      "concept": "reported_birth_year",
+      "pairs": [[1, 2]],
+      "cells": [1967, 1970, null, {"missing": "no_record"}]
+    }
+  ],
   "detail": {
     "card": {
       "indicator_id": "household_income",

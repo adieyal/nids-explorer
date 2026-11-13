@@ -160,6 +160,7 @@ class Metadata:
     outcome_labels: dict[int, dict[str, str]]
     coverage: list[tuple[int, int, int]]
     concepts: tuple[ConceptMetadata, ...]
+    quality_flags: tuple[dict[str, str], ...]  # the data-quality flag definitions (docs/design/phase7.md §4.4)
 
 
 def variable_id(variable: Variable) -> str:
@@ -167,7 +168,7 @@ def variable_id(variable: Variable) -> str:
 
 
 class MetadataCatalog:
-    def __init__(self, data: Dataset, concepts: ConceptsFacade, domains: DomainsFacade) -> None:
+    def __init__(self, data: Dataset, concepts: ConceptsFacade, domains: DomainsFacade, quality_flags: tuple[dict[str, str], ...]) -> None:
         total, definitions = data.variables('', None, None, limit=100_000)
         if total != len(definitions):
             raise ValueError('The metadata catalog must contain every source definition.')
@@ -198,7 +199,7 @@ class MetadataCatalog:
             {definition.key: DomainMetadata(definition.title, definition.description, tuple(f'{definition.key}:{index}' for index in range(len(definition.concepts)))) for definition in domains.definitions()},
             MODULE_LABELS, PERSON_MODULES, HOUSEHOLD_MODULES, tuple(Gender), tuple(Employment), tuple(Outcome),
             STATE_LABELS, tuple(EmploymentState), TRAJECTORY_STATE_LABELS, {wave: data.outcome_labels(wave) for wave in range(1, 5)}, data.coverage(),
-            tuple(concept_metadata(concept, concepts.bound_waves(concept.key)) for concept in concepts.list_concepts()))
+            tuple(concept_metadata(concept, concepts.bound_waves(concept.key)) for concept in concepts.list_concepts()), quality_flags)
 
 
 @dataclass(frozen=True)

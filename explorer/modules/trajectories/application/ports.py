@@ -4,6 +4,8 @@ from collections.abc import Mapping
 from typing import Protocol
 
 from explorer.modules.concepts import Concept, ValuePlan
+from explorer.modules.distributions import Comparison
+from explorer.modules.rules import And
 
 from ..domain.observations import Cohort, Observation, Selection, TrajectoryPlan
 from .dtos import MemberPage, PersonMarks
@@ -34,4 +36,12 @@ class TrajectoryReader(Protocol):
 
     def person(self, plans: tuple[TrajectoryPlan, ...], pid: int) -> PersonMarks:
         """One person's evidence, household and observations in every wave, for each plan."""
+        ...
+
+
+class BaselineCompare(Protocol):  # satisfied by DistributionsFacade
+    def compare_distribution(
+        self, key: str, wave: int, persons_a: frozenset[int] | None, persons_b: frozenset[int], current: And | None
+    ) -> Comparison:
+        """The concept's distribution in `wave` for both groups of people on one shared axis."""
         ...

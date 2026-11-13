@@ -8,7 +8,7 @@ import unittest
 
 import duckdb
 
-from explorer.composition import build_concepts, build_trajectories, connect
+from explorer.composition import build_concepts, build_distributions, build_trajectories, connect
 from explorer.modules.trajectories import Binning, Cohort, TrajectoriesFacade, Trajectory
 
 CONCEPTS = (
@@ -28,7 +28,8 @@ class FacadeEndToEndTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.connection = connect()
-        cls.facade = build_trajectories(cls.connection, build_concepts(cls.connection))
+        concepts = build_concepts(cls.connection)
+        cls.facade = build_trajectories(cls.connection, concepts, build_distributions(cls.connection, concepts))
         rows = cls.connection.execute('SELECT pid FROM person_wave WHERE wave = 1 ORDER BY pid LIMIT 1500').fetchall()
         cls.cohort = Cohort(1, frozenset(int(row[0]) for row in rows))
 

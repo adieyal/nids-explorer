@@ -23,8 +23,8 @@ from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, Stor
                        PredicateData, WireIndicatorCard, CohortSummary, FamilySnapshot, RESIDENCY_VIEWS, concept_detail, domain_indicators, field_values, indicator_metadata,
                        story_snapshots, variable_id)
 from .layout import household_layout
-from .api import COHORT, VERSUS, Versus, cohort_routes, ref_json, scope, scope_errors, trajectories_blueprint, view_routes
-from .composition import STORE_PATH, build_cohorts, build_concepts, build_distributions, build_domains, build_households, build_rules, build_trajectories, build_views, check_concepts, connect
+from .api import COHORT, VERSUS, Versus, cohort_routes, flag_json, quality_routes, ref_json, scope, scope_errors, trajectories_blueprint, view_routes
+from .composition import STORE_PATH, build_cohorts, build_concepts, build_distributions, build_domains, build_households, build_quality, build_rules, build_trajectories, build_views, check_concepts, connect
 from .modules.cohorts import CohortConflict, CohortKind, Definition, InvalidCohortRequest, ResolvedCohort
 from .modules.concepts import ConceptNotFound, Entity, Kind, Provenance
 from .modules.distributions import Category, Comparison, Crosstab, CrosstabSide, Distribution
@@ -114,7 +114,7 @@ def crosstab_json(chart: Crosstab, rules: RulesFacade) -> dict[str, object]:
             'row_totals':chart.row_totals,'column_totals':chart.column_totals,'total':chart.total,'missing':chart.missing}
 
 def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
-    """`warm` does the lazy per-process work now (about 1.5 s) so the first request after a restart is not the slow one."""
+    """`warm` does the lazy per-process work now (about 3 s) so the first request after a restart is not the slow one."""
     app = Flask(__name__)
     app.config['MAX_CONTENT_LENGTH'] = 16_384
     # Retain DuckDB's database/catalog cache between requests. Each request still
@@ -133,8 +133,9 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     app.register_blueprint(view_routes(build_views(concepts,store_path)))
     app.register_blueprint(cohort_routes(cohorts,rules))
     app.register_blueprint(scope_errors())
-    trajectory_facade = build_trajectories(survey,concepts)  # not `trajectories`: the legacy function of that name is used below
-    catalog=MetadataCatalog(database,concepts,domains)
+    trajectory_facade = build_trajectories(survey,concepts,distributions)  # not `trajectories`: the legacy function of that name is used below
+    quality = build_quality(concepts)
+    catalog=MetadataCatalog(database,concepts,domains,tuple(flag_json(flag) for flag in quality.flags()))
     catalog_json=app.json.dumps(catalog.data,separators=(',', ':'),sort_keys=True)
     metadata_version=hashlib.sha256(catalog_json.encode()).hexdigest()
     metadata_json='{"version":'+app.json.dumps(metadata_version)+','+catalog_json[1:]
@@ -460,6 +461,18 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
             without_record=without_record,page=page,pages=pages,size=size,columns=MEMBER_COLUMNS,
             rows=[list(astuple(person)) for person in people])
 
+    def quality_scope() -> frozenset[int]:
+        """The population `/members` reads: the cohort's members, or everyone, with a record in the wave and matching the
+        filters there."""
+        active=scope(request,cohorts).a
+        if 'wave' not in request.args and active is None:
+            abort(400,description='Choose a wave, or a cohort whose wave is used.')
+        current=filters() if 'wave' in request.args else filters().at_wave(active.wave)
+        selected=frozenset(rules.matching_people(requested(current).predicate,current.wave))
+        return selected&active.members if active else selected
+
+    app.register_blueprint(quality_routes(quality,quality_scope))
+
     @app.get('/lookup')
     def lookup() -> Response:
         current = filters()
@@ -631,7 +644,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         chosen,active=followed()
         return Versus(Cohort(cohort.baseline_wave,narrowed(other.members,chosen)),active.ref if active else None,other.ref)
 
-    app.register_blueprint(trajectories_blueprint(trajectory_facade,trajectory_cohort,trajectory_versus))
+    app.register_blueprint(trajectories_blueprint(trajectory_facade,trajectory_cohort,trajectory_versus,rules))
 
     def timeline_cell(observation: Observation | None) -> object:
         if observation is None:
@@ -672,7 +685,16 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
                 card.same_percent,card.explanation),'indicator':indicator_metadata(concepts.get_concept(cell))}
         return app.json.response(pid=pid,domain=selected_domain.id,
             waves=[{'wave':status.wave,'status':status.status,'hhid':status.hhid} for status in found.waves],
-            rows=rows,concepts=described,detail=detail)
+            rows=rows,concepts=described,detail=detail,flags=person_flags(pid))
+
+    def person_flags(pid: int) -> list[dict[str, object]]:
+        """The person's raised data-quality flags, each with its concept's cells in the timeline's encoding."""
+        raised=quality.person(pid)
+        if not raised:
+            return []
+        cells={row.concept: row.cells for row in trajectory_facade.timeline(pid,tuple(flag.concept for flag in raised)).rows}
+        return [{'key':flag.key,'concept':flag.concept,'pairs':[list(pair) for pair in flag.pairs],
+                 'cells':[timeline_cell(cell) for cell in cells[flag.concept]]} for flag in raised]
 
     @app.get('/lookup/suggestions')
     def lookup_suggestions() -> Response:
@@ -904,4 +926,5 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         database.person_ids()
         concepts.search('',100)  # the automatic concepts of the largest search page
         saved_history(1,(),None)  # the default cohort baseline
+        quality.counts(None)  # the data-quality flag index
     return app

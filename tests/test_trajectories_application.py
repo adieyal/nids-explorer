@@ -15,6 +15,8 @@ from explorer.modules.concepts import (
     State,
     ValuePlan,
 )
+from explorer.modules.distributions import Comparison
+from explorer.modules.rules import And
 from explorer.modules.trajectories import (
     DEATH_CONCEPT,
     WAVES,
@@ -117,9 +119,18 @@ class FakeReader:
         return self._marks
 
 
+class UnusedCompare:
+    """Only attrition compares distributions (tests/test_trajectories_attrition.py)."""
+
+    def compare_distribution(
+        self, key: str, wave: int, persons_a: frozenset[int] | None, persons_b: frozenset[int], current: And | None
+    ) -> Comparison:
+        raise AssertionError('a trajectory compares no distributions')
+
+
 def facade(reader: FakeReader, *concepts: Concept) -> TrajectoriesFacade:
     """The death concept is always known, as every plan reads it."""
-    return TrajectoriesFacade.from_ports(reader=reader, concepts=FakePlans(OUTCOME, *concepts))
+    return TrajectoriesFacade.from_ports(reader=reader, concepts=FakePlans(OUTCOME, *concepts), compare=UnusedCompare())
 
 
 def same(observation: Observation) -> tuple[Observation, ...]:
