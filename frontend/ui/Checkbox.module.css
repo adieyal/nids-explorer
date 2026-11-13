@@ -1,0 +1,44 @@
+/* Overrides the global label (flex column) and input (full width, 43 px)
+   rules, which made the native box render 30 px wide above its label. */
+.checkbox {
+  display: inline-flex;
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  font-weight: var(--weight-regular);
+  color: var(--ink);
+  cursor: pointer;
+}
+.box {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  min-height: 0;
+  margin: 2px 0 0;
+  padding: 0;
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+.box:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.box:disabled,
+.box:disabled + .text {
+  cursor: default;
+  opacity: 0.6;
+}
+.text {
+  display: flex;
+  flex-direction: column;
+}
+.label {
+  font-weight: var(--weight-medium);
+}
+.description {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}

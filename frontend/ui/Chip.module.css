@@ -1,0 +1,60 @@
+.chip {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  min-height: 26px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-pill);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-medium);
+}
+.neutral {
+  background: var(--surface);
+  border-color: var(--control-border);
+  color: var(--ink);
+}
+.accent {
+  background: var(--accent-wash);
+  border-color: var(--accent-wash);
+  color: var(--accent);
+}
+.label {
+  overflow: hidden;
+  padding: 0 var(--space-3);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.label:has(+ .remove) {
+  padding-right: var(--space-1);
+}
+/* Resets the global button look. */
+.remove,
+.remove:hover {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 22px;
+  height: 22px;
+  min-height: 0;
+  margin-right: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  font-size: var(--text-lg);
+  line-height: 1;
+  text-decoration: none;
+  cursor: pointer;
+}
+.remove:hover {
+  background: var(--surface-sunken);
+}
+.accent .remove:hover {
+  background: #d3e5da;
+}
+.remove:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 1px;
+}

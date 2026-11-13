@@ -1,0 +1,101 @@
+/* Buttons. The global button rule in globals.css is element-level, so every
+   state here is restated on the class to win over it (button:hover included). */
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  border: 1px solid transparent;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.md {
+  min-height: 36px;
+  padding: 0 var(--space-4);
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+}
+.sm {
+  min-height: 28px;
+  padding: 0 var(--space-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.button:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+.button:hover {
+  text-decoration: none;
+}
+.button:disabled,
+.button[aria-busy="true"] {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.primary,
+.primary:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--surface);
+}
+.primary:hover:not(:disabled) {
+  background: var(--accent-strong);
+}
+.secondary,
+.secondary:hover {
+  background: var(--surface);
+  border-color: var(--control-border);
+  color: var(--accent);
+}
+.secondary:hover:not(:disabled) {
+  background: var(--accent-wash);
+}
+.ghost,
+.ghost:hover {
+  background: transparent;
+  border-color: transparent;
+  color: var(--accent);
+}
+.ghost:hover:not(:disabled) {
+  background: var(--accent-wash);
+}
+.danger,
+.danger:hover {
+  background: var(--surface);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+.danger:hover:not(:disabled) {
+  background: #fdf0ef;
+}
+
+.icon {
+  display: inline-flex;
+  line-height: 0;
+}
+.spinner {
+  width: 12px;
+  height: 12px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  .spinner {
+    animation: none;
+    border-right-color: currentColor;
+    opacity: 0.6;
+  }
+}
+@keyframes spin {
+  to {
+    transform: rotate(1turn);
+  }
+}
