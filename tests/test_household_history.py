@@ -1,6 +1,5 @@
 """Person-anchored household snapshots without invented household continuity."""
 from pathlib import Path
-from urllib.parse import parse_qs,urlsplit
 import tempfile
 import unittest
 
@@ -56,8 +55,6 @@ class HouseholdHistoryTests(unittest.TestCase):
                       'from_household':'407986','from_wave':'4','from_residents':'0'}
             person=client.get('/people/314585?wave=4&'+context).get_json()['data']
             self.assertEqual(person['navigation_context'],expected)
-            query=parse_qs(urlsplit(person['cohort_back']).query)
-            self.assertEqual((urlsplit(person['cohort_back']).path,query['follow_wave'],query['state']),('/cohort',['4'],['unemployed']))
             for wave in (4,2):
                 history=client.get(f'/people/314585/households?wave={wave}&'+context).get_json()['data']
                 self.assertEqual(history['navigation_context'],expected)

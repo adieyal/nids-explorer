@@ -548,11 +548,6 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
     def person(pid: int) -> Response:
         current = filters()
         navigation=person_navigation_context(current)
-        cohort_params={key:value for key,value in navigation.items() if key.startswith('cohort_')}
-        cohort_back: str | None = None
-        if cohort_params:
-            cohort_back=url_for('cohort',**current.at_wave(int(cohort_params['cohort_wave'])).query(
-                follow_wave=cohort_params['cohort_follow'],state=cohort_params['cohort_state']))
         selected_domain=domains.get_domain(navigation['domain'])
         selected = selected_module(PERSON_MODULES,Module.INDIVIDUAL)
         search = text_parameter('field')
@@ -581,7 +576,7 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
             cards=domains.cards(selected_domain.id,current.wave,pid=pid,hhid=context_hhid,
                 persons=frozenset(saved.members) if saved else None,cohort_name=saved.summary.name if saved else None)
             wire=PersonData(current,pid,history,household_memberships,selected,search,roster_hhid,exists,
-                field_values(fields),selected_domain.id,context_hhid,context_source,indicator_values(selected_domain.id,cards,current.wave,catalog),cohort_back,navigation,
+                field_values(fields),selected_domain.id,context_hhid,context_source,indicator_values(selected_domain.id,cards,current.wave,catalog),navigation,
                 domains.list_domains(),domain_indicators(selected_domain,concepts))
             return render_page('person',wire)
 

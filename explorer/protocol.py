@@ -358,7 +358,6 @@ class PersonData:
     context_hhid: int | None
     context_source: str
     indicator_cards: tuple[WireIndicatorCard, ...]
-    cohort_back: str | None
     navigation_context: dict[str, str]
     domain_tabs: tuple[DomainEntry, ...]
     domain_indicators: dict[str, IndicatorMetadata]

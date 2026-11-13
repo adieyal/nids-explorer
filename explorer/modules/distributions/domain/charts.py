@@ -153,7 +153,8 @@ def default_edges(values: Mapping[float, int], whole: bool) -> tuple[float, ...]
     """About `DEFAULT_BUCKETS` equal-width buckets from the 1st to the 99th percentile, with edges at multiples of a
     round width (1, 2 or 5 times a power of ten, at least 1 when every value is whole). The last bucket is open, and
     values under the first edge fall in an open bucket of their own (see `axis`), so outliers are never dropped.
-    Equal percentiles give one bucket of width 1."""
+    Equal percentiles give one bucket of width 1. Whole values never start under the smallest observed value, so a
+    1–10 scale has no bucket for 0."""
     if not sum(values.values()):
         return ()
     low, high = percentile(values, 1), percentile(values, 99)
@@ -161,6 +162,8 @@ def default_edges(values: Mapping[float, int], whole: bool) -> tuple[float, ...]
     if whole:
         width = max(width, 1.0)
     start = math.floor(low / width) * width
+    if whole:
+        start = max(start, min(values))
     count = max(1, math.ceil((high - start) / width))
     digits = max(0, -math.floor(math.log10(width)))
     return tuple(round(start + index * width, digits) for index in range(count))

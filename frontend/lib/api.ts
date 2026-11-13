@@ -336,7 +336,6 @@ export const pageSchema = z.discriminatedUnion("page", [
       context_hhid: nullableNumber,
       context_source: z.string(),
       indicator_cards: z.array(indicatorSchema),
-      cohort_back: z.string().nullable(),
       navigation_context: textMap,
     }),
   }),
