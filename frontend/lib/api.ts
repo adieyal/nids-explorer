@@ -212,22 +212,6 @@ const householdWaveSchema = z.object({
   has_evidence: z.boolean(),
   households: z.array(associationSchema),
 });
-const chartSchema = z.object({
-  title: z.string(),
-  denominator: z.number(),
-  unit: z.string(),
-  missing: z.number(),
-  bars: z.array(
-    z.object({
-      label: z.string(),
-      count: z.number(),
-      // The complete `f=` list of the bar's drill-down.
-      filters: z.array(z.string()),
-      // The legacy drill-down; the backend always sends null.
-      changes: z.null(),
-    }),
-  ),
-});
 export const indicatorSchema = z.object({
   indicator: z.object({
     title: z.string(),
@@ -307,7 +291,6 @@ export const pageSchema = z.discriminatedUnion("page", [
         interviewed: z.number(),
         households: z.number(),
         resident_people: z.number(),
-        charts: z.array(chartSchema),
       }),
       people: z.array(personSchema),
       page: z.number(),

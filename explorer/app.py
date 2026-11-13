@@ -26,8 +26,9 @@ from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, Stor
                        PredicateData, concept_detail, domain_indicators, field_values, indicator_values, story_snapshots, variable_id)
 from .layout import family_layout
 from .composition import build_concepts, build_distributions, build_domains, build_rules, check_concepts, connect
-from .modules.concepts import ConceptNotFound
-from .modules.rules import And, FilterSyntaxError, Issue
+from .modules.concepts import ConceptNotFound, Entity, Kind
+from .modules.distributions import Category, Crosstab, Distribution
+from .modules.rules import And, FilterSyntaxError, InRange, Issue, RulesFacade
 
 PAGE_SIZE = 40
 
@@ -54,6 +55,36 @@ class Selection:
         """The `f=` filters that are not translated legacy parameters."""
         legacy=self.filters.predicate_filters()
         return tuple(text for text in self.texts if text not in legacy)
+
+def unit_name(unit: Entity) -> str:
+    return 'households' if unit is Entity.HOUSEHOLD else 'people'
+
+def chart_heading(category: Category) -> dict[str, object]:
+    return {'key':category.key,'label':category.label}
+
+def distribution_json(chart: Distribution, rules: RulesFacade) -> dict[str, object]:
+    """The `/distribution` payload for one concept: bars for a category, buckets for a number or money concept."""
+    payload: dict[str, object] = {'concept':chart.concept.key,'kind':chart.concept.kind.value,'unit':unit_name(chart.unit),'total':chart.total,'missing':{reason.value:count for reason,count in chart.missing.items()}}
+    if chart.concept.kind is Kind.CATEGORY:
+        payload['bars']=[{**chart_heading(bar.category),'count':bar.count,'percent':bar.percent,
+                          'filters':rules.format_filters(bar.drill)} for bar in chart.bars]
+        return payload
+    buckets=[]
+    for bar in chart.bars:
+        bounds=bar.category.condition
+        assert isinstance(bounds,InRange)
+        buckets.append({'label':bar.category.label,'minimum':bounds.minimum,'maximum':bounds.maximum,
+                        'upper_inclusive':bounds.upper_inclusive,'count':bar.count,'percent':bar.percent,
+                        'filters':rules.format_filters(bar.drill)})
+    return {**payload,'buckets':buckets,'median':chart.median}
+
+def crosstab_json(chart: Crosstab, rules: RulesFacade) -> dict[str, object]:
+    """The `/distribution` payload for a concept split by another; `missing` counts units missing either value."""
+    return {'concept':chart.concept.key,'by':chart.by.key,'unit':unit_name(chart.unit),
+            'rows':[chart_heading(row) for row in chart.rows],'columns':[chart_heading(column) for column in chart.columns],
+            'cells':[[{'count':cell.count,'row_percent':cell.row_percent,'filters':rules.format_filters(cell.drill)}
+                      for cell in line] for line in chart.cells],
+            'row_totals':chart.row_totals,'column_totals':chart.column_totals,'total':chart.total,'missing':chart.missing}
 
 def create_app(store_path: Path = STORE_PATH) -> Flask:
     app = Flask(__name__)
@@ -294,6 +325,30 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
             page = min(positive_parameter('page'),pages)
             people=data.people(current.wave,PAGE_SIZE,(page-1)*PAGE_SIZE,sort)
             return render_page('overview',OverviewData(current,sort,summary,people,page,pages,chosen.data))
+
+    def population(chosen: Selection) -> frozenset[int] | None:
+        """The people the filters select, within the active saved cohort; None means everyone."""
+        selected=matching(chosen)
+        saved=active_cohort()
+        if saved is None:
+            return None if selected is None else frozenset(selected)
+        return frozenset(saved.members) if selected is None else frozenset(saved.members)&frozenset(selected)
+
+    @app.get('/distribution')
+    def distribution() -> Response:
+        current=filters()
+        chosen=requested(current)
+        key=request.args.get('concept','').strip()
+        by=request.args.get('by','').strip()
+        if not key:
+            abort(400,description='Choose a concept to chart.')
+        persons=population(chosen)
+        try:
+            if by:
+                return app.json.response(crosstab_json(distributions.crosstab(key,by,current.wave,persons,chosen.predicate),rules))
+            return app.json.response(distribution_json(distributions.distribution(key,current.wave,persons,chosen.predicate),rules))
+        except ConceptNotFound as error:
+            abort(400,description=f'No concept is called {error.args[0]!r}.')
 
     @app.get('/lookup')
     def lookup() -> Response:

@@ -40,6 +40,10 @@ def _concept_issues(concept: Concept, dictionary: dict[tuple[int, SurveyModule, 
     def error(wave: int | None, message: str) -> None:
         issues.append(Issue(Severity.ERROR, concept.key, wave, message))
 
+    if concept.buckets and concept.kind is Kind.CATEGORY:
+        error(None, 'only number and money concepts have buckets')
+    if any(low >= high for low, high in zip(concept.buckets, concept.buckets[1:], strict=False)):
+        error(None, f'bucket edges {list(concept.buckets)} are not strictly increasing')
     states = {state.key for state in concept.states}
     bound: set[int] = set()
     for binding in concept.bindings:

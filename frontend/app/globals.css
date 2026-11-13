@@ -325,12 +325,6 @@ summary {
   padding-top: 7px;
   line-height: 1.4;
 }
-.chart-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
-  margin-bottom: 44px;
-}
 .chart {
   background: var(--surface);
   border: 1px solid var(--line);
@@ -376,12 +370,6 @@ summary {
   min-width: 34px;
   text-align: right;
   font-weight: 550;
-}
-.bar-track {
-  height: 9px;
-  background: var(--soft);
-  border-radius: 2px;
-  overflow: hidden;
 }
 .bar i {
   display: block;
@@ -768,9 +756,6 @@ tbody tr:hover {
   font-size: 2.7rem;
 }
 @media (max-width: 1050px) {
-  .chart-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .timeline {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -869,10 +854,6 @@ tbody tr:hover {
   .section-heading span,
   .section-heading > a {
     font-size: 0.77rem;
-  }
-  .chart-grid {
-    grid-template-columns: 1fr;
-    gap: 14px;
   }
   .chart {
     padding: 19px;
@@ -1973,36 +1954,6 @@ tbody tr:hover {
   margin: 14px 0;
 }
 /* React views retain the explorer's typography and colour palette. */
-.bar-row {
-  display: grid;
-  grid-template-columns: minmax(120px, 1fr) 1.5fr 60px;
-  gap: 12px;
-  align-items: center;
-  margin: 11px 0;
-  font-size: 0.8rem;
-  text-decoration: none;
-}
-.bar-track {
-  height: 12px;
-  background: var(--soft);
-  border-radius: 3px;
-  overflow: hidden;
-}
-.bar-track i {
-  display: block;
-  height: 100%;
-  background: #46806a;
-}
-.chart-card {
-  background: white;
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  padding: 24px;
-  min-width: 0;
-}
-.chart-card h2 {
-  font-size: 1.1rem;
-}
 .codes > div {
   display: contents;
 }
@@ -2058,13 +2009,7 @@ tbody tr:hover {
   }
 }
 @media (max-width: 650px) {
-  .bar-row {
-    grid-template-columns: minmax(90px, 1fr) 1fr 45px;
-  }
   .page-heading > .button {
     align-self: start;
-  }
-  .chart-card {
-    padding: 18px;
   }
 }

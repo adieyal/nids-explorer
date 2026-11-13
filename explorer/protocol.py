@@ -59,7 +59,8 @@ class ConceptBindingMetadata:
 
 @dataclass(frozen=True)
 class ConceptMetadata:
-    """A curated concept as the catalogue carries it: `waves` are its bound waves; sources keep priority order."""
+    """A curated concept as the catalogue carries it: `waves` are its bound waves; sources keep priority order;
+    `buckets` are its chart bucket edges, empty when charts choose their own."""
     key: str
     title: str
     entity: str
@@ -69,6 +70,7 @@ class ConceptMetadata:
     states: tuple[State, ...]
     waves: tuple[int, ...]
     bindings: tuple[ConceptBindingMetadata, ...]
+    buckets: tuple[float, ...]
 
 
 def concept_metadata(concept: Concept, waves: tuple[int, ...]) -> ConceptMetadata:
@@ -77,7 +79,7 @@ def concept_metadata(concept: Concept, waves: tuple[int, ...]) -> ConceptMetadat
             tuple(ConceptSourceMetadata(source.module.value, source.column, source.group,
                 {str(code): state for code, state in source.codes.items()}, tuple(sorted(source.missing)),
                 {str(code): reason for code, reason in source.dropped.items()}) for source in binding.sources))
-            for binding in concept.bindings))
+            for binding in concept.bindings),concept.buckets)
 
 
 @dataclass(frozen=True)

@@ -193,6 +193,15 @@ class ValidationTests(unittest.TestCase):
         equal = report(income(binding((1,), INCOME, minimum=5.0, maximum=5.0)), variables=(entry(1, INCOME),))
         self.assertEqual(equal.errors, ())
 
+    def test_buckets_must_increase_and_belong_to_numbers(self) -> None:
+        variables = (entry(1, INCOME),)
+        good = report(replace(income(binding((1,), INCOME)), buckets=(0.0, 2000.0)), variables=variables)
+        self.assertEqual(good.errors, ())
+        flat = report(replace(income(binding((1,), INCOME)), buckets=(0.0, 5.0, 5.0)), variables=variables)
+        self.assertEqual(messages(flat.errors), [(None, 'bucket edges [0.0, 5.0, 5.0] are not strictly increasing')])
+        category = report(replace(marital(binding((1,), ADULT)), buckets=(1.0, 2.0)), variables=(entry(1, ADULT),))
+        self.assertEqual(messages(category.errors), [(None, 'only number and money concepts have buckets')])
+
     def test_entity_must_match_the_source_module(self) -> None:
         result = report(income(binding((1,), replace(INCOME, module=SurveyModule.ADULT))), variables=())
         self.assertIn(

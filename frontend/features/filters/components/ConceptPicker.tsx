@@ -1,3 +1,4 @@
+"use client";
 import { useState } from "react";
 import type { FilterConcept } from "../labels";
 import styles from "./Filters.module.css";

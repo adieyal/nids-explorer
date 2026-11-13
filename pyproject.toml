@@ -133,6 +133,8 @@ exclude = [
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
+# Chart bucket labels use the en dash ("0–14"), as the overview always has.
+allowed-confusables = ["–"]
 
 [tool.ruff.lint.isort]
 force-sort-within-sections = true

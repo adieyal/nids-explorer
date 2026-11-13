@@ -249,6 +249,11 @@ class TomlLoaderTests(unittest.TestCase):
         self.assertEqual((dict(adult.codes), dict(adult.dropped)), ({1: 'yes'}, {-2: 'Not asked'}))
         self.assertEqual((dict(child_source.codes), dict(child_source.dropped)), ({1: 'yes', 9: 'yes'}, {}))
 
+    def test_parses_bucket_edges(self) -> None:
+        self.assertEqual(parse_concepts(MINIMAL)[0].buckets, ())
+        (concept,) = parse_concepts(with_changes({'buckets': [0, 2000.5]}))
+        self.assertEqual(concept.buckets, (0.0, 2000.5))
+
     def test_rejects_malformed_definitions(self) -> None:
         category = {'kind': 'category', 'states': []}
         cases = {
@@ -264,6 +269,8 @@ class TomlLoaderTests(unittest.TestCase):
             "binding: unknown keys \\['missing'\\]": with_changes(binding={'missing': [-9]}),
             "'-2' must not be empty": with_changes(category, {'min': None}, {'codes': {}, 'dropped': {'-2': ''}}),
             "'states' is required": with_changes({'kind': 'category'}, {'min': None}, {'codes': {}}),
+            "buckets: 'x' is not a number": with_changes({'buckets': [0, 'x']}),
+            'buckets: expected a list': with_changes({'buckets': 5}),
         }
         for message, document in cases.items():
             with self.subTest(message), self.assertRaisesRegex(ConceptDefinitionError, message):

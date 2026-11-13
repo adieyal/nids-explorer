@@ -181,7 +181,7 @@ class ConceptEndpointTests(unittest.TestCase):
         self.assertEqual(len(concepts), 20)
         for concept in concepts:
             with self.subTest(concept['key']):
-                self.assertEqual(set(concept), {'key','title','entity','kind','unit','note','states','waves','bindings'})
+                self.assertEqual(set(concept), {'key','title','entity','kind','unit','note','states','waves','bindings','buckets'})
                 self.assertTrue(all(set(state) == {'key','label'} for state in concept['states']))
                 self.assertEqual(concept['waves'], sorted(wave for binding in concept['bindings'] for wave in binding['waves']))
                 for binding in concept['bindings']:
@@ -195,7 +195,7 @@ class ConceptEndpointTests(unittest.TestCase):
             'states':[{'key':'married','label':'Married'},{'key':'living_with_partner','label':'Living with partner'},
                       {'key':'widowed','label':'Widowed'},{'key':'divorced_separated','label':'Divorced or separated'},
                       {'key':'never_married','label':'Never married'}],
-            'waves':[1,2,3,4],
+            'waves':[1,2,3,4],'buckets':[],
             'bindings':[
                 {'waves':[1,2,3],'minimum':None,'maximum':None,'sources':[
                     {'module':'adult','column':'a_marstt','group':'adult','codes':codes,'missing':[-9,-8,-5,-3],'dropped':{}},
@@ -205,6 +205,7 @@ class ConceptEndpointTests(unittest.TestCase):
                      'missing':[-9],'dropped':{}}]}]})
         age = next(concept for concept in concepts if concept['key'] == 'age')
         self.assertEqual((age['kind'], age['unit'], age['states']), ('number', 'years', []))
+        self.assertEqual(age['buckets'], [0, 15, 25, 35, 45, 55, 65])
         self.assertEqual({(binding['minimum'], binding['maximum']) for binding in age['bindings']}, {(0, 130)})
 
     def test_catalogue_version_changes_with_the_curated_concepts(self) -> None:

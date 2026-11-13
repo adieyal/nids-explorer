@@ -1,10 +1,10 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
+import { ChartGrid } from "@/features/charts";
 import {
   FilterChips,
   selectionQuery,
-  withFilters,
   type FilterConcept,
 } from "@/features/filters";
 import { ShellSidebar } from "@/features/shell";
@@ -23,7 +23,8 @@ import {
 // `concepts` come from the server-side catalogue, for the filter chips.
 export function OverviewView({ concepts }: { concepts: FilterConcept[] }) {
   return (
-    <ExplorerPage page="overview">
+    // Charts (`c=`) are fetched by each chart, not with the overview.
+    <ExplorerPage page="overview" localParams={["c"]}>
       {(view, refresh, status) => (
         <Overview
           view={view}
@@ -125,37 +126,11 @@ function Overview({
           Follow this cohort
         </Link>
       </section>
-      <div className="chart-grid">
-        {summary.charts.map((chart) => (
-          <section className="chart-card" key={chart.title}>
-            <h2>{chart.title}</h2>
-            <p className="muted">
-              {number(chart.denominator)} usable records · {chart.unit}
-            </p>
-            {chart.bars.map((bar, index) => (
-              <Link
-                prefetch={false}
-                className="bar-row"
-                key={`${bar.label}-${index}`}
-                href={href("/", withFilters(search, bar.filters))}
-              >
-                <span>{bar.label}</span>
-                <span className="bar-track">
-                  <i
-                    style={{
-                      width: `${chart.denominator ? (100 * bar.count) / chart.denominator : 0}%`,
-                    }}
-                  />
-                </span>
-                <strong>{number(bar.count)}</strong>
-              </Link>
-            ))}
-            {chart.missing > 0 && (
-              <small>{number(chart.missing)} missing or unusable values</small>
-            )}
-          </section>
-        ))}
-      </div>
+      <ChartGrid
+        concepts={concepts}
+        wave={filters.wave}
+        filters={data.predicate.filters}
+      />
       <section>
         <div className="section-heading">
           <h2>People in this cohort</h2>

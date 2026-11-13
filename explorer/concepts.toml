@@ -2,6 +2,8 @@
 # Each binding lists sources in priority order: the first source holding a record for the person or household wins.
 # Each source lists the codes it treats as missing (`missing`) and maps its remaining codes onto the concept's states
 # (`codes`); a code it deliberately leaves out goes in `dropped`, with the reason.
+# A number or money concept may list `buckets`, the ascending lower edges of its chart buckets: [0, 15, 65] means
+# [0, 15), [15, 65) and [65, ∞). Without them, charts choose buckets from the selection's values.
 
 [[concept]]
 key = "highest_education"
@@ -152,6 +154,7 @@ title = "Household residents"
 entity = "household"
 kind = "number"
 unit = "residents"
+buckets = [1, 2, 3, 5, 7]
 
 [[concept.binding]]
 waves = [1, 3, 4]
@@ -333,6 +336,7 @@ entity = "household"
 kind = "money"
 unit = "per month"
 note = "Nominal monthly rand, full imputations."
+buckets = [0, 2000, 5000, 10000, 20000]
 
 [[concept.binding]]
 waves = [1, 3, 4]
@@ -680,6 +684,7 @@ title = "Age"
 entity = "person"
 kind = "number"
 unit = "years"
+buckets = [0, 15, 25, 35, 45, 55, 65]
 
 [[concept.binding]]
 waves = [1, 2]
