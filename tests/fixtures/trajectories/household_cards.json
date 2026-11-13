@@ -1,0 +1,93 @@
+{
+  "domain": "finances",
+  "cards": [
+    {
+      "indicator_id": "household_income",
+      "variable_id": "1:household_derived:w1_hhincome",
+      "value": "R3,500",
+      "raw": "3500",
+      "available": true,
+      "population": "Households of people in wave 1 with a usable value",
+      "total": 5400,
+      "excluded": 400,
+      "numeric": {
+        "count": 5000,
+        "percentile": 41.2,
+        "below": 2000,
+        "equal": 120,
+        "above": 2880,
+        "median": 3600
+      },
+      "categories": [],
+      "same_percent": null,
+      "median_display": "R3,600",
+      "explanation": ""
+    },
+    {
+      "indicator_id": "household_spending",
+      "variable_id": "1:household_derived:w1_expenditure",
+      "value": "R2,100",
+      "raw": "2100",
+      "available": true,
+      "population": "Households of people in wave 1 with a usable value",
+      "total": 4300,
+      "excluded": 300,
+      "numeric": {
+        "count": 4000,
+        "percentile": 45.0,
+        "below": 1700,
+        "equal": 200,
+        "above": 2100,
+        "median": 2300
+      },
+      "categories": [],
+      "same_percent": null,
+      "median_display": "R2,300",
+      "explanation": ""
+    },
+    {
+      "indicator_id": "household_questionnaire.h_grant",
+      "variable_id": "1:household_questionnaire:w1_h_grant",
+      "value": "Yes",
+      "raw": "1",
+      "available": true,
+      "population": "Households of people in wave 1 with a usable value",
+      "total": 5200,
+      "excluded": 200,
+      "numeric": null,
+      "categories": [
+        {
+          "label": "Yes",
+          "count": 3000,
+          "percent": 60.0,
+          "current": true
+        },
+        {
+          "label": "No",
+          "count": 2000,
+          "percent": 40.0,
+          "current": false
+        }
+      ],
+      "same_percent": 60.0,
+      "median_display": "",
+      "explanation": ""
+    }
+  ],
+  "indicators": {
+    "household_questionnaire.h_grant": {
+      "title": "Household received a grant",
+      "sources": [
+        {
+          "module": "household_questionnaire",
+          "column": "h_grant"
+        }
+      ],
+      "measure": "category",
+      "unit": "",
+      "minimum": null,
+      "maximum": null,
+      "note": "Not harmonised: labels may differ across waves."
+    }
+  }
+}

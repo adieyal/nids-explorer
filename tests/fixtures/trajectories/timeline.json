@@ -1,0 +1,110 @@
+{
+  "pid": 301234,
+  "domain": "finances",
+  "waves": [
+    {
+      "wave": 1,
+      "status": "observed",
+      "hhid": 101011
+    },
+    {
+      "wave": 2,
+      "status": "observed",
+      "hhid": 201455
+    },
+    {
+      "wave": 3,
+      "status": "deceased",
+      "hhid": null
+    },
+    {
+      "wave": 4,
+      "status": "no_evidence",
+      "hhid": null
+    }
+  ],
+  "rows": [
+    {
+      "concept": "interview_outcome",
+      "cells": ["interviewed", "interviewed", null, null]
+    },
+    {
+      "concept": "age",
+      "cells": [41, 43, null, null]
+    },
+    {
+      "concept": "household_income",
+      "cells": [
+        3500,
+        {
+          "missing": "missing_code"
+        },
+        null,
+        null
+      ]
+    },
+    {
+      "concept": "adult.a_xyz",
+      "cells": ["2", "1", null, null]
+    },
+    {
+      "concept": "old_removed_key",
+      "removed": true
+    }
+  ],
+  "concepts": {
+    "adult.a_xyz": {
+      "title": "Worked for pay in the last 7 days",
+      "kind": "category",
+      "unit": "",
+      "states": [
+        {
+          "key": "1",
+          "label": "Yes"
+        },
+        {
+          "key": "2",
+          "label": "No"
+        }
+      ]
+    }
+  },
+  "detail": {
+    "card": {
+      "indicator_id": "household_income",
+      "variable_id": "1:household_derived:w1_hhincome",
+      "value": "R3,500",
+      "raw": "3500",
+      "available": true,
+      "population": "Households of people in wave 1 with a usable value",
+      "total": 5400,
+      "excluded": 400,
+      "numeric": {
+        "count": 5000,
+        "percentile": 41.2,
+        "below": 2000,
+        "equal": 120,
+        "above": 2880,
+        "median": 3600
+      },
+      "categories": [],
+      "same_percent": null,
+      "median_display": "R3,600",
+      "explanation": ""
+    },
+    "indicator": {
+      "title": "Monthly household income",
+      "sources": [
+        {
+          "module": "household_derived",
+          "column": "hhincome"
+        }
+      ],
+      "measure": "money",
+      "unit": "per month",
+      "minimum": 0,
+      "maximum": null,
+      "note": "Nominal monthly rand, full imputations."
+    }
+  }
+}
