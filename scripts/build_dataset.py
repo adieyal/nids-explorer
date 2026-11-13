@@ -1,6 +1,7 @@
 """Build a labelled longitudinal DuckDB dataset from the preserved Stata releases."""
 from __future__ import annotations
 
+import argparse
 import json
 from pathlib import Path
 import re
@@ -57,9 +58,15 @@ def read_stata(path: Path) -> tuple[pd.DataFrame, list[VariableRecord]]:
     return frame, records
 
 def main() -> None:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--database', type=Path, default=OUT / 'nids.duckdb',
+                        help='DuckDB file to write (default: data/derived/nids.duckdb). The file is built beside it and renamed into place.')
+    parser.add_argument('--no-exports', action='store_true',
+                        help='Skip the Parquet, CSV and validation.json files in data/derived; use when building a database to compare before swapping it in.')
+    arguments = parser.parse_args()
     OUT.mkdir(exist_ok=True)
-    database = OUT / 'nids.duckdb'
-    partial = OUT / 'nids.build.duckdb'
+    database = arguments.database.resolve()
+    partial = database.with_suffix('.build.duckdb')
     partial.unlink(missing_ok=True)
     connection = duckdb.connect(str(partial))
     connection.execute("SET memory_limit='3GB'")
@@ -110,10 +117,12 @@ def main() -> None:
                l.questionnaire, l.hh_outcome, l.ind_outcome,
                l.pid IS NOT NULL AS has_link_record,
                a.pid IS NOT NULL AS has_admin_record,
+               r.pid IS NOT NULL AS is_resident,
                d.* EXCLUDE (wave,pid,hhid)
         FROM person_wave_keys k
         LEFT JOIN link_person_wave l USING(wave,pid)
         LEFT JOIN admin a USING(wave,pid)
+        LEFT JOIN (SELECT DISTINCT wave,pid FROM household_membership WHERE r_pres=1) r USING(wave,pid)
         LEFT JOIN individual_derived d USING(wave,pid)''')
     connection.execute('''CREATE TABLE persons AS
         SELECT pid, min(wave) AS first_evidence_wave, max(wave) AS last_evidence_wave,
@@ -142,17 +151,23 @@ def main() -> None:
     label_fields = ['best_gen', 'best_race', 'best_edu', 'empl_stat']
     label_select = ', '.join(f'COALESCE(json_extract_string(v{i}.value_labels, \'$."\' || CAST(p.{field} AS BIGINT)::VARCHAR || \'"\'), \'Unlabelled code \' || CAST(p.{field} AS BIGINT)::VARCHAR) AS {field}_label' for i, field in enumerate(label_fields))
     label_joins = ' '.join(f"LEFT JOIN variable_dictionary v{i} ON v{i}.wave=p.wave AND v{i}.module='individual_derived' AND v{i}.variable='{field}'" for i, field in enumerate(label_fields))
-    connection.execute(f'CREATE VIEW person_profile AS SELECT p.*, {label_select} FROM person_wave p {label_joins}')
+    # Tables, not views: the label joins and JSON lookups cost more than the rows. Sorted for pid and household lookups; no indexes (they did not help).
+    connection.execute(f'CREATE TABLE person_profile AS SELECT p.*, {label_select} FROM person_wave p {label_joins} ORDER BY p.pid, p.wave')
     roster_labels = ['r_pres', 'r_relhead', 'r_gen']
     roster_select = ', '.join(f'COALESCE(json_extract_string(v{i}.value_labels, \'$."\' || CAST(m.{field} AS BIGINT)::VARCHAR || \'"\'), \'Unlabelled code \' || CAST(m.{field} AS BIGINT)::VARCHAR) AS {field}_label' for i, field in enumerate(roster_labels))
     roster_joins = ' '.join(f"LEFT JOIN variable_dictionary v{i} ON v{i}.wave=m.wave AND v{i}.module='household_membership' AND v{i}.variable='{field}'" for i, field in enumerate(roster_labels))
-    connection.execute(f'CREATE VIEW membership_profile AS SELECT m.*, {roster_select} FROM household_membership m {roster_joins}')
-    dictionary_frame.to_csv(OUT / 'variable_dictionary.csv', index=False)
+    connection.execute(f'CREATE TABLE membership_profile AS SELECT m.*, {roster_select} FROM household_membership m {roster_joins} ORDER BY m.wave, m.hhid, m.pid')
     checks: dict[str, int] = {}
     for table, keys in [('person_wave','wave,pid'),('persons','pid'),('household_wave','wave,hhid'),('household_membership','wave,hhid,pid'),('link','pid')]:
         checks[f'{table}_duplicate_keys'] = connection.execute(f'SELECT count(*) FROM (SELECT {keys} FROM {table} GROUP BY ALL HAVING count(*)>1)').fetchone()[0]
         if checks[f'{table}_duplicate_keys']:
             raise ValueError(f'Non-unique key in {table}')
+    checks['person_profile_rows'] = connection.execute('SELECT count(*) FROM person_profile').fetchone()[0]
+    assert checks['person_profile_rows'] == connection.execute('SELECT count(*) FROM person_wave').fetchone()[0], 'person_profile must keep one row per person-wave'
+    checks['membership_profile_rows'] = connection.execute('SELECT count(*) FROM membership_profile').fetchone()[0]
+    assert checks['membership_profile_rows'] == connection.execute('SELECT count(*) FROM household_membership').fetchone()[0], 'membership_profile must keep one row per roster entry'
+    checks['resident_flag_disagreements'] = connection.execute('SELECT count(*) FROM person_wave p WHERE p.is_resident <> EXISTS(SELECT 1 FROM household_membership m WHERE m.wave=p.wave AND m.pid=p.pid AND m.r_pres=1)').fetchone()[0]
+    assert checks['resident_flag_disagreements'] == 0
     checks['membership_rows_preserved'] = connection.execute('SELECT count(*) FROM household_membership').fetchone()[0]
     assert checks['membership_rows_preserved'] == sum(int(x['rows']) for x in inventory if x['module']=='household_membership')
     checks['membership_without_person_wave'] = connection.execute('SELECT count(*) FROM household_membership m ANTI JOIN person_wave p USING(wave,pid)').fetchone()[0]
@@ -166,11 +181,13 @@ def main() -> None:
         count(*) FILTER(WHERE ind_outcome=1) successful_individuals,
         count(*) FILTER(WHERE hhid IS NULL) without_link_household
         FROM person_wave p GROUP BY wave ORDER BY wave''').fetchdf()
-    profile.to_csv(OUT / 'wave_summary.csv', index=False)
-    for table in ['persons','person_wave','household_wave','household_membership','household_transitions','adult','child','proxy','admin','variable_dictionary']:
-        connection.execute(f"COPY {table} TO '{OUT / (table + '.parquet')}' (FORMAT PARQUET, COMPRESSION ZSTD)")
     report = dict(counts=counts, checks=checks, source_inventory=inventory, wave_summary=profile.to_dict(orient='records'))
-    (OUT / 'validation.json').write_text(json.dumps(report, indent=2) + '\n')
+    if not arguments.no_exports:
+        dictionary_frame.to_csv(OUT / 'variable_dictionary.csv', index=False)
+        profile.to_csv(OUT / 'wave_summary.csv', index=False)
+        for table in ['persons','person_wave','household_wave','household_membership','household_transitions','adult','child','proxy','admin','variable_dictionary']:
+            connection.execute(f"COPY {table} TO '{OUT / (table + '.parquet')}' (FORMAT PARQUET, COMPRESSION ZSTD)")
+        (OUT / 'validation.json').write_text(json.dumps(report, indent=2) + '\n')
     connection.execute('CHECKPOINT')
     connection.close()
     partial.replace(database)

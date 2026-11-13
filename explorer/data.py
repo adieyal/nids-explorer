@@ -526,7 +526,7 @@ class Dataset:
         """Counts of the selected people in `wave`."""
         where,values = self.cohort_where(wave)
         total,interviewed,households,residents = self.db.execute(f'''SELECT count(*),count(*) FILTER(WHERE ind_outcome=1),
-            count(DISTINCT p.hhid),count(*) FILTER(WHERE EXISTS(SELECT 1 FROM household_membership m WHERE m.wave=p.wave AND m.pid=p.pid AND m.r_pres=1))
+            count(DISTINCT p.hhid),count(*) FILTER(WHERE p.is_resident)
             FROM person_wave p LEFT JOIN household_wave h USING(wave,hhid) WHERE {where}''',values).fetchone()
         return Summary(int(total),int(interviewed),int(households),int(residents))
 
