@@ -4,6 +4,7 @@ from __future__ import annotations
 from dataclasses import dataclass, replace
 from datetime import date, datetime
 from enum import StrEnum
+from functools import lru_cache
 import json
 import math
 from pathlib import Path
@@ -14,6 +15,14 @@ import duckdb
 
 DATABASE = Path(__file__).resolve().parents[1] / 'data/derived/nids.duckdb'
 type Scalar = str | int | float | date | datetime | None
+
+# The survey is read-only, so these are filled once per process and never invalidated. Keys carry the database path.
+_LABELS: dict[tuple[str,int,str,str,bool],dict[str,str]] = {}
+_PERSON_IDS: dict[str,frozenset[int]] = {}
+
+@lru_cache(maxsize=None)
+def codebook(value_labels: str) -> dict[str,str]:
+    return json.loads(value_labels)
 
 class Gender(StrEnum):
     ALL = 'all'
@@ -245,7 +254,6 @@ class Variable:
 @dataclass(frozen=True)
 class Field:
     variable: Variable
-    value: str
     raw: str
 
 @dataclass(frozen=True)
@@ -276,7 +284,7 @@ class Dataset:
                  selected: tuple[int, ...] | None = None) -> None:
         """`selected` holds the people the filters match (`RulesFacade.matching_people`); None means no filters."""
         self.db = duckdb.connect(str(path), read_only=True)
-        self._labels: dict[tuple[int,str,str,bool],dict[str,str]] = {}
+        self._path = str(path)
         self.scope_ids = scope_ids
         self.cohort_name = cohort_name
         self.selected = selected
@@ -340,13 +348,19 @@ class Dataset:
                 for hhid,size in rows]
 
     def labels(self, wave: int, module: str, variable: str, source_name: bool = False) -> dict[str,str]:
-        cache_key = (wave,module,variable,source_name)
-        if cache_key in self._labels:
-            return self._labels[cache_key]
+        cache_key = (self._path,wave,module,variable,source_name)
+        if cache_key in _LABELS:
+            return _LABELS[cache_key]
         key = 'source_variable' if source_name else 'variable'
         row = self.db.execute(f'SELECT value_labels FROM variable_dictionary WHERE wave=? AND module=? AND {key}=?', [wave,module,variable]).fetchone()
-        self._labels[cache_key] = json.loads(row[0]) if row else {}
-        return self._labels[cache_key]
+        _LABELS[cache_key] = codebook(row[0]) if row else {}
+        return _LABELS[cache_key]
+
+    def person_ids(self) -> frozenset[int]:
+        ids = _PERSON_IDS.get(self._path)
+        if ids is None:
+            ids = _PERSON_IDS[self._path] = frozenset(int(row[0]) for row in self.db.execute('SELECT pid FROM persons').fetchall())
+        return ids
 
     def outcome_labels(self, wave: int) -> dict[str,str]:
         return {code:OUTCOME_LABELS.get(code,label) for code,label in self.labels(4,'link',f'w{wave}_ind_outcome',True).items()}
@@ -364,7 +378,7 @@ class Dataset:
         identifier = positive_id(value)
         if identifier is None:
             return Relationship(None,'Not recorded' if value is None else f'Unlabelled code {key}')
-        indexed = bool(self.db.execute('SELECT 1 FROM persons WHERE pid=?',[identifier]).fetchone())
+        indexed = identifier in self.person_ids()
         return Relationship(identifier,f'Person {identifier}',indexed)
 
     def people(self, wave: int, limit: int | None = 40, offset: int = 0, sort: Sort = Sort.PID) -> list[Person]:
@@ -397,17 +411,18 @@ class Dataset:
                       usable_integer(row[9]),income)
 
     def has_person(self, pid: int) -> bool:
-        return self.db.execute('SELECT 1 FROM persons WHERE pid=?',[pid]).fetchone() is not None
+        return pid in self.person_ids()
 
     def history(self, pid: int) -> tuple[Observation, ...]:
         if not self.has_person(pid):
             return ()
         observations: list[Observation] = []
+        rows = {int(row[0]):row[1:] for row in self.db.execute('''SELECT p.wave,p.pid,p.best_age_yrs,p.best_gen_label,p.best_edu_label,
+            p.empl_stat_label,p.hhid,p.ind_outcome,p.has_link_record,p.has_admin_record,h.hhsizer,h.hhincome,
+            p.questionnaire,h.hhincome_flg,p.best_mthpid,p.best_fthpid
+            FROM person_profile p LEFT JOIN household_wave h USING(wave,hhid) WHERE p.pid=?''',[pid]).fetchall()}
         for wave in range(1,5):
-            row = self.db.execute('''SELECT p.pid,p.best_age_yrs,p.best_gen_label,p.best_edu_label,p.empl_stat_label,
-                p.hhid,p.ind_outcome,p.has_link_record,p.has_admin_record,h.hhsizer,h.hhincome,
-                p.questionnaire,h.hhincome_flg,p.best_mthpid,p.best_fthpid
-                FROM person_profile p LEFT JOIN household_wave h USING(wave,hhid) WHERE p.wave=? AND p.pid=?''',[wave,pid]).fetchone()
+            row = rows.get(wave)
             if row is None:
                 observations.append(Observation(wave,None,'Not recorded','Not recorded',Relationship(None,'Not recorded'),Relationship(None,'Not recorded')))
                 continue
@@ -487,7 +502,7 @@ class Dataset:
         total = int(self.db.execute(f'SELECT count(*) FROM variable_dictionary WHERE {where}',values).fetchone()[0])
         rows = self.db.execute(f'''SELECT wave,module,variable,source_variable,label,source_file,value_labels
             FROM variable_dictionary WHERE {where} ORDER BY module,source_variable,wave LIMIT ? OFFSET ?''',values+[limit,offset]).fetchall()
-        return total,[Variable(int(r[0]),str(r[1]),str(r[2]),str(r[3]),str(r[4]),str(r[5]),json.loads(r[6])) for r in rows]
+        return total,[Variable(int(r[0]),str(r[1]),str(r[2]),str(r[3]),str(r[4]),str(r[5]),codebook(r[6])) for r in rows]
 
     def fields(self, wave: int, identifier: int, module: Module, search: str = '', roster_hhid: int | None = None) -> tuple[bool,list[Field]]:
         key = 'hhid' if module in HOUSEHOLD_MODULES else 'pid'
@@ -505,7 +520,7 @@ class Dataset:
             return exists,[]
         selected = ','.join('"'+name.replace('"','""')+'"' for name in columns)
         row = self.db.execute(f'SELECT {selected} FROM {module.value} WHERE {criteria}',values).fetchone()
-        return True,[Field(v,display(value,v.codes),display(value)) for v,value in zip((v for v in variables if v.name not in ('hhid','pid')),row,strict=True)]
+        return True,[Field(v,display(value)) for v,value in zip((v for v in variables if v.name not in ('hhid','pid')),row,strict=True)]
 
     def summary(self, wave: int) -> Summary:
         """Counts of the selected people in `wave`."""

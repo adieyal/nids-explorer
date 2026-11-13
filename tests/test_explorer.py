@@ -4,7 +4,7 @@ import io
 import unittest
 
 from explorer.app import create_app
-from explorer.data import Dataset, Filters, Gender, Employment, Outcome, Module
+from explorer.data import Dataset, Filters, Gender, Employment, Outcome, Module, display
 from tests.legacy_selection import selected
 
 class ExplorerTests(unittest.TestCase):
@@ -43,12 +43,12 @@ class ExplorerTests(unittest.TestCase):
     def test_source_numeric_values_and_known_missing_codes_are_readable(self) -> None:
         with Dataset() as data:
             _,fields = data.fields(4,314585,Module.INDIVIDUAL,'best_age_yrs')
-            self.assertEqual(fields[0].value,'58')
+            self.assertEqual(fields[0].raw,'58')
             _,fields = data.fields(4,407986,Module.HOUSEHOLD,'hhincome')
             income = next(f for f in fields if f.variable.name=='hhincome')
-            self.assertEqual(income.value,'1670')
+            self.assertEqual(income.raw,'1670')
             _,fields = data.fields(4,301013,Module.INDIVIDUAL,'best_fthpid')
-            self.assertEqual(fields[0].value,'Deceased')
+            self.assertEqual(display(fields[0].raw,fields[0].variable.codes),'Deceased')
             self.assertEqual(fields[0].raw,'44')
             self.assertEqual(data.history(729458)[3].person.gender,'Unlabelled code -9')
 
@@ -115,11 +115,11 @@ class ExplorerTests(unittest.TestCase):
             for wave,hhid,residency,_ in associations:
                 exists,fields = data.fields(wave,316891,Module.ROSTER,'r_pres',hhid)
                 self.assertTrue(exists)
-                self.assertEqual(fields[0].value,residency)
+                self.assertEqual(display(fields[0].raw,fields[0].variable.codes),residency)
             with self.assertRaises(ValueError):
                 data.fields(1,316891,Module.ROSTER)
             _,fields = data.fields(4,700015,Module.ROSTER,'r_gen',405745)
-            self.assertEqual(fields[0].value,'Female')
+            self.assertEqual(display(fields[0].raw,fields[0].variable.codes),'Female')
         client = create_app().test_client()
         response = client.get('/people/700015?wave=4&module=household_membership&roster_hhid=405745&field=r_gen')
         self.assertEqual(response.status_code,200)

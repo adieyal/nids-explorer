@@ -86,7 +86,8 @@ def crosstab_json(chart: Crosstab, rules: RulesFacade) -> dict[str, object]:
                       for cell in line] for line in chart.cells],
             'row_totals':chart.row_totals,'column_totals':chart.column_totals,'total':chart.total,'missing':chart.missing}
 
-def create_app(store_path: Path = STORE_PATH) -> Flask:
+def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
+    """`warm` does the lazy per-process work now (about 1.5 s) so the first request after a restart is not the slow one."""
     app = Flask(__name__)
     app.config['MAX_CONTENT_LENGTH'] = 16_384
     store = CohortStore(store_path)
@@ -700,4 +701,8 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
             return app.json.response(error=dict(status=error.code,message=error.description),issues=error.issues),error.code
         return app.json.response(error=dict(status=error.code or 500,message=error.description)),error.code or 500
 
+    if warm:
+        database.person_ids()
+        concepts.search('',100)  # the automatic concepts of the largest search page
+        saved_history(1,(),None)  # the default cohort baseline
     return app
