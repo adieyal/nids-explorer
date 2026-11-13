@@ -166,7 +166,17 @@ cohort recently_divorced = person where
   exists waves a < b: marital@a in {married, cohabiting} and marital@b in {divorced, separated}
 ```
 
-**Open questions:** Syntax (custom vs a subset of an existing language). How missing values behave in comparisons and quantifiers (a gap must never count as a state change). Error messages and autocomplete. Whether the escape hatch is safe enough given the read-only connection.
+**Decided (2026-11-13):** the full design is in `docs/design/phase5.md`, with ADRs 0012–0015. The statement form in the example above (`cohort x = person where …`) is dropped: rules are expressions, and name, kind and wave stay cohort fields.
+
+- **Syntax:** custom and word-based. `f=` is the compact style of the same grammar, so every `f=` text is a valid rule and URLs can carry temporal rules. One parser per language replaces the `f=` expression parser; one shared fixture pins trees, both canonical texts, messages and positions. No comments, no statements (ADR 0012).
+- **Storage and names:** rules are stored as JSON documents in dynamic cohorts and derived concepts; a flag concept is the reusable named rule. `define` is reserved for phase 6.
+- **Temporal:** `exists`/`every` over up to 3 wave variables with `<`, `<=` and `->` (next wave); `@first`/`@last`; `in every wave`, `in any wave` and `in N consecutive waves` as sugar; `Compare` between two readings or value expressions. Kleene OR/AND over all four waves, so a gap is UNKNOWN and never a change (ADR 0013).
+- **Compilation:** the domain grounds quantifiers into And/Or over fixed waves for the existing compiler. Measured: typical temporal rules 70–130 ms, heavy ones 0.26–0.5 s on the full sample. Caps: 32 readings, 256 ground conditions, 5 s for live checks. **No materialised long table** (resolves the open risk below for phase 5).
+- **Derived concepts:** formula (with resident-member aggregates for household concepts), flag, recode and bins; kind, unit, entity and waves inferred; a new missing reason `incomplete`. User concepts in sqlite keyed `my.<name>`; curated derived concepts in `concepts.toml`, seeded with `income_per_capita` and `dependency_ratio` (ADR 0014).
+- **Raw SQL escape hatch: rejected.** The read-only connection can read and write files and install extensions; raw SQL would also bypass three-valued logic and concepts. "Show SQL" gives a runnable query instead (ADR 0015).
+- **Modules:** a new pure `language` module owns the syntax tree, parser, documents, grounding, checks and the reference evaluator, because derived concepts embed predicates and `rules` already imports `concepts`.
+- **Editor:** CodeMirror 6; client-side syntax errors and autocomplete; `POST /rules/check` for validation, live count and SQL; saving through `POST /cohorts` and `POST /concepts`.
+- **PRs:** P5-0 contracts alone; then P5-1 Python parser, P5-2 TypeScript codec, P5-3 semantics and rules use cases, P5-4 DuckDB compiler, P5-5a derived concepts, P5-5b their adapters, P5-7 rule editor and P5-8 derived concept pages in parallel; then P5-6 API.
 
 ## Phase 6 — Relational rules, life events, household graph
 
@@ -198,4 +208,4 @@ Each is independent once its prerequisites exist; order to be chosen then.
 - **Harmonisation is manual work.** Curating code maps for all 3,500 variables is not feasible. Curate a few dozen high-value concepts; everything else stays an auto concept, clearly flagged as wave-specific.
 - **A language nobody uses.** The chip builder ships first (phase 2) and the text syntax compiles to the same AST, so the language adds power without being the only way in.
 - **AST churn.** Phases 2 and 4–6 all depend on the predicate AST. Settle its shape fully in phase 2's design, including the temporal and relational extensions, even though they are built later.
-- **Performance.** Generic concept queries over wide tables and temporal rules over the full sample may be slow without a materialised long table; decide in phase 1.
+- **Performance.** Generic concept queries over wide tables and temporal rules over the full sample may be slow without a materialised long table; decide in phase 1. Phase 5 measured temporal rules and decided against one for now (ADR 0013).
