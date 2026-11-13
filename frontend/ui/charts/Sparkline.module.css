@@ -1,0 +1,31 @@
+.sparkline {
+  display: inline-block;
+  line-height: 0;
+  vertical-align: middle;
+}
+.svg {
+  overflow: visible;
+}
+.line {
+  fill: none;
+  stroke: var(--wave-2);
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.dot {
+  fill: var(--wave-2);
+}
+.highlight {
+  fill: var(--wave-4);
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

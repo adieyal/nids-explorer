@@ -1,0 +1,57 @@
+import { describe, expect, it } from "vitest";
+import {
+  formatMoney,
+  formatNumber,
+  formatPercent,
+  formatRange,
+  number,
+} from "./format";
+
+const NBSP = " ";
+
+describe("ui/format", () => {
+  it("groups thousands with a no-break space", () => {
+    expect(formatNumber(52764)).toBe(`52${NBSP}764`);
+    expect(formatNumber(1234567)).toBe(`1${NBSP}234${NBSP}567`);
+    expect(formatNumber(999)).toBe("999");
+    expect(formatNumber(4826.6)).toBe(`4${NBSP}827`);
+  });
+
+  it("formats shares as percentages with a decimal point", () => {
+    expect(formatPercent(0.328)).toBe("32.8%");
+    expect(formatPercent(0.279, 0)).toBe("28%");
+    expect(formatPercent(1)).toBe("100.0%");
+    expect(formatPercent(0.0005, 2)).toBe("0.05%");
+  });
+
+  it("formats rand as whole numbers unless cents are asked for", () => {
+    expect(formatMoney(3947.53)).toBe(`R3${NBSP}948`);
+    expect(formatMoney(1670)).toBe(`R1${NBSP}670`);
+    expect(formatMoney(3947.53, { cents: true })).toBe(`R3${NBSP}947.53`);
+    expect(formatMoney(-250)).toBe("-R250");
+  });
+
+  it("never uses a decimal comma", () => {
+    for (const text of [
+      formatPercent(0.32812, 3),
+      formatMoney(12345.5, { cents: true }),
+      formatRange(0.5, 1234.25),
+    ])
+      expect(text).not.toMatch(/\d,\d/);
+  });
+
+  it("formats ranges with open and exclusive bounds", () => {
+    expect(formatRange(13, 19)).toBe("13–19");
+    expect(formatRange(13, 20, { exclusiveUpper: true })).toBe("13 to < 20");
+    expect(formatRange(60, null)).toBe("≥ 60");
+    expect(formatRange(null, 18)).toBe("≤ 18");
+    expect(formatRange(null, 18, { exclusiveUpper: true })).toBe("< 18");
+    expect(formatRange(1000, 25000)).toBe(`1${NBSP}000–25${NBSP}000`);
+    expect(() => formatRange(null, null)).toThrow();
+  });
+
+  it("keeps number() for legacy callers", () => {
+    expect(number(52764)).toBe(`52${NBSP}764`);
+    expect(number(null)).toBe("Not recorded");
+  });
+});

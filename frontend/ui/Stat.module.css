@@ -1,0 +1,48 @@
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) 0;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.row > .stat {
+  flex: 1 1 9rem;
+  padding: 0 var(--space-5);
+  border-left: 1px solid var(--line);
+}
+.row > .stat:first-child {
+  padding-left: 0;
+  border-left: 0;
+}
+.stat {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.label {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.value {
+  color: var(--ink);
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+}
+.note {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+@media (max-width: 599px) {
+  .row > .stat {
+    flex-basis: 40%;
+  }
+  .row > .stat:nth-child(odd) {
+    padding-left: 0;
+    border-left: 0;
+  }
+}

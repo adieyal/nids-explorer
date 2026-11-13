@@ -1,0 +1,117 @@
+.stacked {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+  min-width: 0;
+  container-type: inline-size;
+}
+.rows {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+}
+.row {
+  display: contents;
+}
+.rowLabel {
+  color: var(--ink);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+  font-weight: var(--weight-medium);
+}
+.bar {
+  display: flex;
+  gap: 2px; /* surface gap between segments */
+  height: 24px;
+  min-width: 0;
+}
+.segment {
+  display: flex;
+  align-items: center;
+  flex-basis: 0;
+  min-width: 2px;
+  border-radius: 4px;
+}
+.segment[data-swatch="missing"] {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--missing) 0 2px,
+    var(--surface) 2px 4px
+  );
+}
+.segment[data-swatch="deceased"] {
+  background:
+    repeating-linear-gradient(45deg, var(--deceased) 0 1.5px, transparent 1.5px 4px),
+    repeating-linear-gradient(-45deg, var(--deceased) 0 1.5px, var(--surface) 1.5px 4px);
+}
+/* Text on a hatch sits on a solid chip so it stays legible. */
+.segment[data-swatch="missing"] .value,
+.segment[data-swatch="deceased"] .value {
+  margin-left: 4px;
+  padding: 0 3px;
+  border-radius: 2px;
+  background: var(--surface);
+  color: var(--ink);
+}
+.value {
+  padding-left: 6px;
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-semibold);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+@container (max-width: 30rem) {
+  .segment:not([data-roomy]) .value {
+    display: none;
+  }
+}
+.none {
+  align-self: center;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+}
+.tableScroll {
+  overflow-x: auto;
+}
+.table {
+  width: auto;
+  min-width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+}
+.table th,
+.table td {
+  padding: 6px var(--space-3);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  text-align: right;
+  white-space: nowrap;
+  min-width: 0;
+}
+.table th:first-child {
+  text-align: left;
+}
+.table thead th {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+.table tbody th {
+  font-weight: var(--weight-medium);
+}
+.share {
+  margin-left: var(--space-2);
+  color: var(--ink-2);
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

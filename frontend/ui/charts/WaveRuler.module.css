@@ -1,0 +1,64 @@
+/* Four equal columns, so rulers line up down a table. */
+.ruler {
+  display: inline-grid;
+  justify-self: start;
+  width: max-content;
+  grid-template-columns: repeat(4, 1fr);
+  align-items: center;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.sm {
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+.md {
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.wave {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: inherit;
+  text-decoration: none;
+}
+a.wave:hover {
+  color: var(--ink);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+a.wave:focus-visible {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+.mark {
+  flex: none;
+  box-sizing: border-box;
+  border: 1.5px solid var(--wave);
+  border-radius: 50%;
+}
+.sm .mark {
+  width: 8px;
+  height: 8px;
+}
+.md .mark {
+  width: 12px;
+  height: 12px;
+}
+.mark[data-state="true"] {
+  background: var(--wave);
+}
+.mark[data-state="false"] {
+  border-color: var(--control-border);
+  background: var(--surface);
+}
+.mark[data-state="partial"] {
+  background: linear-gradient(90deg, var(--wave) 50%, var(--surface) 50%);
+}
+.mark[data-state="false"] + .number {
+  color: var(--ink-3);
+}

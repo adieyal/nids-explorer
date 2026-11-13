@@ -1,19 +1,18 @@
-@font-face {
-  font-family: Explorer;
-  src: local("Aptos"), local("Segoe UI"), local("DejaVu Sans");
-  font-display: swap;
-}
-:root {
-  color-scheme: light;
-  font: 15px/1.55 var(--font-body);
-  color: var(--ink);
-  background: var(--bg);
-}
 * {
   box-sizing: border-box;
 }
+:root {
+  color-scheme: light;
+  color: var(--ink);
+  background: var(--bg);
+}
 body {
   margin: 0;
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  font-weight: var(--weight-regular);
+  line-height: 1.43;
+  font-variant-numeric: tabular-nums;
 }
 a {
   color: var(--accent);
@@ -26,13 +25,15 @@ a:focus-visible,
 button:focus-visible,
 summary:focus-visible,
 input:focus-visible,
-select:focus-visible {
+select:focus-visible,
+textarea:focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 3px;
 }
 button,
 input,
-select {
+select,
+textarea {
   font: inherit;
 }
 button,
@@ -43,11 +44,11 @@ button,
   gap: 16px;
   background: var(--accent);
   border: 1px solid var(--accent);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   color: #fff;
   padding: 10px 17px;
-  font-size: 0.86rem;
-  font-weight: 650;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
   text-decoration: none;
   cursor: pointer;
   min-height: 42px;
@@ -61,17 +62,18 @@ button:hover {
 .secondary {
   background: transparent;
   color: var(--accent);
-  border-color: #bdcec2;
+  border-color: var(--control-border);
 }
 .secondary:hover {
-  background: var(--wash);
+  background: var(--accent-wash);
   color: var(--accent);
 }
 input,
-select {
+select,
+textarea {
   width: 100%;
-  border: 1px solid var(--line-strong);
-  border-radius: 5px;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
   padding: 9px 10px;
   background: var(--surface);
   color: var(--ink);
@@ -79,8 +81,8 @@ select {
   max-width: 100%;
 }
 label {
-  font-size: 0.78rem;
-  font-weight: 650;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -88,40 +90,38 @@ label {
 h1,
 h2,
 h3,
+h4,
 p {
   margin-top: 0;
 }
 h1 {
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: clamp(2.2rem, 4.3vw, 3.8rem);
-  line-height: 1.12;
-  font-weight: 400;
-  letter-spacing: -1.8px;
+  font-size: var(--text-2xl);
+  line-height: var(--leading-2xl);
+  font-weight: var(--weight-semibold);
   margin-bottom: 16px;
 }
 h2 {
-  font-size: 1.4rem;
-  line-height: 1.3;
-  font-weight: 600;
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
+  font-weight: var(--weight-semibold);
   margin-bottom: 0;
-  letter-spacing: -0.4px;
 }
 h3 {
-  font-size: 1rem;
-  line-height: 1.4;
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: var(--weight-semibold);
+}
+h4 {
+  font-size: var(--text-md);
+  line-height: var(--leading-md);
+  font-weight: var(--weight-semibold);
 }
 small {
-  font-size: 0.76rem;
-}
-strong,
-.id,
-td,
-code {
-  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
 }
 code {
-  font-family: "DejaVu Sans Mono", Consolas, monospace;
-  font-size: 0.82em;
+  font-family: var(--font-mono);
+  font-size: 0.9em;
   overflow-wrap: anywhere;
 }
 .muted,
@@ -138,7 +138,7 @@ code {
   text-transform: uppercase;
   letter-spacing: 1.9px;
   color: var(--accent);
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   font-weight: 750;
   display: block;
   margin-bottom: 13px;
@@ -169,7 +169,7 @@ footer {
   justify-content: space-between;
   gap: 24px;
   color: var(--muted);
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
 }
 .page-heading {
   display: flex;
@@ -186,7 +186,7 @@ footer {
   background: var(--wash);
   padding: 7px 12px;
   border-radius: 5px;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   color: var(--accent);
   white-space: nowrap;
 }
@@ -235,7 +235,7 @@ section {
   font-size: 0.9rem;
 }
 .coverage-label span {
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .coverage-wave {
@@ -249,7 +249,7 @@ section {
   gap: 2px;
 }
 .coverage-wave span {
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .coverage-wave strong {
@@ -258,7 +258,7 @@ section {
   letter-spacing: -0.8px;
 }
 .coverage-wave small {
-  font-size: 0.66rem;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .coverage-wave.selected {
@@ -303,7 +303,7 @@ summary {
 .stats span {
   display: block;
   color: var(--muted);
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
   margin-bottom: 5px;
 }
 .stats strong {
@@ -315,7 +315,7 @@ summary {
 }
 .stats small {
   display: block;
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   color: var(--muted);
   margin-top: 6px;
 }
@@ -344,7 +344,7 @@ summary {
   font-size: 0.92rem;
 }
 .chart-heading > span {
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .bars {
@@ -357,7 +357,7 @@ summary {
   grid-template-columns: minmax(70px, 1.4fr) minmax(25px, 1fr) auto;
   align-items: center;
   gap: 10px;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   text-decoration: none;
   color: var(--ink);
   min-height: 25px;
@@ -366,7 +366,7 @@ summary {
   line-height: 1.3;
 }
 .bar strong {
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
   min-width: 34px;
   text-align: right;
   font-weight: 550;
@@ -386,7 +386,7 @@ summary {
   background: var(--accent);
 }
 .chart-note {
-  font-size: 0.66rem;
+  font-size: var(--text-xs);
   color: var(--muted);
   margin: 17px 0 0;
   line-height: 1.5;
@@ -404,16 +404,14 @@ summary {
 table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 0.79rem;
+  font-size: var(--text-sm);
   text-align: left;
 }
 th {
-  background: #f0f3ed;
-  text-transform: uppercase;
-  letter-spacing: 0.9px;
-  font-size: 0.61rem;
-  font-weight: 700;
-  color: #53665c;
+  background: var(--surface-sunken);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+  color: var(--ink-2);
   padding: 15px 17px;
   white-space: nowrap;
 }
@@ -432,12 +430,12 @@ tbody tr:hover {
   text-decoration: none;
 }
 .record-link span {
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   margin-left: 5px;
 }
 .cell-note {
   display: block;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   margin-top: 6px;
   max-width: 60ch;
 }
@@ -451,7 +449,7 @@ tbody tr:hover {
   color: var(--muted);
 }
 .pagination .button {
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
   padding: 6px 14px;
   min-height: 34px;
 }
@@ -508,7 +506,7 @@ tbody tr:hover {
 }
 .wave-card small {
   color: var(--muted);
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   margin-top: auto;
   padding-top: 5px;
 }
@@ -543,7 +541,7 @@ tbody tr:hover {
 }
 .family-strip .muted {
   flex-basis: 100%;
-  font-size: 0.73rem;
+  font-size: var(--text-xs);
 }
 .membership-cards {
   display: flex;
@@ -576,7 +574,7 @@ tbody tr:hover {
   color: var(--ink);
 }
 .membership-card small {
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .source-section {
@@ -607,12 +605,12 @@ tbody tr:hover {
   width: 30%;
 }
 .field-table details {
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
 }
 .path {
   overflow-wrap: anywhere;
   font-family: monospace;
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   max-width: 65ch;
   margin-top: 12px;
 }
@@ -620,7 +618,7 @@ tbody tr:hover {
   display: grid;
   grid-template-columns: max-content minmax(120px, 1fr);
   gap: 5px 15px;
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   margin: 12px 0;
   max-height: 300px;
   overflow: auto;
@@ -642,7 +640,7 @@ tbody tr:hover {
 }
 .segmented a {
   padding: 7px 12px;
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
   text-decoration: none;
   border-radius: 4px;
   color: var(--muted);
@@ -653,7 +651,7 @@ tbody tr:hover {
   box-shadow: 0 1px 3px #162f2715;
 }
 .status {
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .status.resident {
@@ -681,7 +679,7 @@ tbody tr:hover {
   text-decoration: none;
 }
 .transition .eyebrow {
-  font-size: 0.61rem;
+  font-size: var(--text-xs);
 }
 .overlap-count {
   font-size: 1.2rem;
@@ -705,7 +703,7 @@ tbody tr:hover {
 }
 .pid-list a {
   font-family: monospace;
-  font-size: 0.74rem;
+  font-size: var(--text-xs);
   background: var(--wash);
   padding: 4px 8px;
   border-radius: 3px;
@@ -738,7 +736,7 @@ tbody tr:hover {
   margin-bottom: 6px;
 }
 .variable small {
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .variable details {
@@ -807,7 +805,7 @@ tbody tr:hover {
     padding: 13px 16px;
   }
   .coverage-label span {
-    font-size: 0.65rem;
+    font-size: var(--text-xs);
   }
   .coverage-wave {
     border-top: 1px solid var(--line);
@@ -844,7 +842,7 @@ tbody tr:hover {
   }
   .stats span,
   .stats small {
-    font-size: 0.72rem;
+    font-size: var(--text-xs);
   }
   .section-heading {
     align-items: flex-start;
@@ -864,7 +862,7 @@ tbody tr:hover {
     min-height: 28px;
   }
   .chart-note {
-    font-size: 0.72rem;
+    font-size: var(--text-xs);
   }
   .chart-heading > span {
     font-size: 0.75rem;
@@ -883,7 +881,7 @@ tbody tr:hover {
     font-size: 0.78rem;
   }
   .wave-card small {
-    font-size: 0.72rem;
+    font-size: var(--text-xs);
   }
   .transition-grid {
     grid-template-columns: 1fr;
@@ -1040,7 +1038,7 @@ tbody tr:hover {
   color: var(--muted);
 }
 .indicator-unit {
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   color: var(--muted);
   margin: 5px 0 0;
 }
@@ -1104,12 +1102,12 @@ tbody tr:hover {
 .percentile-direction {
   display: flex;
   justify-content: space-between;
-  font-size: 0.65rem;
+  font-size: var(--text-xs);
   color: var(--muted);
   margin-top: 8px;
 }
 .percentile-direction {
-  font-size: 0.67rem;
+  font-size: var(--text-xs);
   margin-top: 3px;
 }
 .rank-breakdown {
@@ -1117,7 +1115,7 @@ tbody tr:hover {
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   margin: 21px 0 17px;
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .rank-breakdown b {
@@ -1142,7 +1140,7 @@ tbody tr:hover {
 .comparison-population,
 .indicator-note,
 .indicator-explanation {
-  font-size: 0.71rem;
+  font-size: var(--text-xs);
   color: var(--muted);
   line-height: 1.6;
   margin: 16px 0 0;
@@ -1157,10 +1155,10 @@ tbody tr:hover {
   padding-top: 9px;
 }
 .comparison-details summary {
-  font-size: 0.73rem;
+  font-size: var(--text-xs);
 }
 .comparison-details p {
-  font-size: 0.73rem;
+  font-size: var(--text-xs);
   color: var(--muted);
   margin-top: 12px;
 }
@@ -1181,12 +1179,12 @@ tbody tr:hover {
   align-items: start;
   justify-content: space-between;
   gap: 12px;
-  font-size: 0.71rem;
+  font-size: var(--text-xs);
   line-height: 1.4;
   margin-bottom: 7px;
 }
 .category-label strong {
-  font-size: 0.72rem;
+  font-size: var(--text-xs);
   font-weight: 550;
   white-space: nowrap;
 }
@@ -1210,7 +1208,7 @@ tbody tr:hover {
 }
 .you-tag {
   display: inline-block;
-  font-size: 0.58rem;
+  font-size: var(--text-xs);
   font-weight: 650;
   text-transform: uppercase;
   background: var(--wash);
@@ -1219,7 +1217,7 @@ tbody tr:hover {
   border-radius: 3px;
 }
 .category-notice {
-  font-size: 0.68rem;
+  font-size: var(--text-xs);
   color: var(--muted);
   margin-top: 16px;
 }
@@ -1259,7 +1257,7 @@ tbody tr:hover {
     font-size: 0.85rem;
   }
   .domain-heading .tag {
-    font-size: 0.7rem;
+    font-size: var(--text-xs);
   }
   .indicator-value {
     font-size: 2rem;
@@ -1278,7 +1276,7 @@ tbody tr:hover {
   }
   .percentile-axis,
   .percentile-direction {
-    font-size: 0.74rem;
+    font-size: var(--text-xs);
   }
   .rank-breakdown {
     font-size: 0.78rem;
@@ -1365,14 +1363,14 @@ tbody tr:hover {
   width: 100%;
 }
 .baseline-panel small {
-  font-size: 0.69rem;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .cohort-legend {
   display: flex;
   flex-wrap: wrap;
   gap: 10px 24px;
-  font-size: 0.73rem;
+  font-size: var(--text-xs);
   color: var(--muted);
   margin: 22px 0;
 }
@@ -1448,7 +1446,7 @@ tbody tr:hover {
 .cohort-wave-label small {
   display: block;
   color: var(--muted);
-  font-size: 0.65rem;
+  font-size: var(--text-xs);
   font-weight: 400;
 }
 .cohort-stack {
@@ -1518,7 +1516,7 @@ tbody tr:hover {
   line-height: 1.2;
 }
 .follow-up-card small {
-  font-size: 0.7rem;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .follow-up-card:hover,
@@ -1608,13 +1606,13 @@ tbody tr:hover {
     font-size: 0.8rem;
   }
   .follow-up-card small {
-    font-size: 0.74rem;
+    font-size: var(--text-xs);
   }
   .cohort-counts .table-wrap table {
     min-width: 880px;
   }
   .baseline-panel small {
-    font-size: 0.74rem;
+    font-size: var(--text-xs);
   }
 }
 .state-unemployed {
@@ -1847,7 +1845,7 @@ tbody tr:hover {
   text-decoration: none;
 }
 .household-history-choice small {
-  font-size: 0.73rem;
+  font-size: var(--text-xs);
   color: var(--muted);
 }
 .household-history-choice:hover,
