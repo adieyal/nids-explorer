@@ -2,7 +2,7 @@
 
 import unittest
 
-from explorer.composition import build_concepts
+from explorer.composition import build_concepts, connect
 from explorer.data import Dataset
 from explorer.domains import DOMAINS, Indicator, Measure, missing_label, source_variable
 from explorer.modules.concepts import Concept, Kind
@@ -13,7 +13,12 @@ WAVES = (1, 2, 3, 4)
 class CuratedConceptTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
-        cls.facade = build_concepts()
+        cls.connection = connect()
+        cls.facade = build_concepts(cls.connection)
+
+    @classmethod
+    def tearDownClass(cls) -> None:
+        cls.connection.close()
 
     def test_validates_without_errors_against_the_real_dictionary(self) -> None:
         report = self.facade.validate()
@@ -51,15 +56,17 @@ class CuratedConceptTests(unittest.TestCase):
             f'wave {wave} sources',
         )
         self.assertEqual([source.group for source in binding.sources], [source.module for source in binding.sources])
-        labels = [{int(code): label for code, label in variable.codes.items()} for _, variable in present]
-        missing = {code for codes in labels for code, label in codes.items() if missing_label(label)}
-        self.assertEqual(binding.missing, missing, f'wave {wave} missing codes')
+        for source, (_, variable) in zip(binding.sources, present, strict=True):
+            labels = {int(code): label for code, label in variable.codes.items()}
+            missing = {code for code, label in labels.items() if missing_label(label)}
+            self.assertEqual(source.missing, missing, f'wave {wave} {source.column} missing codes')
+            if indicator.measure is Measure.CATEGORY:
+                category = {code for code, label in labels.items() if not missing_label(label) and code >= 0}
+                self.assertEqual(set(source.codes), category, f'wave {wave} {source.column} category codes')
+                self.assertEqual(dict(source.dropped), {})
+            else:
+                self.assertEqual(dict(source.codes), {})
         if indicator.measure is Measure.CATEGORY:
-            category = {
-                code for codes in labels for code, label in codes.items() if not missing_label(label) and code >= 0
-            }
-            self.assertEqual(set(binding.codes), category, f'wave {wave} category codes')
-            self.assertEqual(binding.dropped, {})
             self.assertEqual((binding.minimum, binding.maximum), (None, None))
         else:
             self.assertEqual(concept.kind is Kind.CATEGORY, False)

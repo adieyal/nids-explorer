@@ -3,7 +3,8 @@ from __future__ import annotations
 from collections.abc import Collection
 from typing import Protocol
 
-from ..domain.model import Concept, SourceVariable
+from ..domain.model import Concept, SourceVariable, SurveyModule
+from ..domain.plan import ConceptValue, ValuePlan
 
 
 class ConceptRepository(Protocol):
@@ -11,6 +12,16 @@ class ConceptRepository(Protocol):
 
 
 class VariableCatalogue(Protocol):
-    def variables(self, columns: Collection[tuple[str, str]]) -> tuple[SourceVariable, ...]:
+    def variables(self, columns: Collection[tuple[SurveyModule, str]]) -> tuple[SourceVariable, ...]:
         """Every wave's dictionary entry for each `(module, column)` requested."""
+        ...
+
+
+class ConceptValues(Protocol):
+    def values(self, plan: ValuePlan, persons: frozenset[int] | None) -> tuple[ConceptValue, ...]:
+        """The concept relation: a row for every person or household with a record in any of the plan's sources.
+
+        `persons` restricts it to those people, or, for a household concept, to their households in the plan's wave
+        (as linked in `person_wave`). None means everyone.
+        """
         ...

@@ -25,6 +25,7 @@ from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, Stor
                        CohortData, VariablesData, SavedCohortsData, TrajectoryValues, FamilyTableBuilder,
                        field_values, indicator_values, story_snapshots, variable_id)
 from .layout import family_layout
+from .composition import build_concepts, check_concepts, connect
 
 PAGE_SIZE = 40
 
@@ -36,6 +37,10 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
     # opens its own connection, with its own temporary saved-cohort table.
     database = Dataset()
     finalize(app,database.close)
+    survey = connect()
+    finalize(app,survey.close)
+    concepts = build_concepts(survey)
+    check_concepts(concepts)
     catalog=MetadataCatalog(database)
     catalog_json=app.json.dumps(catalog.data,separators=(',', ':'),sort_keys=True)
     metadata_version=hashlib.sha256(catalog_json.encode()).hexdigest()

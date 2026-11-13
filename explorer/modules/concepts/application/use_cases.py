@@ -1,10 +1,11 @@
 from __future__ import annotations
 
-from ..domain.model import Concept
+from ..domain.model import Concept, Source, SourceVariable
+from ..domain.plan import ConceptValue, ValuePlan, value_plan
 from ..domain.validation import Severity, validate
 from .dtos import ValidationReport
 from .errors import ConceptNotFound
-from .ports import ConceptRepository, VariableCatalogue
+from .ports import ConceptRepository, ConceptValues, VariableCatalogue
 
 
 def get_concept(concepts: ConceptRepository, key: str) -> Concept:
@@ -12,6 +13,22 @@ def get_concept(concepts: ConceptRepository, key: str) -> Concept:
         if concept.key == key:
             return concept
     raise ConceptNotFound(key)
+
+
+def get_plan(concepts: ConceptRepository, key: str, wave: int) -> ValuePlan:
+    return value_plan(get_concept(concepts, key), wave)
+
+
+def get_values(
+    concepts: ConceptRepository, values: ConceptValues, key: str, wave: int, persons: frozenset[int] | None
+) -> tuple[ConceptValue, ...]:
+    plan = get_plan(concepts, key, wave)
+    return values.values(plan, persons) if plan.sources else ()
+
+
+def get_source_variable(catalogue: VariableCatalogue, wave: int, source: Source) -> SourceVariable | None:
+    entries = catalogue.variables({(source.module, source.column)})
+    return next((entry for entry in entries if entry.wave == wave), None)
 
 
 def validate_concepts(concepts: ConceptRepository, catalogue: VariableCatalogue) -> ValidationReport:
