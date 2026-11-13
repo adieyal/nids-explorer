@@ -34,6 +34,8 @@ export const config = {
     {
       source: "/((?!api/|_next/).*)",
       has: [{ type: "query", key: "cohort_id" }],
+      // A prefetch (a link in view) must not activate the cohort.
+      missing: [{ type: "header", key: "next-router-prefetch" }],
     },
   ],
 };

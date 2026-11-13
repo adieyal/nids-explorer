@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
 import { searchSuggestions } from "@/lib/protocol";
-import type { CSSProperties, FormEvent, ReactNode } from "react";
+import type { CSSProperties, FormEvent, MouseEvent, ReactNode } from "react";
 import { useRouter, usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
+import { useNavigate } from "@/features/shell";
 import {
   filterQuery,
   href,
@@ -140,13 +141,30 @@ export function QueryLink({
   style?: CSSProperties;
 }) {
   const pathname = usePathname(),
-    params = useSearchParams();
+    params = useSearchParams(),
+    navigate = useNavigate(),
+    target = href(path ?? pathname, new URLSearchParams(params), changes);
+  // A plain click navigates in the shell's transition, so the old view stays
+  // visible and dimmed while the new one renders.
+  function click(event: MouseEvent<HTMLAnchorElement>) {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.shiftKey
+    )
+      return;
+    event.preventDefault();
+    navigate(target);
+  }
   return (
     <Link
       prefetch={false}
       className={className}
       style={style}
-      href={href(path ?? pathname, new URLSearchParams(params), changes)}
+      href={target}
+      onClick={click}
     >
       {children}
     </Link>
@@ -188,7 +206,7 @@ export function QueryForm({
   className?: string;
   values?: Changes;
 }) {
-  const router = useRouter(),
+  const navigate = useNavigate(),
     path = usePathname(),
     params = useSearchParams();
   const form = useRef<HTMLFormElement>(null),
@@ -232,7 +250,7 @@ export function QueryForm({
         else query.delete(key);
       }
     }
-    router.push(href(path, query), { scroll: false });
+    navigate(href(path, query), { scroll: false });
   }
   return (
     <form

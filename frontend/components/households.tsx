@@ -482,7 +482,7 @@ export function Household({ view }: { view: View<"household"> }) {
   return (
     <>
       <div className="breadcrumbs">
-        <Link prefetch={false} href={href("/", params)}>
+        <Link href={href("/", params)}>
           Back to overview
         </Link>
       </div>
@@ -549,7 +549,6 @@ export function Household({ view }: { view: View<"household"> }) {
                 <tr key={member.pid}>
                   <td>
                     <Link
-                      prefetch={false}
                       className="record-link"
                       href={href(
                         `/people/${member.pid}`,
@@ -560,7 +559,6 @@ export function Household({ view }: { view: View<"household"> }) {
                       {member.pid} ↗
                     </Link>
                     <Link
-                      prefetch={false}
                       className="cell-note"
                       href={href(`/people/${member.pid}/households`, params, {
                         ...personContext,
@@ -572,7 +570,6 @@ export function Household({ view }: { view: View<"household"> }) {
                       Households across waves
                     </Link>
                     <Link
-                      prefetch={false}
                       className="cell-note"
                       href={href(`/people/${member.pid}`, params, {
                         ...personContext,
@@ -590,7 +587,6 @@ export function Household({ view }: { view: View<"household"> }) {
                   <td>
                     {member.partner.pid && member.partner.indexed ? (
                       <Link
-                        prefetch={false}
                         href={href(
                           `/people/${member.partner.pid}`,
                           params,
@@ -630,7 +626,6 @@ export function Household({ view }: { view: View<"household"> }) {
                 </p>
                 <h3>
                   <Link
-                    prefetch={false}
                     href={href(`/households/${otherWave}/${otherId}`, params, {
                       wave: otherWave,
                     })}
@@ -648,7 +643,6 @@ export function Household({ view }: { view: View<"household"> }) {
                   <summary>People connecting them</summary>
                   {edge.people.map((pid) => (
                     <Link
-                      prefetch={false}
                       className="pid"
                       key={pid}
                       href={href(`/people/${pid}`, params, personContext)}

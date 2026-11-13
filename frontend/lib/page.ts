@@ -57,6 +57,16 @@ export async function loadPage<K extends Page["page"]>(
   return hydrate(wire, catalog, session) as View<K>;
 }
 
+// A route's `searchParams` as the URLSearchParams loadPage takes.
+export function searchOf(
+  params: Record<string, string | string[] | undefined>,
+): URLSearchParams {
+  const search = new URLSearchParams();
+  for (const [key, value] of Object.entries(params))
+    for (const item of [value ?? []].flat()) search.append(key, item);
+  return search;
+}
+
 // What a page shows when its view could not be loaded: the API's message and
 // its objections to the URL's filters. Anything other than an API error (and
 // Next's own notFound) is rethrown to the error boundary.

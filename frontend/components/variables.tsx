@@ -101,7 +101,6 @@ export default function Variables({ view }: { view: View<"variables"> }) {
                   <ConceptDistribution conceptKey={key} />
                   <div className={styles.actions}>
                     <Link
-                      prefetch={false}
                       className="button secondary"
                       // The overview opens at this variable's wave.
                       href={href("/", addFilterQuery(key), {
@@ -111,7 +110,6 @@ export default function Variables({ view }: { view: View<"variables"> }) {
                       Filter by
                     </Link>
                     <Link
-                      prefetch={false}
                       className="button secondary"
                       href={href(
                         "/",

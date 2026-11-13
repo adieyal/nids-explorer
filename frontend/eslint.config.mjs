@@ -64,13 +64,7 @@ const noUseClientInRoutes = {
 // Component page with client leaves in a later phase; delete its line here when
 // it does. Nothing new joins this list. "[" and "]" are escaped because the
 // entries are globs.
-const legacyClientRoutes = [
-  "app/cohort/page.tsx",
-  "app/people/\\[pid\\]/households/page.tsx",
-  "app/households/\\[wave\\]/\\[hhid\\]/page.tsx",
-  "app/variables/page.tsx",
-  "app/saved-cohorts/page.tsx",
-];
+const legacyClientRoutes = ["app/cohort/page.tsx"];
 
 export default tseslint.config(
   { ignores: [".next/**", "node_modules/**", "next-env.d.ts"] },
