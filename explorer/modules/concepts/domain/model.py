@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Iterable, Iterator, Mapping
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 from enum import StrEnum
 
 
@@ -118,6 +118,7 @@ class Concept:
     note: str
     states: tuple[State, ...]
     bindings: tuple[Binding, ...]
+    _: KW_ONLY
     provenance: Provenance = Provenance.CURATED
     buckets: tuple[float, ...] = ()
 
