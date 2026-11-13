@@ -27,7 +27,6 @@ export function PersonProfile({
 }) {
   const { data, meta } = view,
     base = selectionQuery(data.filters.wave, params),
-    baseline = params.get("cohort_wave"),
     path = `/people/${data.pid}`,
     domain = data.domain_tabs.find((tab) => tab.id === data.selected_domain);
   if (!domain)
@@ -49,8 +48,8 @@ export function PersonProfile({
         return indicator ? [[key, indicator.title]] : [];
       }),
     );
-  // The way up follows how the person was reached: from a household, from
-  // the cohort page, or from the overview.
+  // The way up follows how the person was reached: from a household or from
+  // the overview.
   const overview: Crumb = { label: "Overview", href: href("/", base) },
     crumbs: Crumb[] = data.from_household
       ? [
@@ -64,16 +63,7 @@ export function PersonProfile({
           },
           { label: `Person ${data.pid}` },
         ]
-      : baseline
-        ? [
-            overview,
-            {
-              label: "Cohort over time",
-              href: href("/cohort", selectionQuery(Number(baseline), params)),
-            },
-            { label: `Person ${data.pid}` },
-          ]
-        : [overview, { label: `Person ${data.pid}` }];
+      : [overview, { label: `Person ${data.pid}` }];
   // The timeline's own statuses: observed is a wave with an interview record,
   // not a deceased wave or one with no evidence.
   const observed = timeline.waves.filter((wave) => wave.status === "observed").length,
