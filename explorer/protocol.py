@@ -1,8 +1,9 @@
 """Value-only JSON projections and the immutable survey metadata catalog."""
 from dataclasses import dataclass
+from typing import Literal
 
-from .api import CohortSummary, FamilySnapshot, ResidencyView
-from .cohorts import CohortObservation, EmploymentState, STATE_LABELS
+from .api import TRAJECTORY_STATE_LABELS
+from .cohorts import CohortObservation, EmploymentState, STATE_LABELS, WaveSnapshot
 from .data import (Dataset, Employment, Field, Filters, Gender, HouseholdWave, Member, Module,
                    Observation, Outcome, Person, Sort, Summary, Transition, Variable,
                    MODULE_LABELS, PERSON_MODULES, HOUSEHOLD_MODULES, Relationship)
@@ -12,6 +13,25 @@ from .modules.domains import CategoryBar, ConceptCard, Domain, DomainEntry, Doma
 from .modules.rules import Issue
 from .family import FamilyGraph, FamilyNode, LinkKind, Reading
 from .layout import FamilyLayout
+
+type ResidencyView = Literal['0', '1']
+RESIDENCY_VIEWS: tuple[ResidencyView, ...] = ('0', '1')
+
+
+@dataclass(frozen=True)
+class CohortSummary:
+    baseline_wave: int
+    size: int
+    snapshots: tuple[WaveSnapshot, ...]
+
+
+@dataclass(frozen=True)
+class FamilySnapshot:
+    wave: int
+    hhid: int
+    residents: ResidencyView
+    family: FamilyGraph
+    layout: FamilyLayout
 
 
 @dataclass(frozen=True)
@@ -136,6 +156,7 @@ class Metadata:
     outcomes: tuple[Outcome, ...]
     state_labels: dict[EmploymentState, str]
     states: tuple[EmploymentState, ...]
+    trajectory_states: dict[str, str]
     outcome_labels: dict[int, dict[str, str]]
     coverage: list[tuple[int, int, int]]
     concepts: tuple[ConceptMetadata, ...]
@@ -176,7 +197,7 @@ class MetadataCatalog:
             {f'{definition.key}:{index}': indicator_metadata(concepts.get_concept(key)) for definition in domains.definitions() for index, key in enumerate(definition.concepts)},
             {definition.key: DomainMetadata(definition.title, definition.description, tuple(f'{definition.key}:{index}' for index in range(len(definition.concepts)))) for definition in domains.definitions()},
             MODULE_LABELS, PERSON_MODULES, HOUSEHOLD_MODULES, tuple(Gender), tuple(Employment), tuple(Outcome),
-            STATE_LABELS, tuple(EmploymentState), {wave: data.outcome_labels(wave) for wave in range(1, 5)}, data.coverage(),
+            STATE_LABELS, tuple(EmploymentState), TRAJECTORY_STATE_LABELS, {wave: data.outcome_labels(wave) for wave in range(1, 5)}, data.coverage(),
             tuple(concept_metadata(concept, concepts.bound_waves(concept.key)) for concept in concepts.list_concepts()))
 
 

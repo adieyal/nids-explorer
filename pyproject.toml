@@ -125,6 +125,24 @@ protected_modules = [
 allowed_importers = ["explorer.modules.households"]
 
 [[tool.importlinter.contracts]]
+name = "api imports no adapters, composition, legacy code or infrastructure"
+type = "forbidden"
+source_modules = ["explorer.api"]
+forbidden_modules = [
+    "explorer.persistence",
+    "explorer.composition",
+    "explorer.app",
+    "explorer.data",
+    "explorer.cohorts",
+    "explorer.family",
+    "explorer.saved",
+    "explorer.protocol",
+    "explorer.layout",
+    "duckdb",
+    "sqlite3",
+]
+
+[[tool.importlinter.contracts]]
 name = "modules keep facade above application above domain"
 type = "layers"
 containers = ["explorer.modules.*"]
@@ -136,7 +154,6 @@ type = "forbidden"
 source_modules = ["explorer.modules"]
 forbidden_modules = [
     "explorer.app",
-    "explorer.api",
     "explorer.data",
     "explorer.cohorts",
     "explorer.family",
@@ -157,7 +174,7 @@ line-length = 120
 quote-style = "single"
 # Legacy files are not reformatted (see the comment above).
 exclude = [
-    "explorer/{__main__,app,api,data,cohorts,family,saved,protocol,layout}.py",
+    "explorer/{__main__,app,data,cohorts,family,saved,protocol,layout}.py",
     "scripts/{audit_payloads,benchmark_explorer,build_dataset,download_batch,export_refine,make_proposal,validate_dataset,verify_downloads}.py",
     "tests/test_{api,cohorts,explorer,family,household_history,layout,performance,protocol,saved_trajectories}.py",
 ]
@@ -173,7 +190,7 @@ force-sort-within-sections = true
 # Legacy exemptions: everything except F and E9 is ignored for the same files
 # that are excluded from `ruff format` above. Keep the three lists identical.
 [tool.ruff.lint.per-file-ignores]
-"explorer/{__main__,app,api,data,cohorts,family,saved,protocol,layout}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
+"explorer/{__main__,app,data,cohorts,family,saved,protocol,layout}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
 "scripts/{audit_payloads,benchmark_explorer,build_dataset,download_batch,export_refine,make_proposal,validate_dataset,verify_downloads}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
 "tests/test_{api,cohorts,explorer,family,household_history,layout,performance,protocol,saved_trajectories}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
 
@@ -187,7 +204,7 @@ warn_redundant_casts = true
 # so this override spells out the flags that `strict` enables (the global-only
 # one, warn_redundant_casts, is set above).
 [[tool.mypy.overrides]]
-module = ["explorer.modules.*", "explorer.persistence.*", "explorer.composition"]
+module = ["explorer.modules.*", "explorer.persistence.*", "explorer.api.*", "explorer.composition"]
 warn_unused_ignores = true
 disallow_any_generics = true
 disallow_subclassing_any = true
