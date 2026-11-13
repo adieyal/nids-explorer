@@ -1,8 +1,6 @@
 """Integration checks against the real consolidated, read-only survey database."""
 import csv
 import io
-import html
-import re
 import unittest
 
 from explorer.app import create_app
@@ -116,9 +114,9 @@ class ExplorerTests(unittest.TestCase):
         self.assertEqual(client.get('/households/4/999999999').status_code,404)
         self.assertEqual(client.get('/households/5/407986').status_code,404)
         lookup = client.get('/lookup?kind=household&identifier=101028&wave=1&gender=2')
-        self.assertEqual(lookup.status_code,302)
-        self.assertIn('/households/1/101028',lookup.location)
-        self.assertIn('gender=2',lookup.location)
+        self.assertEqual(lookup.status_code,200)
+        self.assertIn('/households/1/101028',lookup.get_json()['redirect'])
+        self.assertIn('gender=2',lookup.get_json()['redirect'])
 
     def test_return_from_nonresident_keeps_everyone_listed_view(self) -> None:
         client = create_app().test_client()
@@ -126,12 +124,11 @@ class ExplorerTests(unittest.TestCase):
         for target_url in [url,url+'&module=adult',url.replace('wave=1&from_household','wave=2&from_household')]:
             page = client.get(target_url)
             self.assertEqual(page.status_code,200)
-            target = re.search(r'href="([^"]+)">Return to wave 1 household 106744',page.data.decode())
-            self.assertIsNotNone(target)
-            return_url = html.unescape(target.group(1))
-            self.assertIn('residents=0',return_url)
-            returned = client.get(return_url).data.decode()
-            self.assertRegex(returned,r'class="record-link" href="/people/316891\?')
+            navigation = page.get_json()['data']['navigation_context']
+            self.assertEqual((navigation['from_household'],navigation['from_wave'],navigation['from_residents']),('106744','1','0'))
+            returned = client.get('/households/1/106744?residents=0').get_json()['data']
+            self.assertEqual(returned['residency'],'0')
+            self.assertIn(316891,[member['pid'] for member in returned['members']])
 
     def test_roster_source_fields_use_the_full_membership_key(self) -> None:
         with Dataset() as data:
@@ -148,8 +145,10 @@ class ExplorerTests(unittest.TestCase):
         client = create_app().test_client()
         response = client.get('/people/700015?wave=4&module=household_membership&roster_hhid=405745&field=r_gen')
         self.assertEqual(response.status_code,200)
-        self.assertIn('Source scope: wave 4, household 405745, person 700015',response.data.decode())
-        self.assertIn('Female',response.data.decode())
+        data = response.get_json()['data']
+        self.assertEqual((data['pid'],data['roster_hhid'],data['selected_module']),(700015,405745,'household_membership'))
+        self.assertTrue(data['module_exists'])
+        self.assertEqual([field['value'] for field in data['fields']],['2'])
 
     def test_variable_search_includes_category_labels(self) -> None:
         with Dataset() as data:

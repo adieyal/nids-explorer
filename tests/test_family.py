@@ -123,10 +123,10 @@ class FamilyTests(unittest.TestCase):
                     with self.subTest(wave=wave,hhid=hhid,residents=residents):
                         response=client.get(f'/households/{wave}/{hhid}?residents={residents}')
                         self.assertEqual(response.status_code,200)
-                        self.assertIn(b'Family structure',response.data)
-                        self.assertIn(b'Relationship evidence',response.data)
-            self.assertIn(b'<svg',client.get('/households/4/401818').data)
-            self.assertNotIn(b'<svg',client.get('/households/4/414063?residents=1').data)
+                        data=response.get_json()['data']
+                        self.assertEqual(len(data['family']['nodes']),len(data['layout']['nodes']))
+            self.assertTrue(client.get('/households/4/401818').get_json()['data']['layout']['nodes'])
+            self.assertEqual(client.get('/households/4/414063?residents=1').get_json()['data']['layout']['nodes'],[])
 
 
 if __name__=='__main__':

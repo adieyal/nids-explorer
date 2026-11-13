@@ -1,7 +1,5 @@
 """Person-anchored household snapshots without invented household continuity."""
 from pathlib import Path
-import html
-import re
 from urllib.parse import parse_qs,urlsplit
 import tempfile
 import unittest
@@ -53,55 +51,38 @@ class HouseholdHistoryTests(unittest.TestCase):
     def test_person_return_context_survives_history_and_wave_changes(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             client=create_app(Path(root)/'cohorts.sqlite').test_client()
-            context='wave=4&domain=education&cohort_wave=1&cohort_follow=4&cohort_state=unemployed&from_household=407986&from_wave=4&from_residents=0'
-            person=client.get('/people/314585?'+context).data.decode()
-            target=html.unescape(re.search(r'href="([^"]+)">Households across waves',person).group(1))
-            history=client.get(target).data.decode()
-            next_wave=html.unescape(re.search(r'<a class="household-wave-heading" href="([^"]+)"[^>]*>Wave 2</a>',history).group(1))
-            history=client.get(next_wave).data.decode()
-            back=html.unescape(re.search(r'href="([^"]+)">Back to person 314585',history).group(1))
-            query=parse_qs(urlsplit(back).query)
-            for key,value in {'domain':'education','cohort_wave':'1','cohort_follow':'4','cohort_state':'unemployed',
-                              'from_household':'407986','from_wave':'4','from_residents':'0','wave':'2'}.items():
-                self.assertEqual(query[key],[value])
-            returned=client.get(back)
-            self.assertEqual(returned.status_code,200)
-            self.assertIn(b'Return to cohort history',returned.data)
-            self.assertIn(b'Return to wave 4 household 407986',returned.data)
+            context='domain=education&cohort_wave=1&cohort_follow=4&cohort_state=unemployed&from_household=407986&from_wave=4&from_residents=0'
+            expected={'domain':'education','cohort_wave':'1','cohort_follow':'4','cohort_state':'unemployed',
+                      'from_household':'407986','from_wave':'4','from_residents':'0'}
+            person=client.get('/people/314585?wave=4&'+context).get_json()['data']
+            self.assertEqual(person['navigation_context'],expected)
+            query=parse_qs(urlsplit(person['cohort_back']).query)
+            self.assertEqual((urlsplit(person['cohort_back']).path,query['follow_wave'],query['state']),('/cohort',['4'],['unemployed']))
+            for wave in (4,2):
+                history=client.get(f'/people/314585/households?wave={wave}&'+context).get_json()['data']
+                self.assertEqual(history['navigation_context'],expected)
+            returned=client.get('/people/314585?wave=2&'+context).get_json()['data']
+            self.assertEqual(returned['navigation_context'],expected)
             for query in ('domain=invalid','cohort_wave=5','from_household=1&from_residents=2'):
                 self.assertEqual(client.get('/people/314585/households?'+query).status_code,400)
-
-    def test_story_frame_and_wave_controls_exist_for_record_gap_and_ambiguity(self) -> None:
-        with tempfile.TemporaryDirectory() as root:
-            client=create_app(Path(root)/'cohorts.sqlite').test_client()
-            for path in ('/people/314585/households?wave=4','/people/600000/households?wave=1','/people/316891/households?wave=1'):
-                response=client.get(path)
-                self.assertEqual(response.status_code,200)
-                self.assertIn(b'data-household-story',response.data)
-                self.assertIn(b'family-diagram',response.data)
-                self.assertIn(b'Household snapshot wave',response.data)
-                self.assertIn(b'household-changes',response.data)
 
     def test_routes_preserve_choices_and_validate_selected_household(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             client=create_app(Path(root)/'cohorts.sqlite').test_client()
             for wave,hhid in ((1,101012),(2,210000),(3,310179),(4,407986)):
-                response=client.get(f'/people/314585/households?wave={wave}')
-                self.assertEqual(response.status_code,200)
-                self.assertIn(f'Household {hhid}'.encode(),response.data)
-                self.assertIn(b'Family structure',response.data)
-                self.assertIn(b'family-person-314585',response.data)
+                data=client.get(f'/people/314585/households?wave={wave}').get_json()['data']
+                self.assertEqual(data['history'][wave-1]['households'][0]['hhid'],hhid)
+                self.assertIn((wave,hhid),{(snapshot['wave'],snapshot['hhid']) for snapshot in data['snapshots']})
+                self.assertTrue(any(node['pid']==314585 for layout in data['layouts'] for node in layout['nodes']))
             ambiguous=client.get('/people/316891/households?wave=1')
             self.assertEqual(ambiguous.status_code,200)
-            self.assertIn(b'More than one association',ambiguous.data)
-            self.assertNotIn(b'<svg',ambiguous.data)
+            self.assertEqual(len(ambiguous.get_json()['data']['history'][0]['households']),2)
             self.assertEqual(client.get('/people/316891/households?wave=1&hhid=106744').status_code,200)
-            roster=client.get('/people/700015/households?wave=4')
-            self.assertIn(b'Non-resident',roster.data)
-            self.assertIn(b'family-person-700015',roster.data)
-            gap=client.get('/people/600000/households?wave=1')
-            self.assertIn(b'No household recorded in wave 1',gap.data)
-            self.assertNotIn(b'<svg',gap.data)
+            roster=client.get('/people/700015/households?wave=4').get_json()['data']
+            self.assertEqual(roster['history'][3]['households'][0]['residency'],'Non-resident')
+            self.assertTrue(any(node['pid']==700015 for layout in roster['layouts'] for node in layout['nodes']))
+            gap=client.get('/people/600000/households?wave=1').get_json()['data']
+            self.assertEqual(gap['history'][0]['households'],[])
             for path in ('/people/314585/households?wave=0','/people/314585/households?wave=1&hhid=210000',
                          '/people/314585/households?hhid=0','/people/314585/households?residents=2'):
                 self.assertEqual(client.get(path).status_code,400)

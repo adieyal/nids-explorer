@@ -77,22 +77,21 @@ class DomainTests(unittest.TestCase):
                 with self.subTest(wave=wave,domain=domain):
                     response = client.get(f'/people/314585?wave={wave}&domain={domain}')
                     self.assertEqual(response.status_code,200)
-                    body = response.data.decode()
-                    self.assertIn('Same-wave sample context',body)
-                    self.assertNotIn('class="raw-disclosure" id="raw-fields" open',body)
-                    self.assertIn(f'domain={domain}',body)
+                    data = response.get_json()['data']
+                    self.assertEqual(data['selected_domain'],domain.value)
+                    self.assertEqual(data['navigation_context']['domain'],domain.value)
+                    self.assertEqual(len(data['indicator_cards']),len(DOMAINS[domain].indicators))
         self.assertEqual(client.get('/people/314585?domain=invalid').status_code,400)
 
     def test_benchmarks_ignore_overview_filters_and_raw_fields_remain_available(self) -> None:
         client = create_app().test_client()
-        plain = client.get('/people/314585?domain=finances').data.decode()
-        filtered = client.get('/people/314585?domain=finances&age_min=130&gender=1').data.decode()
-        self.assertIn('Percentile 15.0',plain)
-        self.assertIn('Percentile 15.0',filtered)
-        raw = client.get('/people/314585?domain=work&module=adult&field=em1hrs').data.decode()
-        self.assertIn('id="raw-fields" open',raw)
-        self.assertIn('w4_a_em1hrs',raw)
-        self.assertIn('name="domain" value="work"',raw)
+        plain = client.get('/people/314585?domain=finances').get_json()['data']
+        filtered = client.get('/people/314585?domain=finances&age_min=130&gender=1').get_json()['data']
+        self.assertAlmostEqual(plain['indicator_cards'][0]['numeric']['percentile'],15.0,places=0)
+        self.assertEqual(filtered['indicator_cards'][0]['numeric'],plain['indicator_cards'][0]['numeric'])
+        raw = client.get('/people/314585?domain=work&module=adult&field=em1hrs').get_json()['data']
+        self.assertEqual((raw['selected_domain'],raw['selected_module'],raw['field_search']),('work','adult','em1hrs'))
+        self.assertEqual([field['variable_id'] for field in raw['fields']],['4:adult:w4_a_em1hrs'])
 
 if __name__=='__main__':
     unittest.main()
