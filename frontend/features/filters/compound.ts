@@ -1,0 +1,96 @@
+// The structure of one filter chip (docs/design/phase4.md §1.6). A chip is one
+// `f=` value. It is editable with the chip controls when it is an OR of
+// literals, a literal being a condition or a negated condition
+// (`[!]c1|[!]c2|…`); any other shape is edited as text.
+import {
+  formatExpression,
+  formatFilters,
+  parseFilters,
+  type Condition,
+  type Predicate,
+} from "./syntax";
+
+export type Literal = { negated: boolean; condition: Condition };
+
+function literal(predicate: Predicate): Literal | null {
+  if (predicate.kind === "not")
+    return predicate.child.kind === "not" ||
+      predicate.child.kind === "and" ||
+      predicate.child.kind === "or"
+      ? null
+      : { negated: true, condition: predicate.child };
+  if (predicate.kind === "and" || predicate.kind === "or") return null;
+  return { negated: false, condition: predicate };
+}
+
+// The chip's literals, or null when it is not an OR of literals.
+export function literalsOf(predicate: Predicate): Literal[] | null {
+  const terms = predicate.kind === "or" ? predicate.children : [predicate],
+    literals = terms.map(literal);
+  return literals.every((item) => item !== null) ? literals : null;
+}
+
+// The `f=` value of a chip's literals; at least one is required.
+export function formatLiterals(literals: readonly Literal[]): string {
+  const terms: Predicate[] = literals.map(({ negated, condition }) =>
+    negated ? { kind: "not", child: condition } : condition,
+  );
+  if (!terms.length) throw new Error("A filter needs at least one condition.");
+  return formatExpression(
+    terms.length === 1 ? terms[0] : { kind: "or", children: terms },
+  );
+}
+
+// Every condition in the predicate, in reading order.
+export function conditionsOf(predicate: Predicate): Condition[] {
+  switch (predicate.kind) {
+    case "and":
+    case "or":
+      return predicate.children.flatMap(conditionsOf);
+    case "not":
+      return conditionsOf(predicate.child);
+    default:
+      return [predicate];
+  }
+}
+
+// The `f=` values that replace a chip edited as text: one expression, whose
+// top-level ANDs become separate chips. Throws FilterSyntaxError.
+export function textsFromExpression(text: string): string[] {
+  const parsed = parseFilters([text]);
+  if (!parsed) throw new Error("A filter needs at least one condition.");
+  return formatFilters(parsed);
+}
+
+// Comparisons with a missing value are unknown, and NOT keeps unknown, so a
+// negated comparison never selects people with no record (ADR 0004).
+// `missing` conditions are never unknown, so their negation needs no note.
+export const NOT_NOTE = "people with no record are excluded";
+
+// A predicate in words: "not Employment status: Employed (people with no
+// record are excluded) or Age < 18". `label` names one condition. A compound
+// inside a compound of the other kind, or under "not", is parenthesised.
+export function predicateLabel(
+  predicate: Predicate,
+  label: (condition: Condition) => string,
+): string {
+  const operand = (child: Predicate, grouped: Predicate["kind"][]) => {
+    const text = predicateLabel(child, label);
+    return grouped.includes(child.kind) ? `(${text})` : text;
+  };
+  switch (predicate.kind) {
+    case "and":
+      return predicate.children.map((child) => operand(child, ["or"])).join(" and ");
+    case "or":
+      return predicate.children.map((child) => operand(child, ["and"])).join(" or ");
+    case "not": {
+      const text = `not ${operand(predicate.child, ["and", "or"])}`,
+        compares =
+          predicate.child.kind !== "not" &&
+          conditionsOf(predicate.child).some((item) => item.kind !== "missing");
+      return compares ? `${text} (${NOT_NOTE})` : text;
+    }
+    default:
+      return label(predicate);
+  }
+}

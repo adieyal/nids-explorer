@@ -157,10 +157,18 @@
 .body {
   display: block;
 }
+/* The sticky rail is one viewport tall, so the grid paints the rail column's
+   surface and rule down the whole page. */
 .body[data-rail="true"] {
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr);
   align-items: start;
+  background: linear-gradient(
+    to right,
+    var(--surface) 263px,
+    var(--line) 263px 264px,
+    transparent 264px
+  );
 }
 /* 48px is the top bar's height. */
 .sidebar {
@@ -304,6 +312,7 @@
   }
   .body[data-rail="true"] {
     display: block;
+    background: none;
   }
   .sidebar {
     position: fixed;

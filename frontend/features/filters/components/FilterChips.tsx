@@ -6,7 +6,13 @@ import { conceptEntry } from "@/features/concepts";
 import { useNavigate } from "@/features/shell";
 import { href, type Issue, type Predicate } from "@/lib/api";
 import { Chip } from "@/ui";
-import { filterLabel, toFilterConcept, type FilterConcept } from "../labels";
+import { conditionsOf, formatLiterals, literalsOf, type Literal } from "../compound";
+import {
+  expressionLabel,
+  filterLabel,
+  toFilterConcept,
+  type FilterConcept,
+} from "../labels";
 import {
   ADD_FILTER,
   canonicalQuery,
@@ -16,31 +22,64 @@ import {
   withoutAdd,
   withoutFilters,
 } from "../params";
-import { FilterSyntaxError, parseFilter, type Filter } from "../syntax";
+import {
+  FilterSyntaxError,
+  formatFilter,
+  parseExpression,
+  parseFilter,
+  type Predicate as Expression,
+} from "../syntax";
+import { ChipEditor } from "./ChipEditor";
 import { ConceptPicker } from "./ConceptPicker";
 import { FilterEditor } from "./FilterEditor";
 import styles from "./Filters.module.css";
 
+// One `f=` value: its expression, the OR of literals the chip controls edit
+// (null for any other shape), and the concepts it names; or why it does not
+// parse.
 type Chip =
-  | { text: string; filter: Filter; error?: undefined }
-  | { text: string; filter?: undefined; error: string };
+  | {
+      text: string;
+      expression: Expression;
+      literals: Literal[] | null;
+      concepts: string[];
+      error?: undefined;
+    }
+  | {
+      text: string;
+      expression?: undefined;
+      literals: null;
+      concepts: string[];
+      error: string;
+    };
 
 function chipFor(text: string): Chip {
   try {
-    return { text, filter: parseFilter(text) };
+    const expression = parseExpression(text);
+    return {
+      text,
+      expression,
+      literals: literalsOf(expression),
+      concepts: [
+        ...new Set(conditionsOf(expression).map((condition) => condition.concept)),
+      ],
+    };
   } catch (error) {
     if (!(error instanceof FilterSyntaxError)) throw error;
-    return { text, error: error.message };
+    return { text, literals: null, concepts: [], error: error.message };
   }
 }
 
-// The filter being edited: its position in the URL's list and its concept. A
-// new filter sits one past the end until its first complete edit lands there
+// The chip being edited: its position in the URL's list, and the alternative
+// (`literal`) whose condition editor is open with its concept, or null for
+// none. A new filter sits one past the end of the list, and a new alternative
+// one past the end of its chip, until the first complete edit lands there
 // (`isNew`). An editor opened by "Add filter" stays below the list (`below`) so
 // it is not remounted, and focus kept, when its filter first appears.
 type Editing = {
   index: number;
-  concept: string;
+  literal: number | null;
+  concept: string | null;
   isNew: boolean;
   below: boolean;
 };
@@ -105,8 +144,8 @@ export function FilterChips({
 
   // A concept from outside the curated list is fetched once it is needed.
   const wanted = [
-    ...chips.flatMap((chip) => chip.filter?.concept ?? []),
-    ...(editing ? [editing.concept] : []),
+    ...chips.flatMap((chip) => chip.concepts),
+    ...(editing?.concept ? [editing.concept] : []),
   ]
     .filter((key) => !byKey.has(key) && !(key in fetched))
     .join("\n");
@@ -136,6 +175,7 @@ export function FilterChips({
     setPicking(false);
     setEditing({
       index: filterTexts(search).length,
+      literal: 0,
       concept: adding,
       isNew: true,
       below: true,
@@ -143,16 +183,30 @@ export function FilterChips({
     window.history.replaceState(null, "", href(pathname, withoutAdd(search)));
   }, [adding, search, pathname]);
 
-  // Close the editor when its filter has gone (Back, Forward, removal), and
-  // treat a new filter as existing once its first edit is in the URL.
-  const conceptAt = (index: number) => chips[index]?.filter?.concept;
-  if (editing && conceptAt(editing.index) !== editing.concept) {
-    if (!editing.isNew) setEditing(null);
+  // Close the editor when its chip or alternative has gone (Back, Forward,
+  // removal), and treat a new one as existing once its first edit is in the
+  // URL.
+  const conceptAt = (index: number, literal: number) =>
+    chips[index]?.literals?.[literal]?.condition.concept;
+  if (editing && editing.literal === null) {
+    if (!chips[editing.index]) setEditing(null);
+  } else if (editing && conceptAt(editing.index, editing.literal!) !== editing.concept) {
+    if (!editing.isNew)
+      setEditing(
+        editing.below || !chips[editing.index]
+          ? null
+          : { ...editing, literal: null, concept: null },
+      );
   } else if (editing?.isNew) setEditing({ ...editing, isNew: false });
 
   const chipId = (index: number) => `${id}-chip-${index}`;
   function commit(next: readonly string[]) {
     navigate(href(pathname, withFilters(search, next)), { scroll: false });
+  }
+  // Writes chip `index` (one past the end: a new chip) as `replacement`, any
+  // number of `f=` values.
+  function commitChip(index: number, replacement: readonly string[]) {
+    commit([...texts.slice(0, index), ...replacement, ...texts.slice(index + 1)]);
   }
   function remove(index: number) {
     if (editing?.index === index) setEditing(null);
@@ -168,12 +222,17 @@ export function FilterChips({
     (chip ?? document.getElementById(`${id}-add`))?.focus();
   }
 
-  const shown = new Set(chips.flatMap((chip) => chip.filter?.concept ?? [])),
+  const shown = new Set(chips.flatMap((chip) => chip.concepts)),
     unplaced = [...issues, ...warnings].filter(
       (issue) => issue.concept === null || !shown.has(issue.concept),
     );
-  const editor = (index: number, key: string, chip: Chip | undefined) => {
-    const concept = lookup(key),
+  // The condition editor of alternative `literal` of chip `index`, whose
+  // concept is `key`.
+  const editor = (index: number, literal: number, key: string) => {
+    const chip = chips[index],
+      known = chip?.literals ?? [],
+      current = known[literal],
+      concept = lookup(key),
       failed = fetched[key];
     if (!concept)
       return failed && "error" in failed ? (
@@ -194,15 +253,19 @@ export function FilterChips({
       concept && (
         <FilterEditor
           concept={concept}
-          text={chip?.text}
-          filter={chip?.filter ?? null}
+          text={current && formatFilter(current.condition)}
+          filter={current?.condition ?? null}
           onCommit={(text) => {
-            const next = [...texts],
-              at = Math.min(index, texts.length);
-            next[at] = text;
-            commit(next);
+            const next = [...known],
+              at = Math.min(literal, known.length);
+            next[at] = { negated: current?.negated ?? false, condition: parseFilter(text) };
+            commitChip(Math.min(index, texts.length), [formatLiterals(next)]);
           }}
-          onDone={finishEditing}
+          onDone={() =>
+            editing?.below || known.length <= 1
+              ? finishEditing()
+              : setEditing({ index, literal: null, concept: null, isNew: false, below: false })
+          }
         />
       )
     );
@@ -223,16 +286,18 @@ export function FilterChips({
       {chips.length > 0 && (
         <ul className={styles.chips} aria-label="Filters">
           {chips.map((chip, index) => {
-            const concept = chip.filter && lookup(chip.filter.concept),
-              failed = chip.filter && fetched[chip.filter.concept],
-              label = chip.filter
-                ? filterLabel(chip.filter, concept)
+            const failures = chip.concepts.flatMap((key) => {
+                const failed = fetched[key];
+                return failed && "error" in failed ? [failed.error] : [];
+              }),
+              conditionLabel = (condition: Parameters<typeof filterLabel>[0]) =>
+                filterLabel(condition, lookup(condition.concept)),
+              label = chip.expression
+                ? expressionLabel(chip.expression, lookup)
                 : chip.text,
-              notes = chip.filter
-                ? [...issues, ...warnings].filter(
-                    (issue) => issue.concept === chip.filter.concept,
-                  )
-                : [],
+              notes = [...issues, ...warnings].filter(
+                (issue) => issue.concept !== null && chip.concepts.includes(issue.concept),
+              ),
               open = editing?.index === index && !editing.below;
             return (
               <li
@@ -241,33 +306,31 @@ export function FilterChips({
                 data-problem={chip.error !== undefined || notes.length > 0}
               >
                 <div className={styles.chipRow}>
-                  {concept ? (
-                    <button
-                      type="button"
-                      id={chipId(index)}
-                      className={styles.chipLabel}
-                      aria-expanded={open}
-                      onClick={() => {
-                        setPicking(false);
-                        setEditing(
-                          open
-                            ? null
-                            : {
-                                index,
-                                concept: concept.key,
-                                isNew: false,
-                                below: false,
-                              },
-                        );
-                      }}
-                    >
-                      {label}
-                    </button>
-                  ) : (
-                    <span id={chipId(index)} className={styles.chipLabel}>
-                      {label}
-                    </span>
-                  )}
+                  <button
+                    type="button"
+                    id={chipId(index)}
+                    className={styles.chipLabel}
+                    aria-expanded={open}
+                    onClick={() => {
+                      setPicking(false);
+                      // A one-condition chip opens straight into its editor.
+                      const only =
+                        chip.literals?.length === 1 ? chip.literals[0] : null;
+                      setEditing(
+                        open
+                          ? null
+                          : {
+                              index,
+                              literal: only ? 0 : null,
+                              concept: only ? only.condition.concept : null,
+                              isNew: false,
+                              below: false,
+                            },
+                      );
+                    }}
+                  >
+                    {label}
+                  </button>
                   <button
                     type="button"
                     className={styles.remove}
@@ -277,10 +340,12 @@ export function FilterChips({
                     ×
                   </button>
                 </div>
-                {chip.error && <p className={styles.problem}>{chip.error}</p>}
-                {failed && "error" in failed && (
-                  <p className={styles.problem}>{failed.error}</p>
-                )}
+                {chip.error && !open && <p className={styles.problem}>{chip.error}</p>}
+                {failures.map((failure) => (
+                  <p key={failure} className={styles.problem}>
+                    {failure}
+                  </p>
+                ))}
                 {notes.map((note, position) => (
                   <p
                     key={position}
@@ -291,7 +356,68 @@ export function FilterChips({
                     {note.message}
                   </p>
                 ))}
-                {open && editor(index, editing.concept, chip)}
+                {open && (
+                  <ChipEditor
+                    text={chip.text}
+                    literals={chip.literals}
+                    error={chip.error}
+                    label={conditionLabel}
+                    concepts={concepts}
+                    open={editing.literal}
+                    editor={
+                      editing.literal !== null &&
+                      editing.concept !== null &&
+                      editor(index, editing.literal, editing.concept)
+                    }
+                    onOpen={(literal) =>
+                      setEditing({
+                        index,
+                        literal,
+                        concept:
+                          literal === null
+                            ? null
+                            : (chip.literals?.[literal]?.condition.concept ?? null),
+                        isNew: false,
+                        below: false,
+                      })
+                    }
+                    onAlternative={(key) =>
+                      setEditing({
+                        index,
+                        literal: chip.literals?.length ?? 0,
+                        concept: key,
+                        isNew: true,
+                        below: false,
+                      })
+                    }
+                    onLiterals={(literals) => {
+                      // The open alternative keeps its editor: in place when a
+                      // "not" was toggled, shifted when another was removed.
+                      const before = chip.literals ?? [],
+                        at = editing.literal,
+                        openLiteral = at === null ? undefined : before[at],
+                        kept =
+                          openLiteral === undefined
+                            ? null
+                            : literals.length === before.length
+                              ? at
+                              : literals.includes(openLiteral)
+                                ? literals.indexOf(openLiteral)
+                                : null;
+                      setEditing({
+                        ...editing,
+                        literal: kept,
+                        concept: kept === null ? null : literals[kept].condition.concept,
+                      });
+                      commitChip(index, [formatLiterals(literals)]);
+                    }}
+                    onTexts={(replacement) => {
+                      setEditing({ index, literal: null, concept: null, isNew: false, below: false });
+                      commitChip(index, replacement);
+                    }}
+                    onDone={finishEditing}
+                  />
+                )}
               </li>
             );
           })}
@@ -299,7 +425,7 @@ export function FilterChips({
       )}
       {editing?.below && (
         <div className={styles.chip}>
-          {editor(editing.index, editing.concept, chips[editing.index])}
+          {editing.concept && editor(editing.index, 0, editing.concept)}
         </div>
       )}
       {picking ? (
@@ -309,6 +435,7 @@ export function FilterChips({
             setPicking(false);
             setEditing({
               index: texts.length,
+              literal: 0,
               concept: key,
               isNew: true,
               below: true,
@@ -369,7 +496,7 @@ export function FilterSummary({
     known = (key: string) =>
       concepts.find((concept) => concept.key === key) ?? fetched[key],
     wanted = chips
-      .flatMap((chip) => chip.filter?.concept ?? [])
+      .flatMap((chip) => chip.concepts)
       .filter((key) => !known(key))
       .join("\n");
   useEffect(() => {
@@ -389,9 +516,7 @@ export function FilterSummary({
         <li key={index}>
           <Chip
             label={
-              chip.filter
-                ? filterLabel(chip.filter, known(chip.filter.concept))
-                : chip.text
+              chip.expression ? expressionLabel(chip.expression, known) : chip.text
             }
           />
         </li>
