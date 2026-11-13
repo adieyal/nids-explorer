@@ -346,7 +346,10 @@ async (page) => {
   await page.waitForURL(/q=income/);
   await ready();
   assert(
-    (await page.locator(".variable-list article").count()) > 0,
+    (await page
+      .getByRole("table", { name: "Matching variables" })
+      .locator("tbody tr")
+      .count()) > 0,
     "Variable search must update automatically",
   );
   const csv = await page.request.get(

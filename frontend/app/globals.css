@@ -364,12 +364,6 @@ tbody tr:hover {
 .wave-status {
   font-weight: 600;
 }
-.context-note {
-  font-size: 0.8rem;
-  color: var(--muted);
-  max-width: 105ch;
-  margin: 15px 0 27px;
-}
 .detail-stats {
   margin-bottom: 20px;
 }
@@ -551,44 +545,6 @@ tbody tr:hover {
   padding: 4px 8px;
   border-radius: 3px;
 }
-.variable-list {
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: white;
-}
-.variable {
-  padding: 23px;
-  display: grid;
-  grid-template-columns: 1.5fr 1fr;
-  gap: 26px;
-  border-bottom: 1px solid var(--line);
-}
-.variable:last-child {
-  border-bottom: 0;
-}
-.variable .eyebrow {
-  margin-bottom: 8px;
-}
-.variable h3 {
-  font-size: 1.1rem;
-  margin-bottom: 5px;
-}
-.variable p {
-  font-size: 0.83rem;
-  margin-bottom: 6px;
-}
-.variable small {
-  font-size: var(--text-xs);
-  color: var(--muted);
-}
-.variable details {
-  align-self: start;
-}
-.catalog-search label:first-of-type {
-  max-width: none;
-  flex: 2;
-}
 .error-page {
   max-width: 800px;
   margin: 50px auto;
@@ -704,14 +660,6 @@ tbody tr:hover {
   .inline-form button {
     width: 100%;
   }
-  .variable {
-    grid-template-columns: 1fr;
-    gap: 13px;
-    padding: 19px;
-  }
-  .variable p {
-    font-size: 0.9rem;
-  }
   .family-strip {
     gap: 14px;
   }
@@ -726,9 +674,6 @@ tbody tr:hover {
   }
   .field-table td {
     font-size: 0.81rem;
-  }
-  .context-note {
-    font-size: 0.85rem;
   }
 }
 @media (prefers-reduced-motion: reduce) {

@@ -40,7 +40,7 @@ export function ConceptDistribution({ conceptKey }: { conceptKey: string }) {
       <summary>Distribution by wave</summary>
       {loaded.kind === "loading" && <p role="status">Loading distribution…</p>}
       {loaded.kind === "error" && (
-        <p role="alert" className={styles.absent}>
+        <p role="alert" className={styles.problem}>
           {loaded.message}
         </p>
       )}
