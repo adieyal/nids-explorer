@@ -1,10 +1,7 @@
-"use client";
-import { ExplorerPage } from "@/components/explorer";
-import Overview from "@/components/overview";
-export default function OverviewPage() {
-  return (
-    <ExplorerPage page="overview">
-      {(view, refresh) => <Overview view={view} onSaved={refresh} />}
-    </ExplorerPage>
-  );
+import { OverviewView } from "@/components/overview";
+import { listConcepts } from "@/features/concepts";
+import { filterConcepts } from "@/features/filters";
+
+export default async function OverviewPage() {
+  return <OverviewView concepts={filterConcepts(await listConcepts())} />;
 }

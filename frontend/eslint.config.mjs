@@ -65,7 +65,6 @@ const noUseClientInRoutes = {
 // it does. Nothing new joins this list. "[" and "]" are escaped because the
 // entries are globs.
 const legacyClientRoutes = [
-  "app/page.tsx", // overview
   "app/cohort/page.tsx",
   "app/people/\\[pid\\]/page.tsx",
   "app/people/\\[pid\\]/households/page.tsx",

@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { filterQuery, href } from "@/lib/api";
+import { selectionQuery } from "@/features/filters";
+import { href } from "@/lib/api";
 import { CohortSelector } from "./CohortSelector";
 import { Lookup } from "./Lookup";
 import { ShellContext, type Chrome } from "./ShellContext";
@@ -20,6 +21,7 @@ const navigation = [
 
 export function Shell({ children }: { children: ReactNode }) {
   const pathname = usePathname(),
+    search = useSearchParams(),
     [chrome, setChrome] = useState<Chrome | null>(null),
     [sidebarSlot, setSidebarSlot] = useState<HTMLElement | null>(null),
     [drawerOpen, setDrawerOpen] = useState(false),
@@ -37,7 +39,10 @@ export function Shell({ children }: { children: ReactNode }) {
     setDrawerOpen(false);
   }
   const filters = chrome?.filters,
-    navParams = filters ? filterQuery(filters) : new URLSearchParams();
+    // The selection (viewed wave and `f=` filters) follows the navigation.
+    navParams = filters
+      ? selectionQuery(filters.wave, search)
+      : new URLSearchParams();
   useEffect(() => {
     const query = matchMedia(wideScreen);
     const close = () => {

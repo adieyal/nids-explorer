@@ -1,16 +1,7 @@
-import type { z } from "zod";
-import { missingReasonSchema } from "@/lib/api";
+import { MISSING_REASON_LABELS, missingReasonSchema } from "@/lib/api";
 import type { Concept, WaveCoverage } from "../api";
 import { WAVES } from "../labels";
 import styles from "./ConceptCoverage.module.css";
-
-const REASON_LABELS: Record<z.infer<typeof missingReasonSchema>, string> = {
-  not_collected: "not collected",
-  no_record: "no record",
-  missing_code: "missing code",
-  out_of_range: "out of range",
-  unmapped: "unmapped code",
-};
 
 const count = new Intl.NumberFormat("en");
 const percent = new Intl.NumberFormat("en", {
@@ -48,7 +39,7 @@ export function ConceptCoverage({
             const entry = byWave.get(wave);
             const missing = missingReasonSchema.options.flatMap((reason) => {
               const n = entry?.missing[reason];
-              return n ? [`${count.format(n)} ${REASON_LABELS[reason]}`] : [];
+              return n ? [`${count.format(n)} ${MISSING_REASON_LABELS[reason]}`] : [];
             });
             return (
               <tr key={wave}>

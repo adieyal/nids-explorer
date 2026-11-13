@@ -20,6 +20,14 @@ export const missingReasonSchema = z.enum([
   "out_of_range",
   "unmapped",
 ]);
+export type MissingReason = z.infer<typeof missingReasonSchema>;
+export const MISSING_REASON_LABELS: Record<MissingReason, string> = {
+  not_collected: "not collected",
+  no_record: "no record",
+  missing_code: "missing code",
+  out_of_range: "out of range",
+  unmapped: "unmapped code",
+};
 export const domainSchema = z.enum([
   "education",
   "family",
@@ -50,6 +58,18 @@ export const filtersSchema = z.object({
   income_min: nullableNumber,
   income_max: nullableNumber,
 });
+// A problem with one filter, named by its concept key.
+export const issueSchema = z.object({
+  concept: z.string(),
+  message: z.string(),
+});
+export type Issue = z.infer<typeof issueSchema>;
+// The filters the backend applied, as canonical `f=` texts, and its warnings.
+const predicateSchema = z.object({
+  filters: z.array(z.string()),
+  warnings: z.array(issueSchema),
+});
+export type Predicate = z.infer<typeof predicateSchema>;
 const savedSchema = z.object({
   identifier: z.string(),
   name: z.string(),
@@ -278,6 +298,8 @@ export const pageSchema = z.discriminatedUnion("page", [
     meta: metaSchema,
     data: z.object({
       ...base,
+      // Optional until the backend applies `f=` filters.
+      predicate: predicateSchema.optional(),
       sort: z.enum(["pid", "age", "income"]),
       summary: z.object({
         total: z.number(),
@@ -452,6 +474,17 @@ export function filterQuery(filters: Filters) {
 const errorSchema = z.object({
   error: z.object({ status: z.number(), message: z.string() }),
 });
+// Invalid filters answer 400 with one issue per offending filter.
+const issuesSchema = z.object({ issues: z.array(issueSchema) });
+export class RequestError extends Error {
+  constructor(
+    message: string,
+    readonly issues: Issue[],
+  ) {
+    super(message);
+    this.name = "RequestError";
+  }
+}
 export async function jsonRequest(
   url: string,
   init: RequestInit = {},
@@ -462,11 +495,13 @@ export async function jsonRequest(
   });
   const value: unknown = await response.json();
   if (!response.ok) {
-    const error = errorSchema.safeParse(value);
-    throw new Error(
+    const error = errorSchema.safeParse(value),
+      issues = issuesSchema.safeParse(value);
+    throw new RequestError(
       error.success
         ? error.data.error.message
         : `Request failed (${response.status})`,
+      issues.success ? issues.data.issues : [],
     );
   }
   return value;
@@ -474,7 +509,7 @@ export async function jsonRequest(
 export async function mutate(url: string, form: FormData) {
   const body = new URLSearchParams();
   for (const [key, value] of form)
-    if (typeof value === "string") body.set(key, value);
+    if (typeof value === "string") body.append(key, value);
   const result = z
     .object({ redirect: z.string().startsWith("/") })
     .parse(await jsonRequest("/api" + url, { method: "POST", body }));

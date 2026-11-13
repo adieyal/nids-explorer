@@ -34,21 +34,27 @@ async (page) => {
 
   await page.setViewportSize({ width: 1440, height: 1000 });
   await open("/?wave=2");
-  await page
-    .getByRole("spinbutton", { name: "Age from", exact: true })
-    .fill("20");
-  await page
-    .getByRole("spinbutton", { name: "Age to", exact: true })
-    .fill("30");
-  await page.waitForURL(/age_max=30/);
+  // Filters are chips in the sidebar that write repeated f= parameters.
+  const sidebar = page.locator("#shell-sidebar");
+  const filtersInUrl = (url) => url.searchParams.getAll("f");
+  const addFilter = async (search, concept) => {
+    await sidebar.getByRole("button", { name: "Add filter", exact: true }).click();
+    await sidebar.getByRole("searchbox", { name: "Search concepts" }).fill(search);
+    await sidebar.getByRole("button", { name: concept }).click();
+  };
+  await addFilter("age", /^Age\b/);
+  await sidebar.getByRole("spinbutton", { name: "Minimum", exact: true }).fill("20");
+  await sidebar.getByRole("spinbutton", { name: "Maximum", exact: true }).fill("30");
+  await page.waitForURL((url) => filtersInUrl(url).includes("age:20..30"));
   await ready();
-  await page
-    .getByRole("combobox", { name: "Gender", exact: true })
-    .selectOption("1");
-  await page.waitForURL(/gender=1/);
+  await sidebar.getByRole("button", { name: "Done", exact: true }).click();
+  await addFilter("gender", /^Gender\b/);
+  await sidebar.getByRole("checkbox", { name: "Male", exact: true }).check();
+  await page.waitForURL((url) => filtersInUrl(url).includes("gender:male"));
   await ready();
+  await sidebar.getByRole("button", { name: "Done", exact: true }).click();
   const expected = await page.request.get(
-    base + "/api/?wave=2&age_min=20&age_max=30&gender=1",
+    base + "/api/?wave=2&f=age%3A20..30&f=gender%3Amale",
     { headers: { Accept: "application/json" } },
   );
   const summary = (await expected.json()).data.summary;
@@ -75,40 +81,27 @@ async (page) => {
     "Person sorting must update",
   );
   await page.getByRole("link", { name: "Clear filters", exact: true }).click();
-  await page.waitForURL(url=>!url.searchParams.has('age_min'));
+  await page.waitForURL((url) => !url.searchParams.has("f"));
   await ready();
   assert(
-    (await page
-      .getByRole("combobox", { name: "Gender", exact: true })
-      .inputValue()) === "all",
-    "Clear filters must reset the visible gender",
+    (await sidebar.getByRole("list", { name: "Filters" }).count()) === 0,
+    "Clear filters must remove every filter chip",
   );
-  assert(
-    (await page
-      .getByRole("spinbutton", { name: "Age from", exact: true })
-      .inputValue()) === "",
-    "Clear filters must reset age",
-  );
-  await page
-    .getByRole("spinbutton", { name: "Age from", exact: true })
-    .fill("50");
-  await page
-    .getByRole("spinbutton", { name: "Age to", exact: true })
-    .fill("30");
-  await page.waitForURL(/age_max=30/);
+  await addFilter("age", /^Age\b/);
+  await sidebar.getByRole("spinbutton", { name: "Minimum", exact: true }).fill("50");
+  await sidebar.getByRole("spinbutton", { name: "Maximum", exact: true }).fill("30");
+  await page.waitForURL((url) => filtersInUrl(url).includes("age:50..30"));
   await page.waitForSelector('main [role="alert"]');
   assert(
-    (await page
-      .getByRole("spinbutton", { name: "Age from", exact: true })
+    (await sidebar
+      .getByRole("spinbutton", { name: "Minimum", exact: true })
       .count()) === 1,
     "Invalid filters must preserve editable controls",
   );
-  await page
-    .getByRole("spinbutton", { name: "Age from", exact: true })
+  await sidebar
+    .getByRole("spinbutton", { name: "Minimum", exact: true })
     .fill("20");
-  await page.waitForFunction(
-    () => new URLSearchParams(location.search).get("age_min") === "20",
-  );
+  await page.waitForURL((url) => filtersInUrl(url).includes("age:20..30"));
   await ready();
   checks.push(
     "automatic filters, Python count parity, sorting, reset and invalid-range recovery",
