@@ -23,7 +23,6 @@ const featureInternals = {
 // delete its line here when it moves. Nothing new joins this list.
 const legacyComponents = [
   "@/components/overview",
-  "@/components/cohort",
   "@/components/person",
   "@/components/households",
   "@/components/variables",

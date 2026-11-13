@@ -19,3 +19,6 @@ export { stateViews, type SpecialLabels, type StateView } from "./states";
 export { IndividualsView } from "./components/IndividualsView";
 export { SankeyDiagram } from "./components/SankeyDiagram";
 export { TransitionMatrix } from "./components/TransitionMatrix";
+export { PendingLinks } from "./components/PendingLinks";
+export { TrajectoryControls } from "./components/TrajectoryControls";
+export { TrajectoryPeople } from "./components/TrajectoryPeople";

@@ -46,6 +46,8 @@ export const metadataSchema = z
     household_modules: z.array(moduleSchema),
     states: z.array(stateSchema),
     state_labels: z.record(stateSchema, z.string()),
+    // Labels of the trajectory special states (*missing, *deceased, *no_evidence).
+    trajectory_states: textMap,
     outcome_labels: z.record(z.string(), textMap),
     coverage: z.array(z.tuple([waveSchema, z.number(), z.number()])),
   })

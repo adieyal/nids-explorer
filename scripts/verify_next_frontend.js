@@ -283,60 +283,67 @@ async (page) => {
   );
   checks.push("household roster and continuity");
 
-  await open(
-    "/cohort?wave=2&age_min=20&age_max=30&gender=1&follow_wave=4&state=employed",
-  );
+  // Cohort over time: Flows by default, rendered on the server. Legacy filter
+  // parameters still translate to the baseline cohort.
+  await open("/cohort?wave=2&age_min=20&age_max=30&gender=1");
   assert(
-    (await page.locator("canvas").count()) === 1,
-    "Cohort trajectory canvas must render",
+    (await page.locator("main svg[aria-label^='Flows from wave']").count()) === 3,
+    "Cohort flows must render between the four waves",
   );
-  const recordPid = (
-    await page.locator("#cohort-people tbody tr td").first().innerText()
-  ).replace(/\D/g, "");
-  await page
-    .getByRole("combobox", { name: "Trace person ID", exact: true })
-    .fill(recordPid);
-  await page.getByRole("button", { name: "Trace person", exact: true }).click();
-  const trace = page.getByRole("link", {
-    name: `Open person ${recordPid}`,
-    exact: false,
-  });
-  const traceUrl = new URL(await trace.getAttribute("href"), base);
-  assert(
-    traceUrl.searchParams.get("cohort_follow") === "4" &&
-      traceUrl.searchParams.get("cohort_state") === "employed",
-    "Traced-person return context must preserve follow-up subgroup",
-  );
-  await page.getByText("Aggregate counts by wave", { exact: true }).click();
-  const proportions = await page
-    .locator(".cohort-stack")
-    .first()
-    .evaluate((stack) =>
-      Array.from(stack.children).map((child) => ({
-        actual:
-          (100 * child.getBoundingClientRect().width) /
-          stack.getBoundingClientRect().width,
-        expected: Number.parseFloat(child.style.width),
-      })),
+  const bars = await page
+    .locator("main [role=group][aria-label^='Wave ']")
+    .evaluateAll((groups) =>
+      groups.map((group) => {
+        const segments = Array.from(group.querySelectorAll("a"));
+        return {
+          height: group.getBoundingClientRect().height,
+          counts: segments.map((a) =>
+            Number(/: ([\d\u00a0]+) \(/.exec(a.getAttribute("aria-label"))[1].replace(/\D/g, "")),
+          ),
+          heights: segments.map((a) => a.getBoundingClientRect().height),
+        };
+      }),
     );
   assert(
-    proportions.every((item) => Math.abs(item.actual - item.expected) < 0.2),
-    "Aggregate widths must match their percentages",
+    bars.length === 4 &&
+      bars.every(({ counts, heights }) => {
+        const scale = heights[0] / counts[0];
+        return counts.every((n, i) => n * scale < 1.5 || Math.abs(heights[i] - n * scale) < 1.5);
+      }),
+    "Flow bar segments must be proportional to their counts",
   );
-  await page
-    .getByRole("button", { name: "Trace this transition", exact: true })
-    .click();
+  await page.locator("main svg[aria-label='Flows from wave 2 to wave 3'] a").first().click();
+  await page.waitForURL((url) => url.searchParams.getAll("at").length === 2);
+  await ready();
+  const recordPid = (
+    await page.locator("section[aria-labelledby=trajectory-people] ol a").first().innerText()
+  ).replace(/\D/g, "");
+  assert(recordPid.length > 0, "Selecting a flow must list its people");
+  await page.getByRole("link", { name: "Matrix", exact: true }).click();
+  await page.waitForURL(/view=matrix/);
+  await ready();
   assert(
-    (
-      await page
-        .locator(".trajectory-section [role=status]")
-        .first()
-        .innerText()
-    ).includes("complete paths"),
-    "Transition tracing must update",
+    (await page.locator("main table td a[href*='at=']").count()) > 0,
+    "Matrix cells must link to their people",
+  );
+  await open("/cohort?wave=2&f=age:13..19&f=employment_status:employed&view=dots");
+  assert(
+    (await page.locator("main canvas").count()) === 1,
+    "The Individuals view must draw a small cohort",
+  );
+  const teen = (
+    await page.request.get(
+      base + "/api/trajectories/people?wave=2&f=age:13..19&f=employment_status:employed&at=2:employed",
+    ).then((response) => response.json())
+  ).people[0][0];
+  await page.getByRole("textbox", { name: "Trace person ID", exact: true }).fill(String(teen));
+  await page.getByRole("button", { name: "Trace", exact: true }).click();
+  assert(
+    (await page.locator("main [role=status]").first().innerText()).includes("share this path"),
+    "Tracing a person must name their path group",
   );
   checks.push(
-    "all-person trajectories, transition tracing, subgroup return context and proportional counts",
+    "cohort flows, proportional segments, flow and matrix people selection, individuals and tracing",
   );
 
   await open("/variables");
