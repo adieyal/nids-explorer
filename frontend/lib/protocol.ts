@@ -63,11 +63,11 @@ export const metadataSchema = z
       ]),
     ),
   }));
-const sessionSchema = metaSchema
+export const sessionSchema = metaSchema
   .pick({ active_cohort: true, saved_cohorts: true })
   .extend({ revision: z.string() });
-type Metadata = z.infer<typeof metadataSchema>;
-type Session = z.infer<typeof sessionSchema>;
+export type Metadata = z.infer<typeof metadataSchema>;
+export type Session = z.infer<typeof sessionSchema>;
 const fieldValueSchema = z.object({
   variable_id: z.string(),
   value: z.string(),
@@ -310,7 +310,7 @@ function familyFor(
     notes: ref.notes,
   };
 }
-function hydrate(wire: WirePage, catalog: Metadata, session: Session): Page {
+export function hydrate(wire: WirePage, catalog: Metadata, session: Session): Page {
   const meta = {
     ...session,
     modules: catalog.modules,

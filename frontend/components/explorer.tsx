@@ -4,15 +4,13 @@ import { usePathname, useSearchParams } from "next/navigation";
 import {
   useCallback,
   useEffect,
-  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
-import { usePublishChrome } from "@/features/shell";
+import { useReportBusy, useShellSession } from "@/features/shell";
 import {
   RequestError,
-  waveSchema,
   type Issue,
   type Page,
   type View,
@@ -41,7 +39,10 @@ export function ExplorerPage<K extends Page["page"]>({
     status: ViewStatus,
   ) => ReactNode;
 }) {
-  const publish = usePublishChrome();
+  const reportBusy = useReportBusy(),
+    session = useShellSession(),
+    // A saved or activated cohort re-renders the shell's session: refetch.
+    sessionKey = `${session.revision}:${session.active_cohort?.identifier ?? ""}`;
   const pathname = usePathname(),
     search = useSearchParams(),
     [state, setState] = useState<LoadState<K>>({ kind: "loading" }),
@@ -52,11 +53,12 @@ export function ExplorerPage<K extends Page["page"]>({
   const query = new URLSearchParams(search);
   for (const name of localParams) query.delete(name);
   query.sort();
-  const resource =
-    "/api" + pathname + (query.size ? "?" + query.toString() : "");
+  // "/api", not "/api/", for the overview: Next redirects a trailing slash.
+  const apiPath = "/api" + (pathname === "/" ? "" : pathname);
+  const resource = apiPath + (query.size ? "?" + query.toString() : "");
   const initialRequest = useRef("");
   initialRequest.current =
-    "/api" + pathname + (search.size ? "?" + search.toString() : "");
+    apiPath + (search.size ? "?" + search.toString() : "");
   const refresh = useCallback(() => setRevision((value) => value + 1), []);
   useEffect(() => {
     const controller = new AbortController();
@@ -100,22 +102,8 @@ export function ExplorerPage<K extends Page["page"]>({
         if (!controller.signal.aborted) setPending(false);
       });
     return () => controller.abort();
-  }, [resource, revision, page]);
-  const view = state.kind === "ready" ? state.view : null,
-    initialFilters = view?.data.filters,
-    localWave = waveSchema.safeParse(
-      Number(search.get("wave") ?? initialFilters?.wave ?? 4),
-    ),
-    filters =
-      initialFilters && view?.page === "person_households" && localWave.success
-        ? { ...initialFilters, wave: localWave.data }
-        : initialFilters,
-    meta = view?.meta;
-  useLayoutEffect(() => {
-    if (!filters || !meta) return;
-    publish({ filters, meta, refresh });
-    return () => publish(null);
-  }, [publish, filters, meta, refresh]);
+  }, [resource, revision, page, sessionKey]);
+  const view = state.kind === "ready" ? state.view : null;
   useEffect(() => {
     const titled: Page | null = view;
     if (titled)
@@ -132,7 +120,7 @@ export function ExplorerPage<K extends Page["page"]>({
   useEffect(() => {
     if (
       state.kind !== "ready" ||
-      state.resource.split("?")[0] !== "/api" + pathname ||
+      state.resource.split("?")[0] !== apiPath ||
       positionedPath.current === pathname
     )
       return;
@@ -168,7 +156,7 @@ export function ExplorerPage<K extends Page["page"]>({
           </ul>
         )}
         <button onClick={refresh}>Try again</button>{" "}
-        <Link prefetch={false} href="/">
+        <Link href="/">
           Back to overview
         </Link>
       </section>
@@ -178,18 +166,16 @@ export function ExplorerPage<K extends Page["page"]>({
       current: state.resource === resource,
       issues,
     });
+  const busy =
+    pending ||
+    state.kind === "loading" ||
+    (state.kind === "ready" && state.resource !== resource && !updateError);
+  useEffect(() => {
+    reportBusy(busy);
+  }, [reportBusy, busy]);
+  useEffect(() => () => reportBusy(false), [reportBusy]);
   return (
-    <main
-      id="main"
-      tabIndex={-1}
-      aria-busy={
-        pending ||
-        state.kind === "loading" ||
-        (state.kind === "ready" &&
-          state.resource !== resource &&
-          !updateError)
-      }
-    >
+    <>
       {pending && state.kind === "ready" && (
         <p className="fetch-status" role="status">
           Updating selection…
@@ -204,6 +190,6 @@ export function ExplorerPage<K extends Page["page"]>({
         </p>
       )}
       {content}
-    </main>
+    </>
   );
 }

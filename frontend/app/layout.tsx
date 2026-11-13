@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
+import { headers } from "next/headers";
 import { Shell } from "@/features/shell";
+import { loadSession } from "@/lib/page";
 import "@/styles/tokens.css";
 import "./globals.css";
 // Self-hosted so builds stay offline. tokens.css reads these variables in
@@ -28,13 +30,16 @@ export const metadata: Metadata = {
 // would start before a page can call notFound(), and unknown pages such as
 // /concepts/<missing key> would answer 200 instead of 404.
 export const dynamic = "force-dynamic";
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
+  // The shell's saved cohorts come from the same per-request session fetch
+  // as the page's view.
+  const session = await loadSession((await headers()).get("cookie") ?? "");
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
-        <Shell>{children}</Shell>
+        <Shell session={session}>{children}</Shell>
       </body>
     </html>
   );

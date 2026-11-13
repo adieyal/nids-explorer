@@ -67,7 +67,7 @@ export default function DesignPreview() {
   ];
 
   return (
-    <main style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "var(--space-6)", maxWidth: 1200 }}>
+    <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr)", gap: "var(--space-6)", maxWidth: 1200 }}>
       <PageHeader
         title="Design preview"
         description="Every ui/ primitive with fixed sample numbers."
@@ -225,6 +225,6 @@ export default function DesignPreview() {
           </div>
         </Panel>
       </section>
-    </main>
+    </div>
   );
 }

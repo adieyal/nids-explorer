@@ -22,14 +22,12 @@ export default async function ConceptPage({ params }: Props) {
   if (!concept) notFound();
   const coverage = await conceptCoverage(concept.key);
   return (
-    <main id="main" tabIndex={-1}>
+    <>
       <nav aria-label="Breadcrumb">
-        <Link prefetch={false} href="/concepts">
-          Concept catalogue
-        </Link>
+        <Link href="/concepts">Concept catalogue</Link>
       </nav>
       <ConceptDetail concept={concept} />
       <ConceptCoverage concept={concept} coverage={coverage} />
-    </main>
+    </>
   );
 }

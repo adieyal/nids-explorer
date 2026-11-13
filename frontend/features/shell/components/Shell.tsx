@@ -1,12 +1,23 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useTransition,
+  type ReactNode,
+} from "react";
 import { ADD_FILTER, selectionQuery } from "@/features/filters";
+import { refresh } from "@/lib/actions";
 import { href } from "@/lib/api";
+import type { Session } from "@/lib/protocol";
+import { NavigationPending, ProgressBar } from "@/ui";
 import { CohortSelector } from "./CohortSelector";
 import { Lookup } from "./Lookup";
-import { ShellContext, type Chrome } from "./ShellContext";
+import { ShellContext, type NavigateOptions } from "./ShellContext";
 import styles from "./Shell.module.css";
 
 // Matches the drawer breakpoint in Shell.module.css.
@@ -19,30 +30,64 @@ const navigation = [
   { path: "/concepts", label: "Concepts", cohortParams: false },
 ];
 
-export function Shell({ children }: { children: ReactNode }) {
+// The viewed wave: a household page's path wave, else the URL's `wave`, else
+// the API's default, wave 4.
+function viewedWave(pathname: string, search: URLSearchParams) {
+  const wave =
+    /^\/households\/([1-4])\//.exec(pathname)?.[1] ?? search.get("wave");
+  return wave && /^[1-4]$/.test(wave) ? Number(wave) : 4;
+}
+
+// `session` is read on the server in the root layout; a refreshing navigation
+// re-renders the layout and so updates it.
+export function Shell({
+  session,
+  children,
+}: {
+  session: Session;
+  children: ReactNode;
+}) {
   const pathname = usePathname(),
     search = useSearchParams(),
-    [chrome, setChrome] = useState<Chrome | null>(null),
+    router = useRouter(),
+    [pending, startTransition] = useTransition(),
+    [busy, setBusy] = useState(false),
     [sidebarSlot, setSidebarSlot] = useState<HTMLElement | null>(null),
     [drawerOpen, setDrawerOpen] = useState(false),
     [drawerPathname, setDrawerPathname] = useState(pathname),
     toggle = useRef<HTMLButtonElement>(null),
     closeButton = useRef<HTMLButtonElement>(null),
-    wasOpen = useRef(false),
-    // Stable while the slot is: pages republish chrome whenever they re-render,
-    // so a new value on every shell render would loop.
-    shell = useMemo(() => ({ publish: setChrome, sidebarSlot }), [sidebarSlot]);
+    wasOpen = useRef(false);
+  const navigate = useCallback(
+    (
+      target: string,
+      { scroll = true, replace = false, refresh: again = false }: NavigateOptions = {},
+    ) =>
+      startTransition(async () => {
+        if (again) await refresh();
+        startTransition(() =>
+          replace
+            ? router.replace(target, { scroll })
+            : router.push(target, { scroll }),
+        );
+      }),
+    [router],
+  );
+  const shell = useMemo(
+    () => ({ navigate, sidebarSlot, session, reportBusy: setBusy }),
+    [navigate, sidebarSlot, session],
+  );
   // Navigating to another path closes the drawer; filter changes (same path,
   // new query) keep it open. Reset during render so it never shows on arrival.
   if (drawerPathname !== pathname) {
     setDrawerPathname(pathname);
     setDrawerOpen(false);
   }
-  const filters = chrome?.filters,
+  // Concepts are not scoped to a cohort: no selection, no cohort selector.
+  const scoped = !/^\/(concepts|design)(\/|$)/.test(pathname),
+    wave = viewedWave(pathname, search),
     // The selection (viewed wave and `f=` filters) follows the navigation.
-    navParams = filters
-      ? selectionQuery(filters.wave, search)
-      : new URLSearchParams();
+    navParams = scoped ? selectionQuery(wave, search) : new URLSearchParams();
   useEffect(() => {
     const query = matchMedia(wideScreen);
     const close = () => {
@@ -75,87 +120,98 @@ export function Shell({ children }: { children: ReactNode }) {
   }, [drawerOpen]);
   return (
     <ShellContext value={shell}>
-      <a className={styles.skip} href="#main">
-        Skip to content
-      </a>
-      <header className={styles.topbar} inert={drawerOpen}>
-        <button
-          ref={toggle}
-          type="button"
-          className={styles.drawerToggle}
-          aria-controls="shell-sidebar"
-          aria-expanded={drawerOpen}
-          onClick={() => setDrawerOpen(true)}
-        >
-          Cohort &amp; filters
-        </button>
-        <Link prefetch={false} className={styles.brand} href="/">
-          <span className={styles.brandMark}>N</span>
-          <span>
-            NIDS<small>Data explorer</small>
-          </span>
-        </Link>
-        <nav className={styles.nav} aria-label="Main navigation">
-          {navigation.map(({ path, label, cohortParams }) => (
-            <Link
-              key={path}
-              prefetch={false}
-              aria-current={
-                pathname === path ||
-                (path !== "/" && pathname.startsWith(path + "/"))
-                  ? "page"
-                  : undefined
-              }
-              href={cohortParams ? href(path, navParams) : path}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-        <div className={styles.search}>
-          {/* Keyed so each route starts with a fresh lookup, as before. */}
-          <Lookup key={pathname} wave={filters?.wave ?? 4} />
-        </div>
-        <span className={styles.badge}>Local · read-only</span>
-      </header>
-      <div className={styles.body}>
-        <aside
-          id="shell-sidebar"
-          className={styles.sidebar}
-          data-open={drawerOpen}
-          aria-label="Cohort and filters"
-        >
-          <div className={styles.drawerHead}>
-            <h2>Cohort and filters</h2>
-            <button
-              ref={closeButton}
-              type="button"
-              className={styles.drawerClose}
-              onClick={() => setDrawerOpen(false)}
-            >
-              Close
-            </button>
+      <NavigationPending value={pending}>
+        <a className={styles.skip} href="#main">
+          Skip to content
+        </a>
+        <header className={styles.topbar} inert={drawerOpen}>
+          <button
+            ref={toggle}
+            type="button"
+            className={styles.drawerToggle}
+            aria-controls="shell-sidebar"
+            aria-expanded={drawerOpen}
+            onClick={() => setDrawerOpen(true)}
+          >
+            Cohort &amp; filters
+          </button>
+          <Link className={styles.brand} href="/">
+            <span className={styles.brandMark}>N</span>
+            <span>
+              NIDS<small>Data explorer</small>
+            </span>
+          </Link>
+          {/* Not prefetched: the links follow the URL's selection, so local
+              changes (the household story's wave) would refetch each one. */}
+          <nav className={styles.nav} aria-label="Main navigation">
+            {navigation.map(({ path, label, cohortParams }) => (
+              <Link
+                key={path}
+                prefetch={false}
+                aria-current={
+                  pathname === path ||
+                  (path !== "/" && pathname.startsWith(path + "/"))
+                    ? "page"
+                    : undefined
+                }
+                href={cohortParams ? href(path, navParams) : path}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+          <div className={styles.search}>
+            {/* Keyed so each route starts with a fresh lookup, as before. */}
+            <Lookup key={pathname} wave={wave} />
           </div>
-          {chrome && (
-            <CohortSelector meta={chrome.meta} refresh={chrome.refresh} />
+          <span className={styles.badge}>Local · read-only</span>
+          <ProgressBar />
+        </header>
+        <div className={styles.body}>
+          <aside
+            id="shell-sidebar"
+            className={styles.sidebar}
+            data-open={drawerOpen}
+            aria-label="Cohort and filters"
+          >
+            <div className={styles.drawerHead}>
+              <h2>Cohort and filters</h2>
+              <button
+                ref={closeButton}
+                type="button"
+                className={styles.drawerClose}
+                onClick={() => setDrawerOpen(false)}
+              >
+                Close
+              </button>
+            </div>
+            {scoped && <CohortSelector session={session} />}
+            <div ref={setSidebarSlot} />
+          </aside>
+          {drawerOpen && (
+            <div
+              className={styles.backdrop}
+              aria-hidden="true"
+              onClick={() => setDrawerOpen(false)}
+            />
           )}
-          <div ref={setSidebarSlot} />
-        </aside>
-        {drawerOpen && (
-          <div
-            className={styles.backdrop}
-            aria-hidden="true"
-            onClick={() => setDrawerOpen(false)}
-          />
-        )}
-        <div className={styles.content} inert={drawerOpen}>
-          {children}
-          <footer>
-            <span>NIDS waves 1–4 · anonymised public releases</span>
-            <span>Unweighted sample descriptions · nominal monthly rand</span>
-          </footer>
+          <div className={styles.content} inert={drawerOpen}>
+            <main
+              id="main"
+              tabIndex={-1}
+              className={styles.main}
+              aria-busy={pending || busy}
+              data-pending={pending}
+            >
+              {children}
+            </main>
+            <footer>
+              <span>NIDS waves 1–4 · anonymised public releases</span>
+              <span>Unweighted sample descriptions · nominal monthly rand</span>
+            </footer>
+          </div>
         </div>
-      </div>
+      </NavigationPending>
     </ShellContext>
   );
 }
