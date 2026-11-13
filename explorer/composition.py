@@ -15,6 +15,7 @@ from explorer.modules.rules import RulesFacade
 from explorer.persistence.duckdb.concepts.values import DuckDbConceptValues
 from explorer.persistence.duckdb.concepts.variable_catalogue import DuckDbVariableCatalogue
 from explorer.persistence.duckdb.distributions.counts import DuckDbValueCounts
+from explorer.persistence.duckdb.rules.matching import DuckDbPeopleMatcher
 from explorer.persistence.files.concepts import TomlConceptRepository
 
 CONCEPTS_FILE = Path(__file__).with_name('concepts.toml')
@@ -42,8 +43,8 @@ def build_domains(concepts: ConceptsFacade, distributions: DistributionsFacade) 
     return DomainsFacade.from_ports(concepts=concepts, distributions=distributions)
 
 
-def build_rules(concepts: ConceptsFacade) -> RulesFacade:
-    return RulesFacade.from_ports(concepts=concepts)
+def build_rules(connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade) -> RulesFacade:
+    return RulesFacade.from_ports(concepts=concepts, people=DuckDbPeopleMatcher(connection))
 
 
 def check_concepts(concepts: ConceptsFacade) -> None:

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import assert_never
 
 WAVES = range(1, 5)
 
@@ -55,3 +56,21 @@ class IsMissing:
 
 
 type Predicate = And | InStates | InRange | IsMissing
+
+
+def wave_number(at: WaveRef, view_wave: int) -> int:
+    """The wave a condition reads, with the view wave resolved to `view_wave`."""
+    match at:
+        case ViewWave():
+            return view_wave
+        case FixedWave(number):
+            return number
+        case _:
+            assert_never(at)
+
+
+def readings(predicate: Predicate, view_wave: int) -> frozenset[tuple[str, int]]:
+    """Every `(concept, wave)` the predicate reads when `view_wave` is viewed."""
+    if isinstance(predicate, And):
+        return frozenset(reading for child in predicate.children for reading in readings(child, view_wave))
+    return frozenset({(predicate.concept, wave_number(predicate.at, view_wave))})

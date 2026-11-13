@@ -50,7 +50,12 @@ class FakeConcepts:
         return REASONS
 
 
-RULES = RulesFacade.from_ports(concepts=FakeConcepts(EMPLOYMENT, INCOME, HOURS))
+class NoPeople:
+    def matching_people(self, predicate: object, view_wave: int, plans: object) -> tuple[int, ...]:
+        raise AssertionError('validation must not select people')
+
+
+RULES = RulesFacade.from_ports(concepts=FakeConcepts(EMPLOYMENT, INCOME, HOURS), people=NoPeople())
 
 
 def validate(predicate: Predicate) -> ValidationReport:
@@ -167,7 +172,7 @@ class RealConceptsTest(unittest.TestCase):
     def test_composition_wires_rules_with_the_concepts_facade(self) -> None:
         connection = connect()
         self.addCleanup(connection.close)
-        rules = build_rules(build_concepts(connection))
+        rules = build_rules(connection, build_concepts(connection))
         valid = And(
             (
                 InRange('age', 13, 19, True, VIEW),

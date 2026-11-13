@@ -34,39 +34,43 @@ class Relation:
     parameters: Mapping[str, Parameter]
 
 
-def relation(plan: ValuePlan, persons: frozenset[int] | None) -> Relation:
-    """The concept relation for a plan with at least one source; `persons` as in `ConceptValues.values`."""
+def relation(plan: ValuePlan, persons: frozenset[int] | None, prefix: str = '') -> Relation:
+    """The concept relation for a plan with at least one source; `persons` as in `ConceptValues.values`.
+
+    Parameter names start with `prefix`, so relations for several plans can be combined in one statement.
+    """
     if not plan.sources:
         raise ValueError(f'{plan.concept} is not collected in wave {plan.wave}')
     key = 'pid' if plan.entity is Entity.PERSON else 'hhid'
-    parameters: dict[str, Parameter] = {'wave': plan.wave}
+    parameters: dict[str, Parameter] = {f'{prefix}wave': plan.wave}
     if plan.minimum is not None:
-        parameters['minimum'] = plan.minimum
+        parameters[f'{prefix}minimum'] = plan.minimum
     if plan.maximum is not None:
-        parameters['maximum'] = plan.maximum
+        parameters[f'{prefix}maximum'] = plan.maximum
     scope = ''
     if persons is not None:
-        parameters['persons'] = sorted(persons)
-        members = 'SELECT unnest($persons::BIGINT[])'
+        parameters[f'{prefix}persons'] = sorted(persons)
+        members = f'SELECT unnest(${prefix}persons::BIGINT[])'
         scope = (
             f' AND pid IN ({members})'
             if plan.entity is Entity.PERSON
-            else f' AND hhid IN (SELECT hhid FROM person_wave WHERE wave = $wave AND pid IN ({members}))'
+            else f' AND hhid IN (SELECT hhid FROM person_wave WHERE wave = ${prefix}wave AND pid IN ({members}))'
         )
     tables: list[str] = []
     for index, source in enumerate(plan.sources):
-        reason, state = _classify(plan, index, source, parameters)
+        reason, state = _classify(plan, index, source, parameters, prefix)
         earlier = ''.join(
             f' AND NOT EXISTS (SELECT 1 FROM s{prior} WHERE s{prior}.id = r.id)' for prior in range(index)
         )
         tables.append(
             f's{index} AS (SELECT id, value, {index} AS source, record, {reason} AS missing_reason, {state} AS state '
             f'FROM (SELECT {key} AS id, CAST({_quote(source.column)} AS DOUBLE) AS value, rowid AS record '
-            f'FROM {_quote(TABLES.get(source.module, source.module))} WHERE wave = $wave{scope}) r WHERE TRUE{earlier})'
+            f'FROM {_quote(TABLES.get(source.module, source.module))} WHERE wave = ${prefix}wave{scope}) r '
+            f'WHERE TRUE{earlier})'
         )
     union = ' UNION ALL '.join(f'SELECT * FROM s{index}' for index in range(len(plan.sources)))
     sql = (
-        f'WITH {", ".join(tables)} SELECT id, $wave AS wave, value, '
+        f'WITH {", ".join(tables)} SELECT id, ${prefix}wave AS wave, value, '
         'CASE WHEN missing_reason IS NULL THEN state END AS state, missing_reason, source, record '
         f'FROM ({union})'
     )
@@ -104,7 +108,9 @@ def concept_value(plan: ValuePlan, row: Sequence[object]) -> ConceptValue:
     )
 
 
-def _classify(plan: ValuePlan, index: int, source: Source, parameters: dict[str, Parameter]) -> tuple[str, str]:
+def _classify(
+    plan: ValuePlan, index: int, source: Source, parameters: dict[str, Parameter], prefix: str
+) -> tuple[str, str]:
     """SQL for a source's missing reason and state over its raw `value`; adds the state labels to `parameters`."""
     missing = ', '.join(str(int(code)) for code in sorted(source.missing))
     reasons = [f"WHEN value IS NULL{f' OR value IN ({missing})' if missing else ''} THEN 'missing_code'"]
@@ -116,13 +122,13 @@ def _classify(plan: ValuePlan, index: int, source: Source, parameters: dict[str,
         if codes:
             branches: list[str] = []
             for position, (code, key) in enumerate(codes):
-                parameters[f's{index}_state{position}'] = key
-                branches.append(f'WHEN {int(code)} THEN $s{index}_state{position}')
+                parameters[f'{prefix}s{index}_state{position}'] = key
+                branches.append(f'WHEN {int(code)} THEN ${prefix}s{index}_state{position}')
             state = f'CASE value {" ".join(branches)} END'
     if plan.minimum is not None:
-        reasons.append("WHEN value < $minimum THEN 'out_of_range'")
+        reasons.append(f"WHEN value < ${prefix}minimum THEN 'out_of_range'")
     if plan.maximum is not None:
-        reasons.append("WHEN value > $maximum THEN 'out_of_range'")
+        reasons.append(f"WHEN value > ${prefix}maximum THEN 'out_of_range'")
     return f'CASE {" ".join(reasons)} END', state
 
 

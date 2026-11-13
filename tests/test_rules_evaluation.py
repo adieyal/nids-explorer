@@ -30,7 +30,12 @@ class NoConcepts:
         raise AssertionError('evaluation must not look up missing reasons')
 
 
-RULES = RulesFacade.from_ports(concepts=NoConcepts())
+class NoPeople:
+    def matching_people(self, predicate: object, view_wave: int, plans: object) -> tuple[int, ...]:
+        raise AssertionError('evaluation must not select people')
+
+
+RULES = RulesFacade.from_ports(concepts=NoConcepts(), people=NoPeople())
 
 
 def evaluate(predicate: Predicate, value: Value, wave: int = 2) -> Truth:

@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import assert_never
 
-from .predicates import And, FixedWave, InRange, InStates, IsMissing, Predicate, ViewWave, WaveRef
+from .predicates import And, InRange, InStates, IsMissing, Predicate, wave_number
 
 
 class Truth(StrEnum):
@@ -39,14 +39,14 @@ def evaluate(predicate: Predicate, view_wave: int, values: Mapping[tuple[str, in
                 return Truth.UNKNOWN
             return Truth.TRUE
         case InStates(concept, states, at):
-            value = values[(concept, _wave(at, view_wave))]
+            value = values[(concept, wave_number(at, view_wave))]
             if isinstance(value, Missing):
                 return Truth.UNKNOWN
             if not isinstance(value, str):
                 raise TypeError(f'{concept} needs a state key, got {value!r}')
             return _truth(value in states)
         case InRange(concept, minimum, maximum, upper_inclusive, at):
-            value = values[(concept, _wave(at, view_wave))]
+            value = values[(concept, wave_number(at, view_wave))]
             if isinstance(value, Missing):
                 return Truth.UNKNOWN
             if isinstance(value, str):
@@ -55,20 +55,10 @@ def evaluate(predicate: Predicate, view_wave: int, values: Mapping[tuple[str, in
             below = maximum is None or (value <= maximum if upper_inclusive else value < maximum)
             return _truth(above and below)
         case IsMissing(concept, reasons, at):
-            value = values[(concept, _wave(at, view_wave))]
+            value = values[(concept, wave_number(at, view_wave))]
             return _truth(isinstance(value, Missing) and (not reasons or value.reason in reasons))
         case _:
             assert_never(predicate)
-
-
-def _wave(at: WaveRef, view_wave: int) -> int:
-    match at:
-        case ViewWave():
-            return view_wave
-        case FixedWave(number):
-            return number
-        case _:
-            assert_never(at)
 
 
 def _truth(condition: bool) -> Truth:

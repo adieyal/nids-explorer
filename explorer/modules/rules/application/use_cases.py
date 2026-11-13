@@ -2,9 +2,9 @@ from __future__ import annotations
 
 from explorer.modules.concepts import ConceptNotFound, Kind
 
-from ..domain.predicates import And, Predicate
+from ..domain.predicates import WAVES, And, Predicate, readings
 from ..domain.validation import ConceptTerms, ValidationReport, validate
-from .ports import ConceptLookup
+from .ports import ConceptLookup, PeopleMatcher
 
 
 def validate_predicate(concepts: ConceptLookup, predicate: Predicate) -> ValidationReport:
@@ -15,6 +15,18 @@ def validate_predicate(concepts: ConceptLookup, predicate: Predicate) -> Validat
         except ConceptNotFound:
             continue
     return validate(predicate, known, concepts.missing_reasons())
+
+
+def matching_people(
+    concepts: ConceptLookup, people: PeopleMatcher, predicate: Predicate, view_wave: int
+) -> tuple[int, ...]:
+    if view_wave not in WAVES:
+        raise ValueError(f'wave {view_wave} does not exist; waves run {WAVES[0]} to {WAVES[-1]}')
+    report = validate_predicate(concepts, predicate)
+    if report.errors:
+        raise ValueError('; '.join(issue.message for issue in report.errors))
+    plans = {(key, wave): concepts.plan(key, wave) for key, wave in readings(predicate, view_wave)}
+    return people.matching_people(predicate, view_wave, plans)
 
 
 def _concept_keys(predicate: Predicate) -> set[str]:

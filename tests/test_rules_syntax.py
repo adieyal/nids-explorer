@@ -25,7 +25,12 @@ class NoConcepts:
         raise AssertionError('syntax must not look up missing reasons')
 
 
-RULES = RulesFacade.from_ports(concepts=NoConcepts())
+class NoPeople:
+    def matching_people(self, predicate: object, view_wave: int, plans: object) -> tuple[int, ...]:
+        raise AssertionError('syntax must not select people')
+
+
+RULES = RulesFacade.from_ports(concepts=NoConcepts(), people=NoPeople())
 
 
 def parse_one(text: str) -> InStates | InRange | IsMissing:
