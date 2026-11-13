@@ -204,6 +204,29 @@ describe("wave primitives and legend", () => {
     expect(out).toContain("<svg");
   });
 
+  it("WaveGrid merges a gap wave into one hatched cell and marks the selected row", () => {
+    const cells = { 1: "51", 2: "54", 3: null, 4: null };
+    const out = html(
+      <WaveGrid
+        selected="income"
+        heads={{ 1: "W1 head", 2: "W2 head", 3: "W3 head", 4: "W4 head" }}
+        gaps={{ 3: { label: "Recorded deceased", swatch: "deceased" }, 4: { label: "No wave evidence", swatch: "missing" } }}
+        rows={[
+          { key: "age", label: "Age", cells },
+          { key: "income", label: "Income", cells },
+        ]}
+      />,
+    );
+    expect(out).toContain("W3 head");
+    expect(out).not.toContain(">Wave 3<");
+    expect(out.match(/rowSpan="2"|rowspan="2"/g)).toHaveLength(2);
+    expect(out).toContain('data-swatch="deceased"');
+    expect(out).toContain('data-swatch="missing"');
+    // Two rows, two observed waves each, and one merged cell per gap wave.
+    expect(out.match(/<td/g)).toHaveLength(6);
+    expect(out.match(/data-selected/g)).toHaveLength(1);
+  });
+
   it("Legend names each swatch", () => {
     const out = html(
       <Legend items={[{ label: "Employed", slot: 1 }, { label: "No record", slot: "missing" }]} />,

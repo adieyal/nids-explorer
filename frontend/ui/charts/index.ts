@@ -4,7 +4,7 @@ export { BarList, type BarRow } from "./BarList";
 export { StackedBars, type StackedRow, type StackedState } from "./StackedBars";
 export { Heatmap, type Basis } from "./Heatmap";
 export { WaveRuler } from "./WaveRuler";
-export { WaveGrid, type WaveGridRow } from "./WaveGrid";
+export { WaveGrid, type WaveGridGap, type WaveGridRow } from "./WaveGrid";
 export { Sparkline } from "./Sparkline";
 export { Legend, type LegendItem } from "./Legend";
 export {

@@ -66,12 +66,12 @@ export function DomainEditor({
     navigate = useNavigate(),
     pathname = usePathname(),
     search = useSearchParams(),
-    // Shows another domain (null: the default) at the domain tabs. The sheet
-    // stays open on the new selection.
+    // Shows another domain (null: the default) on the timeline, with no row
+    // selected. The sheet stays open on the new selection.
     onSelect = (id: string | null) =>
       navigate(
-        href(pathname, new URLSearchParams(search), { domain: id }) +
-          "#domains",
+        href(pathname, new URLSearchParams(search), { domain: id, cell: null }) +
+          "#timeline",
         { scroll: false },
       );
   return (
