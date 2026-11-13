@@ -3,9 +3,17 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from .application.dtos import MemberPage
-from .application.ports import ConceptPlans, TrajectoryReader
-from .application.use_cases import build_trajectory, compare_trajectories, select_members, state_paths, timeline
+from .application.ports import BaselineCompare, ConceptPlans, TrajectoryReader
+from .application.use_cases import (
+    attrition,
+    build_trajectory,
+    compare_trajectories,
+    select_members,
+    state_paths,
+    timeline,
+)
 from .domain import trajectory as trajectories
+from .domain.attrition import Attrition
 from .domain.binning import Binning
 from .domain.observations import Cohort
 from .domain.timeline import PersonTimeline
@@ -13,13 +21,16 @@ from .domain.trajectory import Flow, Trajectory, TransitionMatrix
 
 
 class TrajectoriesFacade:
-    def __init__(self, reader: TrajectoryReader, concepts: ConceptPlans) -> None:
+    def __init__(self, reader: TrajectoryReader, concepts: ConceptPlans, compare: BaselineCompare) -> None:
         self._reader = reader
         self._concepts = concepts
+        self._compare = compare
 
     @classmethod
-    def from_ports(cls, *, reader: TrajectoryReader, concepts: ConceptPlans) -> TrajectoriesFacade:
-        return cls(reader, concepts)
+    def from_ports(
+        cls, *, reader: TrajectoryReader, concepts: ConceptPlans, compare: BaselineCompare
+    ) -> TrajectoriesFacade:
+        return cls(reader, concepts, compare)
 
     def trajectory(self, key: str, cohort: Cohort, binning: Binning | None) -> Trajectory:
         """`binning` None picks the default. Raises `ConceptNotFound`, or `InvalidTrajectory` for binning on a
@@ -61,3 +72,10 @@ class TrajectoriesFacade:
     def timeline(self, pid: int, domain_keys: Sequence[str]) -> PersonTimeline:
         """Raises `PersonNotFound` when the person has no person_wave row in any wave."""
         return timeline(self._concepts, self._reader, pid, domain_keys)
+
+    def attrition(self, cohort: Cohort, at: int, keys: Sequence[str]) -> Attrition:
+        """Who of the cohort is retained, attrited, not followed, deceased, without evidence or unrecorded in each later
+        wave, and how the retained and attrited at `at` differed at the baseline on each of `keys`. Raises
+        `InvalidTrajectory` for a cohort without a later wave, `at` not after the baseline, more than 12 keys or an
+        unknown key."""
+        return attrition(self._concepts, self._reader, self._compare, cohort, at, keys)

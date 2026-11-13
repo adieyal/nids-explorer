@@ -2,8 +2,18 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from explorer.modules.concepts import Concept, ConceptNotFound
+from explorer.modules.concepts import Concept, ConceptNotFound, Tally
 
+from ..domain.attrition import (
+    CLASS_ORDER,
+    MAX_BASELINE_CONCEPTS,
+    Attrition,
+    AttritionClass,
+    attrition_rate,
+    attrition_waves,
+    baseline_comparison,
+    class_condition,
+)
 from ..domain.binning import Binning, bin_edges, default_binning
 from ..domain.observations import (
     DEATH_CONCEPT,
@@ -21,7 +31,7 @@ from ..domain.timeline import PersonTimeline, person_timeline, timeline_keys
 from ..domain.trajectory import Trajectory, trajectory
 from .dtos import MemberPage
 from .errors import PersonNotFound
-from .ports import ConceptPlans, TrajectoryReader
+from .ports import BaselineCompare, ConceptPlans, TrajectoryReader
 
 
 def build_trajectory(
@@ -112,6 +122,55 @@ def timeline(concepts: ConceptPlans, reader: TrajectoryReader, pid: int, domain_
         raise PersonNotFound(f'Person {pid} has no record in any wave.')
     observations: dict[str, tuple[Observation, ...]] = dict(zip(existing, marks.observations, strict=True))
     return person_timeline(pid, keys, marks.evidence, marks.households, observations)
+
+
+def attrition(
+    concepts: ConceptPlans,
+    reader: TrajectoryReader,
+    compare: BaselineCompare,
+    cohort: Cohort,
+    at: int,
+    keys: Sequence[str],
+) -> Attrition:
+    """The cohort's attrition classes in every later wave, read from raw `interview_outcome` observations (never folded
+    into a state space), and the retained against the attrited at `at`, compared at the baseline on each concept."""
+    baseline = cohort.baseline_wave
+    if baseline is None:
+        raise InvalidTrajectory('A trajectory follows a cohort from a baseline wave.')
+    if baseline >= WAVES[-1]:
+        raise InvalidTrajectory('There is no later wave to follow these people into.')
+    if at not in WAVES or at <= baseline:
+        raise InvalidTrajectory(f'Choose a wave after wave {baseline}, up to wave {WAVES[-1]}.')
+    if len(keys) > MAX_BASELINE_CONCEPTS:
+        raise InvalidTrajectory(f'Compare at most {MAX_BASELINE_CONCEPTS} concepts at the baseline.')
+    for key in keys:
+        try:
+            concepts.get_concept(key)
+        except ConceptNotFound as error:
+            raise InvalidTrajectory(f'No concept is called {key!r}.') from error
+    outcomes = plan(concepts, DEATH_CONCEPT, None)
+    paths = reader.paths(outcomes, cohort)
+    waves = attrition_waves(paths, WAVES, baseline)
+    counts = next(wave for wave in waves if wave.wave == at).counts
+    retained, attrited = (
+        frozenset(
+            pid for pid, _ in reader.members(outcomes, cohort, Selection((class_condition(at, cls),)), None, 0).members
+        )
+        for cls in (AttritionClass.RETAINED, AttritionClass.ATTRITED)
+    )
+    size = sum(paths.values())
+    return Attrition(
+        baseline,
+        at,
+        Tally(size, float(size)),
+        waves,
+        attrition_rate(
+            counts[CLASS_ORDER.index(AttritionClass.RETAINED)], counts[CLASS_ORDER.index(AttritionClass.ATTRITED)]
+        ),
+        tuple(
+            baseline_comparison(compare.compare_distribution(key, baseline, retained, attrited, None)) for key in keys
+        ),
+    )
 
 
 def plan(concepts: ConceptPlans, key: str, edges: Mapping[int, tuple[float, ...]] | None) -> TrajectoryPlan:

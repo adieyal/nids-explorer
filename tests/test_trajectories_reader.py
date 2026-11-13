@@ -12,7 +12,7 @@ import unittest
 import duckdb
 
 from explorer.cohorts import EmploymentState, cohort_history, trajectories
-from explorer.composition import build_concepts, build_trajectories, connect
+from explorer.composition import build_concepts, build_distributions, build_trajectories, connect
 from explorer.data import Dataset
 from explorer.modules.concepts import ConceptsFacade, MissingReason
 from explorer.modules.trajectories import (
@@ -86,7 +86,8 @@ class ReaderTests(unittest.TestCase):
         return TrajectoryPlan(key, waves, DEATH_STATES)
 
     def test_composition_builds_the_facade(self) -> None:
-        self.assertIsInstance(build_trajectories(self.connection, self.concepts), TrajectoriesFacade)
+        distributions = build_distributions(self.connection, self.concepts)
+        self.assertIsInstance(build_trajectories(self.connection, self.concepts, distributions), TrajectoriesFacade)
 
     def test_legacy_employment_parity(self) -> None:
         """Per-wave counts and adjacent transitions match `cohort_history` for wave-1 and wave-2 baselines."""

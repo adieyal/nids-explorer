@@ -11,9 +11,14 @@ from typing import Protocol
 from flask import Blueprint, Response, abort, jsonify, request
 
 from explorer.modules.cohorts import CohortRef
-from explorer.modules.concepts import ConceptNotFound
-from explorer.modules.rules import Issue
+from explorer.modules.concepts import ConceptNotFound, Tally
+from explorer.modules.rules import And, Issue, RulesFacade
 from explorer.modules.trajectories import (
+    CLASS_ORDER,
+    DEFAULT_BASELINE_CONCEPTS,
+    Attrition,
+    AttritionClass,
+    BaselineComparison,
     Binning,
     Cohort,
     InvalidTrajectory,
@@ -22,6 +27,7 @@ from explorer.modules.trajectories import (
     Trajectory,
     TrajectoryState,
     TransitionMatrix,
+    class_filter,
 )
 
 from .scope import ref_json
@@ -64,10 +70,13 @@ type VersusResolver = Callable[[Cohort], Versus | None]
 
 
 def trajectories_blueprint(
-    trajectories: TrajectoriesFacade, resolve_cohort: CohortResolver, resolve_versus: VersusResolver
+    trajectories: TrajectoriesFacade,
+    resolve_cohort: CohortResolver,
+    resolve_versus: VersusResolver,
+    rules: RulesFacade,
 ) -> Blueprint:
     """`resolve_cohort` reads the request's cohort (`cohort=`, else the baseline wave and filters); `resolve_versus`
-    reads side B for side A's cohort, None without `vs`."""
+    reads side B for side A's cohort, None without `vs`; `rules` formats the attrition classes' filters."""
     blueprint = Blueprint('trajectories', __name__)
 
     def built() -> tuple[Cohort, AppliedFilters, Trajectory]:
@@ -146,6 +155,20 @@ def trajectories_blueprint(
         response.headers['Content-Disposition'] = f'attachment; filename={name}'
         response.headers['Cache-Control'] = 'no-store'
         return response
+
+    @blueprint.get('/attrition')
+    def attrition() -> Response:
+        """Who of the followed cohort drops out by wave `at` (default 4), and how they differed at the baseline on each
+        `a` concept (docs/design/phase7.md §3.3)."""
+        cohort, applied = resolve_cohort()
+        at = number_parameter('at', 4)
+        found = trajectories.attrition(cohort, at, request.args.getlist('a') or DEFAULT_BASELINE_CONCEPTS)
+        return jsonify(
+            {
+                **attrition_json(found, applied),
+                'class_filters': {cls.value: class_filter_text(rules, found.at, cls) for cls in CLASS_ORDER},
+            }
+        )
 
     @blueprint.errorhandler(InvalidTrajectory)
     def invalid_trajectory(error: InvalidTrajectory) -> tuple[Response, int]:
@@ -253,4 +276,47 @@ def matrix_block(found: TransitionMatrix) -> dict[str, object]:
         'to': found.to_wave,
         'counts': [list(row) for row in found.counts],
         'row_percent': [list(row) for row in found.row_percent],
+    }
+
+
+def estimate(tally: Tally) -> int:
+    return round(tally.weight)
+
+
+def class_filter_text(rules: RulesFacade, wave: int, cls: AttritionClass) -> str | None:
+    """The `f=` text selecting the class in `wave`; None for the classes no predicate expresses."""
+    condition = class_filter(wave, cls)
+    return None if condition is None else rules.format_filters(And((condition,)))[0]
+
+
+def attrition_json(found: Attrition, applied: AppliedFilters) -> dict[str, object]:
+    return {
+        'baseline_wave': found.baseline_wave,
+        'at': found.at,
+        'size': estimate(found.size),
+        'filters': list(applied.filters),
+        'weighting': None,
+        'classes': [cls.value for cls in CLASS_ORDER],
+        'waves': [{'wave': wave.wave, 'counts': [estimate(count) for count in wave.counts]} for wave in found.waves],
+        'rate': found.rate,
+        'comparisons': [comparison_json(comparison) for comparison in found.comparisons],
+    }
+
+
+def comparison_json(comparison: BaselineComparison) -> dict[str, object]:
+    return {
+        'concept': comparison.concept,
+        'unit': comparison.unit.value,
+        'rows': [
+            {
+                'key': row.key,
+                'label': row.label,
+                'retained': estimate(row.retained),
+                'attrited': estimate(row.attrited),
+                'rate': row.rate,
+            }
+            for row in comparison.rows
+        ],
+        'missing': [estimate(tally) for tally in comparison.missing],
+        'medians': None if comparison.medians is None else list(comparison.medians),
     }

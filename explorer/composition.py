@@ -85,8 +85,12 @@ def build_rules(connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade)
     return RulesFacade.from_ports(concepts=concepts, people=DuckDbPeopleMatcher(connection))
 
 
-def build_trajectories(connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade) -> TrajectoriesFacade:
-    return TrajectoriesFacade.from_ports(reader=DuckDbTrajectoryReader(connection), concepts=concepts)
+def build_trajectories(
+    connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade, distributions: DistributionsFacade
+) -> TrajectoriesFacade:
+    return TrajectoriesFacade.from_ports(
+        reader=DuckDbTrajectoryReader(connection), concepts=concepts, compare=distributions
+    )
 
 
 def build_views(concepts: ConceptsFacade, store_path: Path) -> ViewsFacade:

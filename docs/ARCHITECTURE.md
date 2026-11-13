@@ -69,7 +69,7 @@ A module is created with its first real operation, never as empty scaffolding. N
 | `rules` | Predicate AST, filter syntax, validation against concepts, three-valued reference evaluation, selecting people for a predicate (`matching_people`); later text syntax, temporal and relational rules | — | Phase 2 (domain created) |
 | `cohorts` | Dynamic and snapshot cohorts, versions, set algebra (ADR 0009) | Cohorts and their versions (sqlite) | Phase 4 |
 | `views` | Saved views: named lists of one page's view parameters (ADR 0011) | Saved views (sqlite `saved_view`) | Phase 4 |
-| `trajectories` | A cohort followed across waves; states and transitions per concept; one person's timeline over many concepts (ADR 0007) | — | Phase 3 |
+| `trajectories` | A cohort followed across waves; states and transitions per concept; one person's timeline over many concepts (ADR 0007); attrition classes and the retained-vs-attrited baseline comparison (ADR 0021) | — | Phase 3; attrition phase 7 |
 | `households` | Snapshots, membership, continuity, a person's households across waves, family graphs | — | Phase 3 (continuity); family graphs move in phase 6 (ADR 0007) |
 | `quality` | Data-quality flag catalogue and its built-in evaluator, until phase 5's engine replaces the evaluator (ADR 0022) | — | Phase 7 |
 

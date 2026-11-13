@@ -133,7 +133,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     app.register_blueprint(view_routes(build_views(concepts,store_path)))
     app.register_blueprint(cohort_routes(cohorts,rules))
     app.register_blueprint(scope_errors())
-    trajectory_facade = build_trajectories(survey,concepts)  # not `trajectories`: the legacy function of that name is used below
+    trajectory_facade = build_trajectories(survey,concepts,distributions)  # not `trajectories`: the legacy function of that name is used below
     quality = build_quality(concepts)
     catalog=MetadataCatalog(database,concepts,domains,tuple(flag_json(flag) for flag in quality.flags()))
     catalog_json=app.json.dumps(catalog.data,separators=(',', ':'),sort_keys=True)
@@ -644,7 +644,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         chosen,active=followed()
         return Versus(Cohort(cohort.baseline_wave,narrowed(other.members,chosen)),active.ref if active else None,other.ref)
 
-    app.register_blueprint(trajectories_blueprint(trajectory_facade,trajectory_cohort,trajectory_versus))
+    app.register_blueprint(trajectories_blueprint(trajectory_facade,trajectory_cohort,trajectory_versus,rules))
 
     def timeline_cell(observation: Observation | None) -> object:
         if observation is None:
