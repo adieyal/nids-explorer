@@ -12,6 +12,27 @@ import {
 } from "@/lib/api";
 import { FamilyDiagram, FamilyEvidence, FamilyLegend } from "./family";
 import { Heading, money, number, QueryLink, SourceFields, Stats } from "./ui";
+// Tallest layout shown for this residency view, so changing wave never
+// resizes the diagram. Matches the legacy 560px cap for large households.
+const DIAGRAM_CHROME = 50, // padding, border and a horizontal scrollbar
+  DIAGRAM_MIN = 200,
+  DIAGRAM_MAX = 560;
+const reservedHeight = (
+  snapshots: View<"person_households">["data"]["snapshots"],
+  residents: string,
+) =>
+  Math.min(
+    DIAGRAM_MAX,
+    Math.max(
+      DIAGRAM_MIN,
+      DIAGRAM_CHROME +
+        Math.max(
+          ...snapshots
+            .filter((item) => item.residents === residents)
+            .map((item) => item.layout.height),
+        ),
+    ),
+  );
 export function HouseholdStory({ view }: { view: View<"person_households"> }) {
   const { data } = view,
     search = useSearchParams(),
@@ -423,6 +444,7 @@ export function HouseholdStory({ view }: { view: View<"person_households"> }) {
                       ]),
                   )}
                   focusPid={data.pid}
+                  minHeight={reservedHeight(data.snapshots, snapshot.residents)}
                 />
                 <FamilyEvidence family={snapshot.family} />
               </>
@@ -459,7 +481,7 @@ export function Household({ view }: { view: View<"household"> }) {
     <>
       <div className="breadcrumbs">
         <Link prefetch={false} href={href("/", params)}>
-          Back to cohort
+          Back to overview
         </Link>
       </div>
       <Heading
@@ -477,7 +499,7 @@ export function Household({ view }: { view: View<"household"> }) {
           [
             "Monthly household income",
             money(data.record[1]),
-            `Nominal · ${data.record[2]}`,
+            `Nominal monthly rand, full imputations · income source: ${data.record[2]}`,
           ],
         ]}
       />

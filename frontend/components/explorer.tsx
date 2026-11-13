@@ -12,6 +12,7 @@ import {
   type FormEvent,
   type ReactNode,
 } from "react";
+import { z } from "zod";
 import {
   filterQuery,
   href,
@@ -97,11 +98,36 @@ function Lookup({ wave }: { wave: number }) {
       ),
     );
   }
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    open(
-      active >= 0 ? String(suggestions[active]?.identifier ?? query) : query,
-    );
+    if (active >= 0) {
+      open(String(suggestions[active]?.identifier ?? query));
+      return;
+    }
+    // A typed ID the user did not pick from the suggestions: the backend resolves it.
+    setStatus("");
+    try {
+      const target = z
+        .object({ redirect: z.string().startsWith("/") })
+        .parse(
+          await jsonRequest(
+            href("/api/lookup", new URLSearchParams(params), {
+              kind,
+              identifier: query,
+              wave,
+              page: null,
+              module: null,
+              field: null,
+              hhid: null,
+            }),
+          ),
+        );
+      setSuggestions([]);
+      setQuery("");
+      router.push(target.redirect);
+    } catch (error) {
+      setStatus(error instanceof Error ? error.message : "Lookup unavailable.");
+    }
   }
   return (
     <div className="lookup-strip">

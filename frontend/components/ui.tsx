@@ -277,6 +277,12 @@ export function SourceFields({
   rosterHhid?: number | null;
   memberships?: View<"person">["data"]["memberships"];
 }) {
+  const [hideEmpty, setHideEmpty] = useState(true);
+  // A field the user searched for is shown even when it has no value.
+  const hiding = hideEmpty && !search.trim();
+  const isEmpty = (field: Field) => field.raw === "Not recorded";
+  const visible = hiding ? fields.filter((field) => !isEmpty(field)) : fields;
+  const hidden = fields.length - visible.length;
   return (
     <section className="source-section">
       <h2>Inspect source fields</h2>
@@ -330,6 +336,21 @@ export function SourceFields({
         <p className="empty">No record in this source module for this wave.</p>
       ) : (
         <div className="table-wrap">
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={hideEmpty}
+              onChange={(event) => setHideEmpty(event.target.checked)}
+            />
+            Hide fields with no recorded value
+          </label>
+          {hiding && hidden > 0 && (
+            <p className="muted">
+              {hidden.toLocaleString("en-ZA")} of{" "}
+              {fields.length.toLocaleString("en-ZA")} fields with no recorded
+              value hidden.
+            </p>
+          )}
           <table>
             <thead>
               <tr>
@@ -340,7 +361,7 @@ export function SourceFields({
               </tr>
             </thead>
             <tbody>
-              {fields.map((field) => (
+              {visible.map((field) => (
                 <tr key={field.variable.name}>
                   <td>
                     <code>{field.variable.source_name}</code>
@@ -371,6 +392,9 @@ export function SourceFields({
             </tbody>
           </table>
           {!fields.length && <p>No fields match this search.</p>}
+          {fields.length > 0 && !visible.length && (
+            <p>Every field in this module has no recorded value.</p>
+          )}
         </div>
       )}
     </section>

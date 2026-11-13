@@ -2265,7 +2265,8 @@ tbody tr:hover {
   min-height: calc(100vh + 280px);
 }
 .household-story .family-diagram {
-  height: 560px;
+  min-height: 200px;
+  max-height: 560px;
   position: relative;
   scroll-behavior: auto;
 }
@@ -2318,12 +2319,6 @@ tbody tr:hover {
 .household-story .family-diagram:focus {
   outline: 2px solid #17634f;
   outline-offset: 2px;
-}
-@media (max-width: 650px) {
-  .household-story .family-diagram {
-    height: 65vh;
-    min-height: 380px;
-  }
 }
 .family-scene-exit {
   position: absolute;

@@ -25,11 +25,13 @@ export function FamilyDiagram({
   family,
   urls,
   focusPid,
+  minHeight,
 }: {
   layout: FamilyLayout;
   family: Family;
   urls: Record<string, string>;
   focusPid?: number;
+  minHeight?: number;
 }) {
   const router = useRouter(),
     host = useRef<HTMLDivElement>(null),
@@ -113,6 +115,7 @@ export function FamilyDiagram({
     <div
       ref={host}
       className="family-diagram"
+      style={minHeight ? { minHeight } : undefined}
       data-focus-person={focusPid}
       tabIndex={0}
       role="region"

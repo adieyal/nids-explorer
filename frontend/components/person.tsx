@@ -11,9 +11,6 @@ export default function PersonProfile({ view }: { view: View<"person"> }) {
   return (
     <>
       <div className="breadcrumbs">
-        <Link prefetch={false} href={data.cohort_back ?? href("/", base)}>
-          {data.cohort_back ? "Return to cohort history" : "Back to cohort"}
-        </Link>
         {data.from_household && (
           <Link
             prefetch={false}
@@ -23,7 +20,17 @@ export default function PersonProfile({ view }: { view: View<"person"> }) {
               { wave: data.from_wave, residents: data.from_residents },
             )}
           >
-            Return to wave {data.from_wave} household {data.from_household}
+            Back to household {data.from_household} (wave {data.from_wave})
+          </Link>
+        )}
+        {data.cohort_back && (
+          <Link prefetch={false} href={data.cohort_back}>
+            Back to cohort
+          </Link>
+        )}
+        {!data.from_household && !data.cohort_back && (
+          <Link prefetch={false} href={href("/", base)}>
+            Back to overview
           </Link>
         )}
       </div>

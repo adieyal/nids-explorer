@@ -21,8 +21,8 @@ class PaginationTiming:
         return median(self.page_ms)
 
 
-def request_timing(url: str, fragment: bool = False) -> tuple[float,int]:
-    request=Request(url,headers={'X-NIDS-Fragment':'cohort-people'} if fragment else {})
+def request_timing(url: str) -> tuple[float,int]:
+    request=Request(url)
     start=perf_counter()
     with urlopen(request,timeout=30) as response:
         size=len(response.read())
@@ -35,9 +35,9 @@ def main() -> None:
     parser.add_argument('--max-median-ms',type=float,default=400)
     args=parser.parse_args()
     timings: list[PaginationTiming]=[]
-    for route,fragment in (('/?wave=4',False),('/cohort?wave=1',True)):
+    for route in ('/?wave=4','/cohort?wave=1'):
         initial,_=request_timing(args.base_url+route)
-        samples=tuple(request_timing(args.base_url+route+f'&page={page}',fragment) for page in (2,3,4))
+        samples=tuple(request_timing(args.base_url+route+f'&page={page}') for page in (2,3,4))
         timings.append(PaginationTiming(route,initial,tuple(sample[0] for sample in samples),samples[-1][1]))
     print(json.dumps([asdict(timing)|{'median_ms':timing.median_ms} for timing in timings],indent=2))
     if any(timing.median_ms>args.max_median_ms for timing in timings):
