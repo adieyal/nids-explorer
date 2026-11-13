@@ -1,6 +1,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { FilterSummary, type FilterConcept } from "@/features/filters";
+import { withScope, type Scope } from "@/lib/scope";
 import { Button, Panel, formatNumber } from "@/ui";
 import type { CohortDetail as Detail, Origin, Version } from "../api";
 import { CohortMenu, RestoreButton } from "./CohortForms";
@@ -20,9 +21,9 @@ const CHANGE_WORDS = {
   imported: "Imported from the old saved cohorts",
 } as const;
 
-// The overview URL that opens a rule in the filters.
-function ruleHref(wave: number, filters: readonly string[]) {
-  const query = new URLSearchParams({ wave: String(wave) });
+// The overview URL that opens a rule in the filters, in `scope`.
+function ruleHref(wave: number, filters: readonly string[], scope: Scope) {
+  const query = withScope(new URLSearchParams({ wave: String(wave) }), scope);
   for (const text of filters) query.append("f", text);
   return `/?${query}`;
 }
@@ -54,11 +55,13 @@ export function CohortDetail({
   cohort,
   versions,
   concepts,
+  scope,
   members,
 }: {
   cohort: Detail;
   versions: Version[];
   concepts: FilterConcept[];
+  scope: Scope;
   members: ReactNode;
 }) {
   // An invalid cohort leads with why its members are unavailable.
@@ -95,7 +98,7 @@ export function CohortDetail({
       ) : (
         <Panel title="Origin">
           {cohort.origin ? (
-            <OriginView origin={cohort.origin} concepts={concepts} />
+            <OriginView origin={cohort.origin} concepts={concepts} scope={scope} />
           ) : (
             <p className={styles.hint}>No origin was recorded.</p>
           )}
@@ -137,7 +140,15 @@ export function CohortDetail({
   );
 }
 
-function OriginView({ origin, concepts }: { origin: Origin; concepts: FilterConcept[] }) {
+function OriginView({
+  origin,
+  concepts,
+  scope,
+}: {
+  origin: Origin;
+  concepts: FilterConcept[];
+  scope: Scope;
+}) {
   if (origin.kind === "set") {
     const [a, b] = origin.operands;
     return (
@@ -190,7 +201,7 @@ function OriginView({ origin, concepts }: { origin: Origin; concepts: FilterConc
         <>
           <FilterSummary concepts={concepts} texts={origin.filters} />
           <div>
-            <Button size="sm" href={ruleHref(origin.wave, origin.filters)}>
+            <Button size="sm" href={ruleHref(origin.wave, origin.filters, scope)}>
               Open rule in filters
             </Button>
           </div>

@@ -15,6 +15,7 @@ import {
 import { listConcepts } from "@/features/concepts";
 import { filterConcepts } from "@/features/filters";
 import { BackendError } from "@/lib/backend";
+import { readScope } from "@/lib/scope";
 import { ErrorState, PageHeader } from "@/ui";
 
 type Props = {
@@ -28,7 +29,8 @@ export const metadata: Metadata = { title: "Cohort · NIDS explorer" };
 // invalid cohort still opens; its members give way to the repair panel.
 export default async function CohortDetailPage({ params, searchParams }: Props) {
   const { id } = await params,
-    page = Math.max(1, Number([(await searchParams).page ?? "1"].flat()[0]) || 1);
+    search = await searchParams,
+    page = Math.max(1, Number([search.page ?? "1"].flat()[0]) || 1);
   const [cohort, versions, concepts, members] = await Promise.all([
     getCohort(id),
     cohortVersions(id),
@@ -56,6 +58,7 @@ export default async function CohortDetailPage({ params, searchParams }: Props) 
         cohort={cohort}
         versions={versions}
         concepts={filterConcepts(concepts)}
+        scope={readScope(search)}
         members={
           problem ? (
             <CohortProblem problem={problem} />
