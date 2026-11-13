@@ -67,8 +67,8 @@ A module is created with its first real operation, never as empty scaffolding. N
 | `people` | Person history, listing and exports over a selection | — | Phase 2 |
 | `rules` | Predicate AST, filter syntax, validation against concepts, three-valued reference evaluation, selecting people for a predicate (`matching_people`); later text syntax, temporal and relational rules | — | Phase 2 (domain created) |
 | `cohorts` | Saved cohort definitions and snapshots, set algebra, active cohort | Saved cohorts (sqlite) | Phase 4 (existing `saved.py` until then) |
-| `trajectories` | A cohort followed across waves; states and transitions per concept | — | Phase 3 |
-| `households` | Snapshots, membership, continuity, a person's households across waves, family graphs | — | Phase 3 (household page work) |
+| `trajectories` | A cohort followed across waves; states and transitions per concept; one person's timeline over many concepts (ADR 0007) | — | Phase 3 |
+| `households` | Snapshots, membership, continuity, a person's households across waves, family graphs | — | Phase 3 (continuity); family graphs move in phase 6 (ADR 0007) |
 
 `cohorts` and `trajectories` are separate because a definition and its evaluation change independently. If `households` grows a kinship graph shared by rules in phase 6, split `kinship` out then.
 
@@ -182,3 +182,6 @@ Record decisions whose rationale is not visible in code as ADRs under `docs/adr/
 - [0002 Plan in the domain, execute in the adapter](adr/0002-plan-in-domain-execute-in-adapter.md)
 - [0003 Server-first, modular Next.js frontend over a Flask JSON API](adr/0003-server-first-frontend.md)
 - [0004 Predicates over concepts with three-valued logic](adr/0004-predicates-three-valued-logic.md)
+- [0005 Trajectory states, binning and the category limit](adr/0005-trajectory-states-and-binning.md)
+- [0006 Trajectories send path counts, not per-person paths](adr/0006-trajectory-path-counts.md)
+- [0007 Person timeline and household filmstrip](adr/0007-person-timeline-and-household-filmstrip.md)

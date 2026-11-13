@@ -99,7 +99,16 @@ Concept
 - Person page: a timeline grid (concepts as rows, waves as columns, sparklines for numbers) replacing the four summary cards plus single-wave tabs; the domain picker chooses the rows.
 - Household page: domain cards for household concepts; a four-wave filmstrip of family diagrams.
 
-**Open questions:** Binning rules for numeric concepts (fixed bins, same-wave quantiles, or baseline quantiles). Limits on category count for the dot diagram. Whether the timeline grid replaces or sits beside the percentile cards.
+**Decided (2026-11-13):** full design in `docs/design/phase3.md`; ADRs 0005–0007.
+
+- A new `trajectories` module follows a cohort across all four waves for any concept. State precedence: no evidence, then deceased (`interview_outcome`), then missing (one state, broken down by reason in counts), then the concept's state or bin. The adapter reports raw observations and the domain applies the order.
+- Numbers are binned `fixed` (TOML `buckets`), `baseline` (baseline-wave quintiles for every wave) or `wave` (each wave's own quintiles). The default is `fixed` when buckets exist, else `baseline`.
+- At most 8 value states. Larger category concepts keep their 7 most frequent states and fold the rest into Other. Numbers never fold. One state space per request, shared by every view.
+- The server sends path counts (distinct four-wave paths and their sizes), never per-person paths. The matrix (any wave pair) and Sankey flows (adjacent waves) are computed server-side. People for any cell, flow, path or ID come from a paged endpoint. Tracing a person highlights their path group.
+- The timeline grid belongs to `trajectories`. It replaces the four wave cards and the percentile card grid. The percentile card remains as the detail panel for a selected row and wave. `interview_outcome` and `age` are always shown.
+- A new `households` module owns continuity. The filmstrip follows the main line, stepping to the adjacent-wave household with the most shared residents. Family-graph code moves in phase 6, not now.
+- Legacy `cohorts.py`, `api.py`, the `/cohort` page payload and `/cohort.csv` (replaced by `/trajectories.csv`) are deleted, with their lint exemptions.
+- PRs: 0 contracts (alone, first); then A module, B DuckDB reader, D households and cards, F1 cohort page, F2 dot diagram, G person timeline and H household page in parallel; C API built in parallel and merged after A and B; E legacy removal last. That is ten PRs, larger than the M estimate.
 
 ## Phase 4 — Cohorts v2
 
