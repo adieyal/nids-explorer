@@ -1,7 +1,14 @@
 "use client";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import {
+  FilterChips,
+  selectionQuery,
+  type FilterConcept,
+} from "@/features/filters";
 import { ShellSidebar } from "@/features/shell";
-import { filterQuery, href, type View } from "@/lib/api";
+import { href, type View } from "@/lib/api";
+import { ExplorerPage, type ViewStatus } from "./explorer";
 import styles from "./overview.module.css";
 import {
   number,
@@ -11,16 +18,37 @@ import {
   SaveCohort,
   Stats,
 } from "./ui";
-export default function Overview({
+// The overview route's client part: loads the view for the URL and renders it.
+// `concepts` come from the server-side catalogue, for the filter chips.
+export function OverviewView({ concepts }: { concepts: FilterConcept[] }) {
+  return (
+    <ExplorerPage page="overview">
+      {(view, refresh, status) => (
+        <Overview
+          view={view}
+          onSaved={refresh}
+          status={status}
+          concepts={concepts}
+        />
+      )}
+    </ExplorerPage>
+  );
+}
+function Overview({
   view,
   onSaved,
+  status,
+  concepts,
 }: {
   view: View<"overview">;
   onSaved: () => void;
+  status: ViewStatus;
+  concepts: FilterConcept[];
 }) {
-  const { data, meta } = view,
+  const search = useSearchParams(),
+    { data, meta } = view,
     { filters, summary } = data,
-    params = filterQuery(filters);
+    params = selectionQuery(filters.wave, search);
   return (
     <>
       <div className={styles.titleRow}>
@@ -53,122 +81,25 @@ export default function Overview({
       <ShellSidebar>
         <section className={styles.filters}>
           <h2>Define your cohort</h2>
-          <QueryForm className={styles.form} values={filters}>
-            <div className={styles.grid}>
-              <label className={styles.wide}>
-                Wave
-                <select name="wave" defaultValue={filters.wave}>
-                  {[1, 2, 3, 4].map((w) => (
-                    <option key={w}>{w}</option>
-                  ))}
-                </select>
-              </label>
-              {(
-                ["age_min", "age_max"] satisfies Array<"age_min" | "age_max">
-              ).map((key) => (
-                <label key={key}>
-                  {key === "age_min" ? "Age from" : "Age to"}
-                  <input
-                    name={key}
-                    type="number"
-                    min={0}
-                    max={130}
-                    defaultValue={filters[key] ?? ""}
-                    placeholder="Any"
-                  />
-                </label>
-              ))}
-              <label className={styles.wide}>
-                Gender
-                <select name="gender" defaultValue={filters.gender}>
-                  <option value="all">All recorded values</option>
-                  <option value="1">Male</option>
-                  <option value="2">Female</option>
-                  <option value="unknown">Other / missing code</option>
-                </select>
-              </label>
-              <label className={styles.wide}>
-                Employment
-                <select name="employment" defaultValue={filters.employment}>
-                  {[
-                    ["all", "All recorded values"],
-                    ["0", "Not economically active"],
-                    ["1", "Unemployed: discouraged"],
-                    ["2", "Unemployed: strict"],
-                    ["unemployed", "Unemployed: strict + discouraged"],
-                    ["3", "Employed"],
-                    ["unknown", "Other / missing code"],
-                  ].map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className={styles.wide}>
-                Interview outcome
-                <select name="outcome" defaultValue={filters.outcome}>
-                  <option value="all">All outcomes</option>
-                  {Object.entries(data.outcome_labels).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                  <option value="missing">No recorded individual outcome</option>
-                </select>
-              </label>
-            </div>
-            <details className={styles.advanced}>
-              <summary>Household size and income filters</summary>
-              <div className={styles.grid}>
-                {(
-                  [
-                    { name: "size_min", label: "Residents from", max: 1000 },
-                    { name: "size_max", label: "Residents to", max: 1000 },
-                    {
-                      name: "income_min",
-                      label: "Monthly income from R",
-                      max: 1000000000,
-                    },
-                    {
-                      name: "income_max",
-                      label: "Monthly income below R",
-                      max: 1000000000,
-                    },
-                  ] satisfies {
-                    name: "size_min" | "size_max" | "income_min" | "income_max";
-                    label: string;
-                    max: number;
-                  }[]
-                ).map(({ name, label, max }) => (
-                  <label key={name}>
-                    {label}
-                    <input
-                      name={name}
-                      type="number"
-                      min={0}
-                      max={max}
-                      defaultValue={filters[name] ?? ""}
-                    />
-                  </label>
+          <QueryForm className={styles.form} values={{ wave: filters.wave }}>
+            <label>
+              Viewed wave
+              <select name="wave" defaultValue={filters.wave}>
+                {[1, 2, 3, 4].map((w) => (
+                  <option key={w}>{w}</option>
                 ))}
-              </div>
-              <p>
-                Uses the person&apos;s link-file household. Applying these filters
-                excludes unusable household values.
-              </p>
-            </details>
-            <Link
-              prefetch={false}
-              className={styles.clear}
-              href={`/?wave=${filters.wave}`}
-            >
-              Clear filters
-            </Link>
+              </select>
+            </label>
           </QueryForm>
+          <FilterChips
+            concepts={concepts}
+            predicate={data.predicate}
+            current={status.current}
+            issues={status.issues}
+          />
         </section>
       </ShellSidebar>
-      <SaveCohort filters={filters} onSaved={onSaved} />
+      <SaveCohort filters={filters} params={params} onSaved={onSaved} />
       <Stats
         items={[
           ["Selected people", number(summary.total)],
@@ -243,7 +174,6 @@ export default function Overview({
               <option value="income">Household income: highest first</option>
             </select>
           </label>
-          <button>Sort people</button>
         </QueryForm>
         <div className="table-wrap">
           <table>

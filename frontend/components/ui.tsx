@@ -328,7 +328,6 @@ export function SourceFields({
             placeholder="Income, school, mother…"
           />
         </label>
-        <button>Show fields</button>
       </QueryForm>
       {!exists ? (
         <p className="empty">No record in this source module for this wave.</p>
@@ -398,11 +397,14 @@ export function SourceFields({
     </section>
   );
 }
+// `params` carries the selection's `f=` filters, sent with the legacy filters.
 export function SaveCohort({
   filters,
+  params,
   onSaved,
 }: {
   filters: Filters;
+  params: URLSearchParams;
   onSaved: () => void;
 }) {
   const router = useRouter();
@@ -415,6 +417,7 @@ export function SaveCohort({
     try {
       const form = new FormData(event.currentTarget);
       for (const [key, value] of filterQuery(filters)) form.set(key, value);
+      for (const text of params.getAll("f")) form.append("f", text);
       const target = await mutate("/saved-cohorts", form);
       onSaved();
       router.push(target);

@@ -1,6 +1,8 @@
 "use client";
 import Link from "next/link";
-import { filterQuery, href, type View } from "@/lib/api";
+import { useSearchParams } from "next/navigation";
+import { selectionQuery } from "@/features/filters";
+import { href, type View } from "@/lib/api";
 import {
   Heading,
   number,
@@ -17,9 +19,10 @@ export default function Cohort({
   view: View<"cohort">;
   onSaved: () => void;
 }) {
-  const { data, meta } = view,
+  const search = useSearchParams(),
+    { data, meta } = view,
     { filters, history, selected } = data,
-    params = filterQuery(filters);
+    params = selectionQuery(filters.wave, search);
   return (
     <>
       <div className="breadcrumbs">
@@ -43,7 +46,7 @@ export default function Cohort({
         four waves, before and after selection.
       </Heading>
       {!meta.active_cohort && (
-        <SaveCohort filters={filters} onSaved={onSaved} />
+        <SaveCohort filters={filters} params={params} onSaved={onSaved} />
       )}
       <section className="baseline-panel">
         <div>

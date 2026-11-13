@@ -1,0 +1,195 @@
+/* Filter chips, their editor and the concept picker, in the shell sidebar. */
+.panel {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-2);
+}
+
+.chips {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.chip {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.chip[data-problem="true"] {
+  border-color: var(--danger);
+}
+.chipRow {
+  display: flex;
+  align-items: stretch;
+}
+/* Resets the global button look: a chip reads as text. */
+.chipLabel {
+  flex: 1;
+  justify-content: flex-start;
+  min-height: 36px;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-radius: var(--radius) 0 0 var(--radius);
+  background: transparent;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  text-align: left;
+  white-space: normal;
+}
+button.chipLabel:hover {
+  background: var(--wash);
+}
+.remove {
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 0;
+  border-left: 1px solid var(--line);
+  border-radius: 0 var(--radius) var(--radius) 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: var(--text-lg);
+}
+.remove:hover {
+  background: var(--wash);
+  color: var(--danger);
+}
+.problem,
+.warning {
+  margin: 0;
+  padding: 0 var(--space-3) var(--space-2);
+  font-size: var(--text-xs);
+}
+.problem {
+  color: var(--danger);
+}
+.warning {
+  color: var(--focus);
+}
+.problems {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--danger);
+  border-radius: var(--radius);
+  color: var(--danger);
+  font-size: var(--text-xs);
+  list-style: none;
+}
+
+.add {
+  min-height: 36px;
+  background: transparent;
+  color: var(--accent);
+  border-color: var(--line-strong);
+}
+.add:hover {
+  background: var(--wash);
+}
+.clear {
+  font-size: var(--text-sm);
+}
+
+.editor,
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.picker {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.editor fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.editor legend {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 650;
+}
+.mode label,
+.options label,
+.inline {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-2);
+  font-weight: 500;
+}
+.mode input,
+.options input,
+.inline input {
+  width: auto;
+  min-height: 0;
+}
+.mode {
+  flex-direction: row;
+  flex-wrap: wrap;
+  column-gap: var(--space-4);
+}
+.mode legend {
+  width: 100%;
+}
+.bounds {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+.bounds .inline {
+  grid-column: 1 / -1;
+}
+.hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--text-xs);
+}
+.done {
+  align-self: flex-start;
+  min-height: 34px;
+  padding: var(--space-1) var(--space-4);
+}
+
+.picker section h3 {
+  margin: 0 0 var(--space-1);
+  color: var(--muted);
+  font-size: var(--text-xs);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.picker ul {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.picker li button {
+  width: 100%;
+  justify-content: space-between;
+  min-height: 32px;
+  padding: var(--space-1) var(--space-2);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 500;
+  text-align: left;
+  white-space: normal;
+}
+.picker li button:hover {
+  background: var(--wash);
+}
+.picker li small {
+  color: var(--muted);
+  font-size: var(--text-xs);
+}

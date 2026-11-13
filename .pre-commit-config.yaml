@@ -46,3 +46,10 @@ repos:
         language: system
         pass_filenames: false
         files: ^frontend/
+      # The codec tests also read the syntax cases shared with the Python parser.
+      - id: vitest
+        name: vitest (frontend)
+        entry: npm --prefix frontend test
+        language: system
+        pass_filenames: false
+        files: ^(frontend/|tests/fixtures/filter_syntax_cases\.json$)

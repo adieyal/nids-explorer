@@ -113,6 +113,7 @@ Tools run together through pre-commit (all hooks are local and use the locked to
 | `scripts/lint_architecture.py` | Over `explorer/modules/*`: module root holds only `__init__.py`, `facade.py`, `domain/`, `application/`; dataclasses in `domain/` and `application/dtos.py` are `frozen=True`; `facade.py` has a class with a `from_ports` classmethod; no `typing.Any`, `cast` or `# type: ignore` |
 | `eslint` (frontend) | The import boundaries above, `lib/` importing nothing from `features/`, `app/` or `components/`, and no `"use client"` in `app/**/page.tsx` or `layout.tsx` |
 | `tsc --noEmit` (frontend) | Types |
+| `vitest` (frontend, `npm test`) | Frontend unit tests; the filter codec runs `tests/fixtures/filter_syntax_cases.json`, which `tests/test_rules_syntax_shared.py` runs through the Python parser |
 
 Exemptions policy: every legacy exemption is listed and commented where it lives (`pyproject.toml` for ruff and mypy, `frontend/eslint.config.mjs` for routes and components). They only shrink: delete an entry when its file moves into a module or is fixed, and never add one for new code. New code gets none.
 

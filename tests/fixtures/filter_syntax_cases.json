@@ -1,0 +1,149 @@
+{
+  "description": "URL filter syntax cases shared by explorer/modules/rules/domain/syntax.py (tests/test_rules_syntax_shared.py) and frontend/features/filters/syntax.ts (syntax.test.ts). Valid cases give the canonical text and the parsed structure; invalid cases give the offending fragment.",
+  "valid": [
+    {
+      "text": "employment_status:unemployed_strict,unemployed_discouraged",
+      "canonical": "employment_status:unemployed_strict,unemployed_discouraged",
+      "filter": { "kind": "in", "concept": "employment_status", "states": ["unemployed_strict", "unemployed_discouraged"], "at": "view" }
+    },
+    {
+      "text": "gender:female@3",
+      "canonical": "gender:female@3",
+      "filter": { "kind": "in", "concept": "gender", "states": ["female"], "at": 3 }
+    },
+    {
+      "text": "age:13..19",
+      "canonical": "age:13..19",
+      "filter": { "kind": "range", "concept": "age", "minimum": 13, "maximum": 19, "upperInclusive": true, "at": "view" }
+    },
+    {
+      "text": "age:13..<20",
+      "canonical": "age:13..<20",
+      "filter": { "kind": "range", "concept": "age", "minimum": 13, "maximum": 20, "upperInclusive": false, "at": "view" }
+    },
+    {
+      "text": "household_income:..5000",
+      "canonical": "household_income:..5000",
+      "filter": { "kind": "range", "concept": "household_income", "minimum": null, "maximum": 5000, "upperInclusive": true, "at": "view" }
+    },
+    {
+      "text": "household_income:..<5000@2",
+      "canonical": "household_income:..<5000@2",
+      "filter": { "kind": "range", "concept": "household_income", "minimum": null, "maximum": 5000, "upperInclusive": false, "at": 2 }
+    },
+    {
+      "text": "age:65..",
+      "canonical": "age:65..",
+      "filter": { "kind": "range", "concept": "age", "minimum": 65, "maximum": null, "upperInclusive": true, "at": "view" }
+    },
+    {
+      "text": "net_worth:-1500.5..-20",
+      "canonical": "net_worth:-1500.5..-20",
+      "filter": { "kind": "range", "concept": "net_worth", "minimum": -1500.5, "maximum": -20, "upperInclusive": true, "at": "view" }
+    },
+    {
+      "text": "net_worth:-0..0.0",
+      "canonical": "net_worth:0..0",
+      "filter": { "kind": "range", "concept": "net_worth", "minimum": 0, "maximum": 0, "upperInclusive": true, "at": "view" }
+    },
+    {
+      "text": "age:007..019.50",
+      "canonical": "age:7..19.5",
+      "filter": { "kind": "range", "concept": "age", "minimum": 7, "maximum": 19.5, "upperInclusive": true, "at": "view" }
+    },
+    {
+      "text": "age:13.0..<20.000",
+      "canonical": "age:13..<20",
+      "filter": { "kind": "range", "concept": "age", "minimum": 13, "maximum": 20, "upperInclusive": false, "at": "view" }
+    },
+    {
+      "text": "household_income:0.0000001..123456789.123456789",
+      "canonical": "household_income:0.0000001..123456789.12345679",
+      "filter": { "kind": "range", "concept": "household_income", "minimum": 1e-7, "maximum": 123456789.12345679, "upperInclusive": true, "at": "view" }
+    },
+    {
+      "text": "household_income:..123456789012345678901234567890",
+      "canonical": "household_income:..123456789012345677877719597056",
+      "filter": { "kind": "range", "concept": "household_income", "minimum": null, "maximum": 1.2345678901234568e29, "upperInclusive": true, "at": "view" }
+    },
+    {
+      "text": "life_satisfaction:0.1..0.30000000000000004",
+      "canonical": "life_satisfaction:0.1..0.30000000000000004",
+      "filter": { "kind": "range", "concept": "life_satisfaction", "minimum": 0.1, "maximum": 0.30000000000000004, "upperInclusive": true, "at": "view" }
+    },
+    {
+      "text": "age:20..10",
+      "canonical": "age:20..10",
+      "filter": { "kind": "range", "concept": "age", "minimum": 20, "maximum": 10, "upperInclusive": true, "at": "view" }
+    },
+    {
+      "text": "marital_status:missing",
+      "canonical": "marital_status:missing",
+      "filter": { "kind": "missing", "concept": "marital_status", "reasons": [], "at": "view" }
+    },
+    {
+      "text": "marital_status:missing(no_record)",
+      "canonical": "marital_status:missing(no_record)",
+      "filter": { "kind": "missing", "concept": "marital_status", "reasons": ["no_record"], "at": "view" }
+    },
+    {
+      "text": "household_income:missing(no_record,missing_code)@4",
+      "canonical": "household_income:missing(no_record,missing_code)@4",
+      "filter": { "kind": "missing", "concept": "household_income", "reasons": ["no_record", "missing_code"], "at": 4 }
+    },
+    {
+      "text": "age:13..19@07",
+      "canonical": "age:13..19@7",
+      "filter": { "kind": "range", "concept": "age", "minimum": 13, "maximum": 19, "upperInclusive": true, "at": 7 }
+    },
+    {
+      "text": "age:13..19@0",
+      "canonical": "age:13..19@0",
+      "filter": { "kind": "range", "concept": "age", "minimum": 13, "maximum": 19, "upperInclusive": true, "at": 0 }
+    },
+    {
+      "text": "gender:missingx",
+      "canonical": "gender:missingx",
+      "filter": { "kind": "in", "concept": "gender", "states": ["missingx"], "at": "view" }
+    },
+    {
+      "text": "a1_b:s_2",
+      "canonical": "a1_b:s_2",
+      "filter": { "kind": "in", "concept": "a1_b", "states": ["s_2"], "at": "view" }
+    }
+  ],
+  "invalid": [
+    { "text": "employment_status", "fragment": "employment_status" },
+    { "text": "", "fragment": "" },
+    { "text": "Age:13..19", "fragment": "Age" },
+    { "text": ":13..19", "fragment": "" },
+    { "text": "1age:13..19", "fragment": "1age" },
+    { "text": "age:13..19@", "fragment": "" },
+    { "text": "age:13..19@w2", "fragment": "w2" },
+    { "text": "age:13..19@-1", "fragment": "-1" },
+    { "text": "age:13..19@1@2", "fragment": "1@2" },
+    { "text": "age:", "fragment": "age:" },
+    { "text": "age:@2", "fragment": "age:@2" },
+    { "text": "marital_status:missing(no_record", "fragment": "missing(no_record" },
+    { "text": "marital_status:missing()", "fragment": "" },
+    { "text": "marital_status:missing(no_record,)", "fragment": "no_record," },
+    { "text": "marital_status:missing(No_record)", "fragment": "No_record" },
+    { "text": "age:..", "fragment": ".." },
+    { "text": "age:..<", "fragment": "..<" },
+    { "text": "age:13..<", "fragment": "13..<" },
+    { "text": "age:abc..19", "fragment": "abc" },
+    { "text": "age:13..1e3", "fragment": "1e3" },
+    { "text": "age:+13..19", "fragment": "+13" },
+    { "text": "age:.5..19", "fragment": ".5" },
+    { "text": "age:5...19", "fragment": ".19" },
+    { "text": "age:5..19..30", "fragment": "19..30" },
+    { "text": "age:<5..", "fragment": "<5" },
+    { "text": "age:5..<<9", "fragment": "<9" },
+    { "text": "age:13 ..19", "fragment": "13 " },
+    { "text": "employment_status:employed,,inactive", "fragment": "employed,,inactive" },
+    { "text": "employment_status:employed,", "fragment": "employed," },
+    { "text": "employment_status:Employed", "fragment": "Employed" },
+    { "text": "employment_status:employed inactive", "fragment": "employed inactive" },
+    { "text": "gender:a:b", "fragment": "a:b" }
+  ]
+}
