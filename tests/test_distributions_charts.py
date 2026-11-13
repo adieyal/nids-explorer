@@ -23,10 +23,10 @@ from explorer.persistence.duckdb.distributions.counts import DuckDbValueCounts
 
 JSON = {'Accept': 'application/json'}
 BINDING = Binding(waves=(1,), sources=(), minimum=None, maximum=None)
-AGE = Concept('age', 'Age', Entity.PERSON, Kind.NUMBER, 'years', '', (), (BINDING,), (0.0, 15.0, 65.0))
-SIZE = Concept('size', 'Size', Entity.HOUSEHOLD, Kind.NUMBER, '', '', (), (BINDING,), (1.0, 2.0, 3.0, 5.0))
+AGE = Concept('age', 'Age', Entity.PERSON, Kind.NUMBER, 'years', '', (), (BINDING,), buckets=(0.0, 15.0, 65.0))
+SIZE = Concept('size', 'Size', Entity.HOUSEHOLD, Kind.NUMBER, '', '', (), (BINDING,), buckets=(1.0, 2.0, 3.0, 5.0))
 HOURS = Concept('hours', 'Hours', Entity.PERSON, Kind.NUMBER, '', '', (), (BINDING,))
-PAY = Concept('pay', 'Pay', Entity.PERSON, Kind.MONEY, '', '', (), (BINDING,), (0.0, 2000.0))
+PAY = Concept('pay', 'Pay', Entity.PERSON, Kind.MONEY, '', '', (), (BINDING,), buckets=(0.0, 2000.0))
 GENDER = Concept(
     'gender',
     'Gender',
