@@ -15,6 +15,7 @@ export {
   SEQUENTIAL,
   WAVE_COLOURS,
   slotColour,
+  textOn,
   type Slot,
   type Swatch,
 } from "./palette";

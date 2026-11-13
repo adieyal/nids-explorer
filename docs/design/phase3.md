@@ -21,6 +21,7 @@ This is the build contract for phase 3 (`docs/EXPLORER_PLAN.md`). Implementation
 | D8 | Household domain cards reuse the `domains` card use case for the household concepts in a domain. | — |
 | D9 | New routes that use only module facades go in an `explorer/api/` package (a Flask blueprint per capability). Routes that still need legacy code (`Dataset`, family graphs, `protocol` card serializers) stay in `app.py`. The legacy `explorer/api.py` is deleted to make room. | — |
 | D10 | The cohort page stays at `/cohort` and becomes a Server Component page. The trajectory concept is `t=<concept>[:bins=<mode>]`, in the style of the `c=` chart codec. | — |
+| D11 | The default view is `sankey`, labelled **Flows**: per-wave stacked bars joined by flows between adjacent waves, flow width proportional to people (design audit §3.4). The tabs are **Flows / Matrix / Individuals**; Individuals is `view=dots`, drawn only up to a cohort size where every dot stays at least 3 px (5,000 people), always fitting the panel width; above that the page says so and offers the other views. Overrides §4.1's earlier `dots` default. | decided 2026-11-13 |
 
 ## 2. Backend: the `trajectories` module
 
@@ -348,8 +349,9 @@ All trajectory endpoints read the cohort the way `/cohort` does today: the activ
 |---|---|---|
 | `wave`, `f=` … | Baseline wave and filters (existing codecs) | existing |
 | `t` | `<concept>[:bins=fixed\|baseline\|wave]` | `employment_status`, not written until changed |
-| `view` | `dots` \| `matrix` \| `sankey` | `dots` |
+| `view` | `sankey` (labelled "Flows") \| `matrix` \| `dots` (labelled "Individuals") | `sankey`, not written (D11) |
 | `from`, `to` | Matrix wave pair, `from < to` | baseline and the next wave (3 and 4 when the baseline is 4) |
+| `pct` | Matrix percentage basis: `row` \| `col` \| `total` (the `Heatmap` toggle) | `row`, not written |
 | `at` | Repeatable `<wave>:<state key>`, ANDed; selects the people list | none (no list shown) |
 | `page` | People list page (40 per page) | 1 |
 | `domain` | Person and household pages: the domain shown | `finances` (person); first domain with a household concept (household) |

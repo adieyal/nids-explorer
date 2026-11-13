@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SegmentedControl } from "../SegmentedControl";
 import { formatNumber, formatPercent } from "../format";
 import { SEQUENTIAL } from "./palette";
@@ -19,7 +20,8 @@ const BASIS_CAPTIONS: Record<Basis, string> = {
 // A crosstab as a heatmap table: the sequential ramp on the chosen percentage
 // basis, the count and % in each cell, muted totals, a sticky first column and
 // horizontal scroll inside its container, never the page. The basis is a link
-// (basisHref), so the URL holds it.
+// (basisHref), so the URL holds it. With cellHref each cell is a link, for
+// example to the people it counts; cells are many, so they don't prefetch.
 export function Heatmap({
   rowLabel,
   colLabel,
@@ -28,6 +30,7 @@ export function Heatmap({
   cells,
   basis,
   basisHref,
+  cellHref,
 }: {
   rowLabel: string;
   colLabel: string;
@@ -36,6 +39,7 @@ export function Heatmap({
   cells: number[][];
   basis: Basis;
   basisHref: (b: Basis) => string;
+  cellHref?: (r: number, c: number) => string;
 }) {
   const rowTotals = cells.map((row) => row.reduce((sum, n) => sum + n, 0)),
     colTotals = cols.map((_, c) =>
@@ -110,8 +114,17 @@ export function Heatmap({
                       style={s >= 0 ? { background: `var(--seq-${s + 1})` } : undefined}
                       title={`${row} × ${col}: ${formatNumber(count)} (${formatPercent(share)} of ${basis === "total" ? "all" : basis === "row" ? "row" : "column"})`}
                     >
-                      <span className={styles.count}>{formatNumber(count)}</span>
-                      <span className={styles.share}>{formatPercent(share)}</span>
+                      {cellHref ? (
+                        <Link href={cellHref(r, c)} prefetch={false} className={styles.link}>
+                          <span className={styles.count}>{formatNumber(count)}</span>
+                          <span className={styles.share}>{formatPercent(share)}</span>
+                        </Link>
+                      ) : (
+                        <>
+                          <span className={styles.count}>{formatNumber(count)}</span>
+                          <span className={styles.share}>{formatPercent(share)}</span>
+                        </>
+                      )}
                     </td>
                   );
                 })}
