@@ -63,21 +63,6 @@ class DomainsFacade:
         """`DomainConflict` for a built-in domain, `DomainNotFound` if no domain has the id."""
         delete_domain(self._store, identifier)
 
-    def cards(
-        self,
-        identifier: str,
-        wave: int,
-        *,
-        pid: int,
-        hhid: int | None,
-        persons: frozenset[int] | None,
-        cohort_name: str | None,
-    ) -> tuple[ConceptCard, ...]:
-        """One card per concept in the domain `identifier` for person `pid`, reading household concepts for household
-        `hhid`, and comparing with `persons` (a saved cohort named `cohort_name`) or, if None, everyone."""
-        keys = get_domain(self._store, identifier).concepts
-        return domain_cards(self._concepts, self._distributions, keys, wave, pid, hhid, persons, cohort_name)
-
     def card(
         self,
         key: str,
@@ -88,7 +73,8 @@ class DomainsFacade:
         persons: frozenset[int] | None,
         cohort_name: str | None,
     ) -> ConceptCard:
-        """The card of concept `key` as `cards` builds it; a removed concept gets a removed card."""
+        """The card of concept `key` for person `pid`, reading household concepts for household `hhid`, and comparing
+        with `persons` (a saved cohort named `cohort_name`) or, if None, everyone. Raises `ConceptNotFound`."""
         return domain_cards(self._concepts, self._distributions, (key,), wave, pid, hhid, persons, cohort_name)[0]
 
     def household_cards(

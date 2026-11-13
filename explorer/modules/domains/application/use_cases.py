@@ -5,7 +5,7 @@ from collections.abc import Sequence
 from explorer.modules.concepts import ConceptNotFound, ConceptsFacade, Entity
 from explorer.modules.distributions import DistributionsFacade
 
-from ..domain.cards import ConceptCard, concept_card, not_collected_card, removed_card
+from ..domain.cards import ConceptCard, concept_card, not_collected_card
 from ..domain.definitions import BUILT_IN_DOMAINS, DomainDefinition, built_in
 from ..domain.user import MAX_NAME, UserDomain, built_in_key, reserved, same_name, user_number
 from .dtos import DomainEntry
@@ -24,14 +24,10 @@ def domain_cards(
     cohort_name: str | None,
 ) -> tuple[ConceptCard, ...]:
     """One card per key for person `pid` (None: no person, for household concepts only), reading household concepts
-    for household `hhid`."""
+    for household `hhid`. Raises `ConceptNotFound` for a key that names no concept."""
     cards: list[ConceptCard] = []
     for key in keys:
-        try:
-            concept = concepts.get_concept(key)
-        except ConceptNotFound:
-            cards.append(removed_card(key))
-            continue
+        concept = concepts.get_concept(key)
         plan = concepts.plan(key, wave)
         if not plan.sources:
             cards.append(not_collected_card(concept, wave))

@@ -130,7 +130,9 @@ class DuckDbHouseholdTests(unittest.TestCase):
         hhid = self.scalar('SELECT min(hhid) FROM household_wave WHERE wave = 1')
         pid = self.scalar(f'SELECT min(pid) FROM person_wave WHERE wave = 1 AND hhid = {hhid}')
         cards = self.domains.household_cards(domain.id, 1, hhid=hhid, persons=None, cohort_name=None)
-        everything = self.domains.cards(domain.id, 1, pid=pid, hhid=hhid, persons=None, cohort_name=None)
+        everything = [
+            self.domains.card(key, 1, pid=pid, hhid=hhid, persons=None, cohort_name=None) for key in domain.concepts
+        ]
         household = [card for card in everything if self.concepts.get_concept(card.concept).entity is Entity.HOUSEHOLD]
         self.assertTrue(household)
         self.assertEqual(household, list(cards))

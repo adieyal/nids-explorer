@@ -36,7 +36,8 @@ class DomainTests(unittest.TestCase):
         cls.directory.cleanup()
 
     def cards(self, domain: Domain, wave: int, pid: int, hhid: int | None) -> tuple[ConceptCard, ...]:
-        return self.domains.cards(domain, wave, pid=pid, hhid=hhid, persons=None, cohort_name=None)
+        keys = self.domains.get_domain(domain).concepts
+        return tuple(self.domains.card(key, wave, pid=pid, hhid=hhid, persons=None, cohort_name=None) for key in keys)
 
     def scalar(self, sql: str) -> object:
         row = self.connection.execute(sql).fetchone()
@@ -112,9 +113,10 @@ class DomainTests(unittest.TestCase):
         self.assertEqual(card.total - card.excluded, expected)
 
     def test_saved_cohort_limits_the_comparison_and_names_it(self) -> None:
-        card = self.domains.cards(
-            Domain.FINANCES, 4, pid=314585, hhid=407986, persons=frozenset({314585, 760135}), cohort_name='Family'
-        )[0]
+        first = self.domains.get_domain(Domain.FINANCES).concepts[0]
+        card = self.domains.card(
+            first, 4, pid=314585, hhid=407986, persons=frozenset({314585, 760135}), cohort_name='Family'
+        )
         assert card.numeric is not None
         self.assertEqual((card.numeric.count, card.numeric.percentile), (1, 50))
         self.assertTrue(card.population.startswith('Saved cohort “Family” · Wave 4'))

@@ -86,14 +86,17 @@ class GoldenDomainCardTests(unittest.TestCase):
         cohort = self.golden['cohort']
         mismatches = []
         for case in self.golden['cases']:
-            cards = self.domains.cards(
-                case['domain'],
-                case['wave'],
-                pid=case['pid'],
-                hhid=case['context_hhid'],
-                persons=frozenset(cohort['members']) if case['cohort'] else None,
-                cohort_name=cohort['name'] if case['cohort'] else None,
-            )
+            cards = [
+                self.domains.card(
+                    key,
+                    case['wave'],
+                    pid=case['pid'],
+                    hhid=case['context_hhid'],
+                    persons=frozenset(cohort['members']) if case['cohort'] else None,
+                    cohort_name=cohort['name'] if case['cohort'] else None,
+                )
+                for key in self.domains.get_domain(case['domain']).concepts
+            ]
             for expected, card in zip(case['indicator_cards'], cards, strict=True):
                 label = f'{case["pid"]} wave {case["wave"]} {expected["indicator_id"]} {card.concept}'
                 numeric = asdict(card.numeric) if card.numeric else None

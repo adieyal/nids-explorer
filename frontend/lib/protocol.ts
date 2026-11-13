@@ -9,7 +9,6 @@ import {
   indicatorSchema,
   moduleSchema,
   pageSchema,
-  stateSchema,
   variableSchema,
   waveSchema,
   type Family,
@@ -42,8 +41,6 @@ export const metadataSchema = z
     modules: z.record(moduleSchema, z.string()),
     person_modules: z.array(moduleSchema),
     household_modules: z.array(moduleSchema),
-    states: z.array(stateSchema),
-    state_labels: z.record(stateSchema, z.string()),
     // Labels of the trajectory special states (*missing, *deceased, *no_evidence).
     trajectory_states: textMap,
     outcome_labels: z.record(z.string(), textMap),
@@ -109,8 +106,7 @@ const overviewData = pageSchema.options[0].shape.data;
 const personData = pageSchema.options[1].shape.data;
 const storyData = pageSchema.options[2].shape.data;
 const householdData = pageSchema.options[3].shape.data;
-const cohortData = pageSchema.options[4].shape.data;
-const variablesData = pageSchema.options[5].shape.data;
+const variablesData = pageSchema.options[4].shape.data;
 export const wirePageSchema = z.discriminatedUnion("page", [
   z.object({
     ...envelope,
@@ -157,18 +153,6 @@ export const wirePageSchema = z.discriminatedUnion("page", [
       family: familyRefSchema,
       fields: z.array(fieldValueSchema),
     }),
-  }),
-  z.object({
-    ...envelope,
-    page: z.literal("cohort"),
-    data: cohortData
-      .omit({ selected: true, state_labels: true, trajectory_data: true })
-      .extend({
-        trajectory_data: z.object({
-          waves: z.array(waveSchema),
-          people: z.array(z.tuple([z.number(), z.array(index)])),
-        }),
-      }),
   }),
   z.object({
     ...envelope,
@@ -311,35 +295,6 @@ export function hydrate(wire: WirePage, catalog: Metadata): Page {
           ...wire.data,
           family: familyFor(tables, wire.data.family),
           fields: wire.data.fields.map((field) => fieldFor(catalog, field)),
-        },
-      });
-    }
-    case "cohort": {
-      const data = wire.data,
-        selected = data.history.snapshots.find(
-          (snapshot) => snapshot.wave === data.follow_wave,
-        );
-      if (!selected)
-        throw new Error(
-          "The selected cohort wave is missing from its history.",
-        );
-      return pageSchema.parse({
-        ...wire,
-        meta,
-        data: {
-          ...data,
-          selected,
-          state_labels: catalog.state_labels,
-          trajectory_data: {
-            waves: data.trajectory_data.waves,
-            states: catalog.states,
-            people: data.trajectory_data.people.map(([pid, states]) => ({
-              pid,
-              states: states.map((position) =>
-                entry(catalog.states, position, "employment state"),
-              ),
-            })),
-          },
         },
       });
     }

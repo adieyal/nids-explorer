@@ -1,4 +1,4 @@
-"""The DuckDB trajectory reader against the real nids.duckdb, and legacy parity with `cohorts.cohort_history`.
+"""The DuckDB trajectory reader against the real nids.duckdb, and parity with the legacy `cohort_history` figures.
 
 The precedence rule lives in the trajectories domain; these tests apply it with a small reference function, so the
 reader's raw observations are checked on their own (phase3.md §8, adapter row).
@@ -11,7 +11,6 @@ import unittest
 
 import duckdb
 
-from explorer.cohorts import EmploymentState, cohort_history, trajectories
 from explorer.composition import build_concepts, build_distributions, build_trajectories, connect
 from explorer.data import Dataset
 from explorer.modules.concepts import ConceptsFacade, MissingReason
@@ -32,23 +31,252 @@ from explorer.persistence.duckdb.trajectories.reader import DuckDbTrajectoryRead
 
 INCOME_EDGES = (0.0, 2000.0, 5000.0, 10000.0, 20000.0)
 EMPLOYMENT = {
-    'employed': EmploymentState.EMPLOYED,
-    'unemployed_strict': EmploymentState.UNEMPLOYED,
-    'unemployed_discouraged': EmploymentState.UNEMPLOYED,
-    'not_economically_active': EmploymentState.INACTIVE,
+    'employed': 'employed',
+    'unemployed_strict': 'unemployed',
+    'unemployed_discouraged': 'unemployed',
+    'not_economically_active': 'inactive',
+}
+STATES = ('employed', 'unemployed', 'inactive', 'deceased', 'not_recorded', 'no_evidence')
+# Per-baseline figures of the legacy `explorer.cohorts.cohort_history` (since deleted), captured on 2026-11-13 from
+# nids.duckdb: the cohort size, the people in each state per wave, and the people moving between adjacent waves.
+LEGACY_SIZE = {1: 31141, 2: 35216}
+LEGACY_COUNTS = {
+    1: {
+        1: {
+            'employed': 6003,
+            'unemployed': 2811,
+            'inactive': 6653,
+            'deceased': 0,
+            'not_recorded': 15674,
+            'no_evidence': 0,
+        },
+        2: {
+            'employed': 4506,
+            'unemployed': 2006,
+            'inactive': 8166,
+            'deceased': 876,
+            'not_recorded': 13178,
+            'no_evidence': 2409,
+        },
+        3: {
+            'employed': 5839,
+            'unemployed': 2924,
+            'inactive': 8140,
+            'deceased': 1489,
+            'not_recorded': 10740,
+            'no_evidence': 2009,
+        },
+        4: {
+            'employed': 6889,
+            'unemployed': 2353,
+            'inactive': 8309,
+            'deceased': 2231,
+            'not_recorded': 9231,
+            'no_evidence': 2128,
+        },
+    },
+    2: {
+        1: {
+            'employed': 6003,
+            'unemployed': 2811,
+            'inactive': 6653,
+            'deceased': 0,
+            'not_recorded': 13265,
+            'no_evidence': 6484,
+        },
+        2: {
+            'employed': 5212,
+            'unemployed': 2500,
+            'inactive': 9764,
+            'deceased': 876,
+            'not_recorded': 16864,
+            'no_evidence': 0,
+        },
+        3: {
+            'employed': 6222,
+            'unemployed': 3225,
+            'inactive': 8881,
+            'deceased': 1584,
+            'not_recorded': 15066,
+            'no_evidence': 238,
+        },
+        4: {
+            'employed': 7261,
+            'unemployed': 2516,
+            'inactive': 8836,
+            'deceased': 2378,
+            'not_recorded': 13996,
+            'no_evidence': 229,
+        },
+    },
+}
+# (from wave, state in that wave, state in the next wave) -> people
+LEGACY_TRANSITIONS = {
+    1: {
+        (1, 'employed', 'deceased'): 180,
+        (1, 'employed', 'employed'): 2509,
+        (1, 'employed', 'inactive'): 1246,
+        (1, 'employed', 'not_recorded'): 1628,
+        (1, 'employed', 'unemployed'): 440,
+        (1, 'inactive', 'deceased'): 374,
+        (1, 'inactive', 'employed'): 562,
+        (1, 'inactive', 'inactive'): 3750,
+        (1, 'inactive', 'not_recorded'): 1355,
+        (1, 'inactive', 'unemployed'): 612,
+        (1, 'not_recorded', 'deceased'): 227,
+        (1, 'not_recorded', 'employed'): 863,
+        (1, 'not_recorded', 'inactive'): 2237,
+        (1, 'not_recorded', 'no_evidence'): 2409,
+        (1, 'not_recorded', 'not_recorded'): 9551,
+        (1, 'not_recorded', 'unemployed'): 387,
+        (1, 'unemployed', 'deceased'): 95,
+        (1, 'unemployed', 'employed'): 572,
+        (1, 'unemployed', 'inactive'): 933,
+        (1, 'unemployed', 'not_recorded'): 644,
+        (1, 'unemployed', 'unemployed'): 567,
+        (2, 'deceased', 'deceased'): 876,
+        (2, 'employed', 'deceased'): 69,
+        (2, 'employed', 'employed'): 2802,
+        (2, 'employed', 'inactive'): 631,
+        (2, 'employed', 'not_recorded'): 570,
+        (2, 'employed', 'unemployed'): 434,
+        (2, 'inactive', 'deceased'): 282,
+        (2, 'inactive', 'employed'): 1162,
+        (2, 'inactive', 'inactive'): 4694,
+        (2, 'inactive', 'not_recorded'): 750,
+        (2, 'inactive', 'unemployed'): 1278,
+        (2, 'no_evidence', 'employed'): 86,
+        (2, 'no_evidence', 'inactive'): 65,
+        (2, 'no_evidence', 'no_evidence'): 1992,
+        (2, 'no_evidence', 'not_recorded'): 210,
+        (2, 'no_evidence', 'unemployed'): 56,
+        (2, 'not_recorded', 'deceased'): 232,
+        (2, 'not_recorded', 'employed'): 1182,
+        (2, 'not_recorded', 'inactive'): 2144,
+        (2, 'not_recorded', 'no_evidence'): 17,
+        (2, 'not_recorded', 'not_recorded'): 9006,
+        (2, 'not_recorded', 'unemployed'): 597,
+        (2, 'unemployed', 'deceased'): 30,
+        (2, 'unemployed', 'employed'): 607,
+        (2, 'unemployed', 'inactive'): 606,
+        (2, 'unemployed', 'not_recorded'): 204,
+        (2, 'unemployed', 'unemployed'): 559,
+        (3, 'deceased', 'deceased'): 1489,
+        (3, 'employed', 'deceased'): 120,
+        (3, 'employed', 'employed'): 3823,
+        (3, 'employed', 'inactive'): 852,
+        (3, 'employed', 'not_recorded'): 597,
+        (3, 'employed', 'unemployed'): 447,
+        (3, 'inactive', 'deceased'): 400,
+        (3, 'inactive', 'employed'): 1350,
+        (3, 'inactive', 'inactive'): 4842,
+        (3, 'inactive', 'not_recorded'): 565,
+        (3, 'inactive', 'unemployed'): 983,
+        (3, 'no_evidence', 'employed'): 7,
+        (3, 'no_evidence', 'inactive'): 5,
+        (3, 'no_evidence', 'no_evidence'): 1978,
+        (3, 'no_evidence', 'not_recorded'): 17,
+        (3, 'no_evidence', 'unemployed'): 2,
+        (3, 'not_recorded', 'deceased'): 128,
+        (3, 'not_recorded', 'employed'): 698,
+        (3, 'not_recorded', 'inactive'): 1787,
+        (3, 'not_recorded', 'no_evidence'): 150,
+        (3, 'not_recorded', 'not_recorded'): 7740,
+        (3, 'not_recorded', 'unemployed'): 237,
+        (3, 'unemployed', 'deceased'): 94,
+        (3, 'unemployed', 'employed'): 1011,
+        (3, 'unemployed', 'inactive'): 823,
+        (3, 'unemployed', 'not_recorded'): 312,
+        (3, 'unemployed', 'unemployed'): 684,
+    },
+    2: {
+        (1, 'employed', 'deceased'): 180,
+        (1, 'employed', 'employed'): 2509,
+        (1, 'employed', 'inactive'): 1246,
+        (1, 'employed', 'not_recorded'): 1628,
+        (1, 'employed', 'unemployed'): 440,
+        (1, 'inactive', 'deceased'): 374,
+        (1, 'inactive', 'employed'): 562,
+        (1, 'inactive', 'inactive'): 3750,
+        (1, 'inactive', 'not_recorded'): 1355,
+        (1, 'inactive', 'unemployed'): 612,
+        (1, 'no_evidence', 'employed'): 706,
+        (1, 'no_evidence', 'inactive'): 1598,
+        (1, 'no_evidence', 'not_recorded'): 3686,
+        (1, 'no_evidence', 'unemployed'): 494,
+        (1, 'not_recorded', 'deceased'): 227,
+        (1, 'not_recorded', 'employed'): 863,
+        (1, 'not_recorded', 'inactive'): 2237,
+        (1, 'not_recorded', 'not_recorded'): 9551,
+        (1, 'not_recorded', 'unemployed'): 387,
+        (1, 'unemployed', 'deceased'): 95,
+        (1, 'unemployed', 'employed'): 572,
+        (1, 'unemployed', 'inactive'): 933,
+        (1, 'unemployed', 'not_recorded'): 644,
+        (1, 'unemployed', 'unemployed'): 567,
+        (2, 'deceased', 'deceased'): 876,
+        (2, 'employed', 'deceased'): 77,
+        (2, 'employed', 'employed'): 3039,
+        (2, 'employed', 'inactive'): 685,
+        (2, 'employed', 'not_recorded'): 914,
+        (2, 'employed', 'unemployed'): 497,
+        (2, 'inactive', 'deceased'): 331,
+        (2, 'inactive', 'employed'): 1264,
+        (2, 'inactive', 'inactive'): 5196,
+        (2, 'inactive', 'not_recorded'): 1516,
+        (2, 'inactive', 'unemployed'): 1457,
+        (2, 'not_recorded', 'deceased'): 260,
+        (2, 'not_recorded', 'employed'): 1241,
+        (2, 'not_recorded', 'inactive'): 2305,
+        (2, 'not_recorded', 'no_evidence'): 238,
+        (2, 'not_recorded', 'not_recorded'): 12194,
+        (2, 'not_recorded', 'unemployed'): 626,
+        (2, 'unemployed', 'deceased'): 40,
+        (2, 'unemployed', 'employed'): 678,
+        (2, 'unemployed', 'inactive'): 695,
+        (2, 'unemployed', 'not_recorded'): 442,
+        (2, 'unemployed', 'unemployed'): 645,
+        (3, 'deceased', 'deceased'): 1584,
+        (3, 'employed', 'deceased'): 123,
+        (3, 'employed', 'employed'): 3996,
+        (3, 'employed', 'inactive'): 878,
+        (3, 'employed', 'not_recorded'): 751,
+        (3, 'employed', 'unemployed'): 474,
+        (3, 'inactive', 'deceased'): 427,
+        (3, 'inactive', 'employed'): 1420,
+        (3, 'inactive', 'inactive'): 5103,
+        (3, 'inactive', 'not_recorded'): 893,
+        (3, 'inactive', 'unemployed'): 1038,
+        (3, 'no_evidence', 'employed'): 1,
+        (3, 'no_evidence', 'inactive'): 3,
+        (3, 'no_evidence', 'no_evidence'): 225,
+        (3, 'no_evidence', 'not_recorded'): 6,
+        (3, 'no_evidence', 'unemployed'): 3,
+        (3, 'not_recorded', 'deceased'): 142,
+        (3, 'not_recorded', 'employed'): 774,
+        (3, 'not_recorded', 'inactive'): 1975,
+        (3, 'not_recorded', 'no_evidence'): 4,
+        (3, 'not_recorded', 'not_recorded'): 11898,
+        (3, 'not_recorded', 'unemployed'): 273,
+        (3, 'unemployed', 'deceased'): 102,
+        (3, 'unemployed', 'employed'): 1070,
+        (3, 'unemployed', 'inactive'): 877,
+        (3, 'unemployed', 'not_recorded'): 448,
+        (3, 'unemployed', 'unemployed'): 728,
+    },
 }
 # Known person: interviewed in wave 1, recorded deceased in waves 2-4, with a person_wave row in every wave.
 DECEASED_PID = 301052
 
 
-def legacy_state(observation: Observation) -> EmploymentState:
+def legacy_state(observation: Observation) -> str:
     """ADR 0005's precedence, with strict and discouraged unemployment summed and `*missing` as not recorded."""
     if not observation.evidence:
-        return EmploymentState.NO_EVIDENCE
+        return 'no_evidence'
     if observation.deceased:
-        return EmploymentState.DECEASED
+        return 'deceased'
     if observation.missing is not None or observation.state is None:
-        return EmploymentState.NOT_RECORDED
+        return 'not_recorded'
     return EMPLOYMENT[observation.state]
 
 
@@ -90,28 +318,23 @@ class ReaderTests(unittest.TestCase):
         self.assertIsInstance(build_trajectories(self.connection, self.concepts, distributions), TrajectoriesFacade)
 
     def test_legacy_employment_parity(self) -> None:
-        """Per-wave counts and adjacent transitions match `cohort_history` for wave-1 and wave-2 baselines."""
+        """Per-wave counts and adjacent transitions equal the legacy `cohort_history` figures for wave-1 and wave-2
+        baselines, which are fixed numbers."""
         for baseline in (1, 2):
-            with self.subTest(baseline=baseline), Dataset() as data:
-                history = cohort_history(data, baseline)
-                legacy = trajectories(history)
+            with self.subTest(baseline=baseline):
                 paths = self.reader.paths(self.plan('employment_status'), Cohort(baseline, None))
-                self.assertEqual(history.size, sum(paths.values()))
-                counts: Counter[tuple[int, EmploymentState]] = Counter()
-                transitions: Counter[tuple[int, EmploymentState, EmploymentState]] = Counter()
+                self.assertEqual(LEGACY_SIZE[baseline], sum(paths.values()))
+                counts: Counter[tuple[int, str]] = Counter()
+                transitions: Counter[tuple[int, str, str]] = Counter()
                 for observations, count in paths.items():
                     states = [legacy_state(observation) for observation in observations]
                     for wave, state in zip(WAVES, states, strict=True):
                         counts[(wave, state)] += count
                     for position in range(len(WAVES) - 1):
                         transitions[(WAVES[position], states[position], states[position + 1])] += count
-                for snapshot in history.snapshots:
-                    expected = {state: snapshot.count(state) for state in EmploymentState}
-                    self.assertEqual(expected, {state: counts[(snapshot.wave, state)] for state in EmploymentState})
-                self.assertEqual(
-                    {(link.from_wave, link.source, link.target): link.count for link in legacy.transitions},
-                    dict(+transitions),
-                )
+                for wave, expected in LEGACY_COUNTS[baseline].items():
+                    self.assertEqual(expected, {state: counts[(wave, state)] for state in STATES}, wave)
+                self.assertEqual(LEGACY_TRANSITIONS[baseline], dict(+transitions))
 
     def test_household_concepts_are_read_for_the_person_wave_household(self) -> None:
         row = self.connection.execute(
