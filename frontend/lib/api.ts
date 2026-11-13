@@ -12,6 +12,14 @@ export const moduleSchema = z.enum([
   "household_questionnaire",
   "link",
 ]);
+// Why a concept value is missing; in the order the backend defines them.
+export const missingReasonSchema = z.enum([
+  "not_collected",
+  "no_record",
+  "missing_code",
+  "out_of_range",
+  "unmapped",
+]);
 export const domainSchema = z.enum([
   "education",
   "family",

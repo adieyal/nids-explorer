@@ -1,0 +1,60 @@
+.heading {
+  max-width: 720px;
+  margin-bottom: 28px;
+}
+.heading p {
+  color: var(--muted);
+}
+.table {
+  width: 100%;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+.table caption {
+  text-align: left;
+  color: var(--muted);
+  padding-bottom: 8px;
+}
+/* Row headers read as body text, not as the global column-header style. */
+.table tbody th {
+  background: transparent;
+  text-transform: none;
+  letter-spacing: normal;
+  font-size: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  border-top: 1px solid var(--line);
+  vertical-align: top;
+  white-space: normal;
+}
+.key {
+  display: block;
+  font-weight: 400;
+  font-size: 0.82rem;
+  color: var(--muted);
+}
+.unit {
+  color: var(--muted);
+}
+.waves {
+  display: inline-flex;
+  gap: 4px;
+}
+.collected,
+.absent {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  font-size: 0.8rem;
+}
+.collected {
+  background: var(--accent);
+  color: var(--surface);
+}
+.absent {
+  border: 1px dashed var(--line);
+  color: var(--muted);
+}
