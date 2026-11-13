@@ -1,0 +1,39 @@
+/* Design tokens shared by globals.css and CSS Modules. Values only: no selectors
+   other than :root belong here. */
+:root {
+  /* Colour */
+  --bg: #f6f7f2;
+  --surface: #fff;
+  --ink: #182b27;
+  --muted: #596963;
+  --line: #dce3dd;
+  --line-strong: #b8c5bd;
+  --accent: #17634f;
+  --accent-strong: #104b3c;
+  --wash: #eaf1eb;
+  --soft: #f0f3ee;
+  --focus: #b16e19;
+  --danger: #8c362c;
+  --shadow: #182b2720;
+
+  /* Shape */
+  --radius: 10px;
+  --radius-control: 6px;
+
+  /* Spacing */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+
+  /* Type */
+  --font-body: Explorer, "Trebuchet MS", sans-serif;
+  --font-display: Georgia, "Times New Roman", serif;
+  --text-xs: 0.7rem;
+  --text-sm: 0.78rem;
+  --text-md: 0.86rem;
+  --text-lg: 1rem;
+  --text-xl: 1.6rem;
+}

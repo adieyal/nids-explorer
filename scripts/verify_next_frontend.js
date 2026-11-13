@@ -171,7 +171,7 @@ async (page) => {
   await page.goBack();
   await storyWave(3);
   assert(
-    (await page.locator(".lookup-hint").innerText()).includes("wave 3"),
+    (await page.locator("#lookup-hint").textContent()).includes("wave 3"),
     "Lookup must follow the current local wave",
   );
   assert(
@@ -381,7 +381,7 @@ async (page) => {
     await activated;
     await ready();
     await page.waitForFunction(
-      () => document.querySelector(".saved-scope form select")?.value !== "",
+      () => document.querySelector("select[name=cohort_id]")?.value !== "",
     );
     await page.reload();
     await ready();
@@ -401,7 +401,7 @@ async (page) => {
       .selectOption("");
     await cleared;
     await page.waitForFunction(
-      () => document.querySelector(".saved-scope form select")?.value === "",
+      () => document.querySelector("select[name=cohort_id]")?.value === "",
     );
     await ready();
     checks.push("saved cohort activation, cookie persistence and clear");

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import { Shell } from "@/components/explorer";
+import { Shell } from "@/features/shell";
+import "@/styles/tokens.css";
 import "./globals.css";
 export const metadata: Metadata = {
   title: "NIDS · Data explorer",

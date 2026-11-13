@@ -1,0 +1,90 @@
+.lookup {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+}
+.kind,
+.input {
+  min-height: 34px;
+  padding: 5px 8px;
+  font-size: var(--text-sm);
+}
+.kind {
+  width: 118px;
+  flex-shrink: 0;
+}
+.field {
+  position: relative;
+  flex: 1 1 150px;
+  min-width: 0;
+}
+.input {
+  width: 100%;
+}
+.submit {
+  min-height: 34px;
+  padding: 5px 12px;
+  font-size: var(--text-sm);
+}
+.options {
+  list-style: none;
+  margin: 0;
+  padding: var(--space-1);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 5px 18px var(--shadow);
+  border-radius: var(--radius-control);
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  left: 0;
+  min-width: 300px;
+  max-width: calc(100vw - var(--space-6));
+  z-index: 40;
+}
+.option {
+  display: block;
+  text-align: left;
+  background: var(--surface);
+  border: 0;
+  color: var(--ink);
+  width: 100%;
+  min-height: 0;
+  white-space: normal;
+  padding: var(--space-2);
+  font-weight: 400;
+}
+.option strong {
+  font-weight: 650;
+}
+.option small {
+  display: block;
+  color: var(--muted);
+}
+.option:hover,
+[aria-selected="true"] > .option {
+  background: var(--wash);
+  color: var(--ink);
+}
+.status {
+  position: absolute;
+  top: calc(100% + var(--space-1));
+  right: 0;
+  z-index: 40;
+  max-width: 320px;
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-control);
+  box-shadow: 0 5px 18px var(--shadow);
+  font-size: var(--text-sm);
+}
+@media (max-width: 650px) {
+  .kind {
+    width: 96px;
+  }
+  .options {
+    min-width: 230px;
+  }
+}

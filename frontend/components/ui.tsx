@@ -15,10 +15,8 @@ import {
   type Meta,
   type View,
 } from "@/lib/api";
-export const number = (value: number | null | undefined) =>
-  value == null
-    ? "Not recorded"
-    : value.toLocaleString("en-ZA", { maximumFractionDigits: 0 });
+import { number } from "@/ui/format";
+export { number };
 export const money = (value: number | null) =>
   value === null ? "Not recorded" : "R" + number(value);
 export function SearchInput({
