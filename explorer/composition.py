@@ -9,8 +9,11 @@ import duckdb
 
 from explorer.data import DATABASE
 from explorer.modules.concepts import ConceptDefinitionError, ConceptsFacade
+from explorer.modules.distributions import DistributionsFacade
+from explorer.modules.domains import DomainsFacade
 from explorer.persistence.duckdb.concepts.values import DuckDbConceptValues
 from explorer.persistence.duckdb.concepts.variable_catalogue import DuckDbVariableCatalogue
+from explorer.persistence.duckdb.distributions.counts import DuckDbValueCounts
 from explorer.persistence.files.concepts import TomlConceptRepository
 
 CONCEPTS_FILE = Path(__file__).with_name('concepts.toml')
@@ -28,6 +31,11 @@ def build_concepts(connection: duckdb.DuckDBPyConnection, concepts_file: Path = 
         catalogue=DuckDbVariableCatalogue(connection),
         values=DuckDbConceptValues(connection),
     )
+
+
+def build_domains(connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade) -> DomainsFacade:
+    distributions = DistributionsFacade.from_ports(counts=DuckDbValueCounts(connection))
+    return DomainsFacade.from_ports(concepts=concepts, distributions=distributions)
 
 
 def check_concepts(concepts: ConceptsFacade) -> None:
