@@ -1,34 +1,21 @@
-"use client";
 import Link from "next/link";
-import { useRouter, useSearchParams } from "next/navigation";
 import { ConceptCard, DomainEditor } from "@/features/domains";
 import { selectionQuery, type FilterConcept } from "@/features/filters";
 import { domainSchema, href, type View } from "@/lib/api";
-import { ExplorerPage } from "./explorer";
-import { Heading, number, SourceFields } from "./ui";
-// The person route's client part. `concepts` come from the server-side
-// catalogue, for the domain editor's concept picker.
-export function PersonView({ concepts }: { concepts: FilterConcept[] }) {
-  return (
-    <ExplorerPage page="person">
-      {(view, refresh) => (
-        <PersonProfile view={view} concepts={concepts} refresh={refresh} />
-      )}
-    </ExplorerPage>
-  );
-}
-function PersonProfile({
+import { Heading, number, QueryLink, SourceFields } from "./ui";
+// The person page, rendered on the server; the domain editor and the source
+// field search are its client leaves. `params` is the page URL's query and
+// `concepts` the curated concepts, for the domain editor's concept picker.
+export function PersonProfile({
   view,
   concepts,
-  refresh,
+  params,
 }: {
   view: View<"person">;
   concepts: FilterConcept[];
-  refresh: () => void;
+  params: URLSearchParams;
 }) {
   const { data, meta } = view,
-    router = useRouter(),
-    params = new URLSearchParams(useSearchParams()),
     base = selectionQuery(data.filters.wave, params),
     cohort = data.navigation_context,
     path = `/people/${data.pid}`,
@@ -53,7 +40,6 @@ function PersonProfile({
       <div className="breadcrumbs">
         {data.from_household && (
           <Link
-            prefetch={false}
             href={href(
               `/households/${data.from_wave}/${data.from_household}`,
               base,
@@ -65,7 +51,6 @@ function PersonProfile({
         )}
         {cohort.cohort_wave && (
           <Link
-            prefetch={false}
             href={href(
               "/cohort",
               selectionQuery(Number(cohort.cohort_wave), params),
@@ -79,7 +64,7 @@ function PersonProfile({
           </Link>
         )}
         {!data.from_household && !cohort.cohort_wave && (
-          <Link prefetch={false} href={href("/", base)}>
+          <Link href={href("/", base)}>
             Back to overview
           </Link>
         )}
@@ -89,7 +74,6 @@ function PersonProfile({
         title={`Person ${data.pid}`}
         action={
           <Link
-            prefetch={false}
             className="button secondary"
             href={href(`${path}/households`, params, {
               module: null,
@@ -106,13 +90,9 @@ function PersonProfile({
       </Heading>
       <div className="timeline" aria-label="Person across waves">
         {data.history.map((observation) => (
-          <Link
-            prefetch={false}
+          <QueryLink
             key={observation.wave}
-            href={href(path, params, {
-              wave: observation.wave,
-              roster_hhid: null,
-            })}
+            changes={{ wave: observation.wave, roster_hhid: null }}
             className={`wave-card ${observation.wave === data.filters.wave ? "selected" : ""}`}
             aria-current={
               observation.wave === data.filters.wave ? "true" : undefined
@@ -134,7 +114,7 @@ function PersonProfile({
                 ? `Household ${observation.person.hhid}`
                 : "No link-file household"}
             </small>
-          </Link>
+          </QueryLink>
         ))}
       </div>
       {data.current.person ? (
@@ -153,14 +133,14 @@ function PersonProfile({
       <section id="domains">
         <nav className="domain-nav" aria-label="Indicator domains">
           {data.domain_tabs.map((tab) => (
-            <Link
-              prefetch={false}
+            <QueryLink
               key={tab.id}
               aria-current={tab.id === data.selected_domain ? "page" : undefined}
-              href={href(path, params, { domain: tab.id }) + "#domains"}
+              changes={{ domain: tab.id }}
+              hash="#domains"
             >
               {tab.name}
-            </Link>
+            </QueryLink>
           ))}
         </nav>
         <div className="section-heading">
@@ -174,12 +154,6 @@ function PersonProfile({
           selected={domain}
           titles={titles}
           concepts={concepts}
-          onRefresh={refresh}
-          onSelect={(id) =>
-            router.push(href(path, params, { domain: id }) + "#domains", {
-              scroll: false,
-            })
-          }
         />
         <p className="comparison-note">
           {meta.active_cohort
@@ -192,7 +166,6 @@ function PersonProfile({
               {" "}
               Household context ({data.context_source}):{" "}
               <Link
-                prefetch={false}
                 href={href(
                   `/households/${data.filters.wave}/${data.context_hhid}`,
                   base,
@@ -222,7 +195,6 @@ function PersonProfile({
                 {String(label)}:{" "}
                 {parent.pid && parent.indexed ? (
                   <Link
-                    prefetch={false}
                     href={href(`/people/${parent.pid}`, params)}
                   >
                     {parent.pid}
@@ -240,7 +212,6 @@ function PersonProfile({
         <div className="membership-cards">
           {data.memberships.map(([wave, hhid, residency, relationship]) => (
             <Link
-              prefetch={false}
               key={`${wave}-${hhid}`}
               className="membership-card"
               href={href(`/households/${wave}/${hhid}`, base, { wave })}

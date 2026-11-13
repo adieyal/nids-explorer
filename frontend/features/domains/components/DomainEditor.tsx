@@ -1,11 +1,13 @@
 "use client";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useId, useState, useTransition, type FormEvent } from "react";
 import {
   ConceptPicker,
   type FilterConcept,
   type PickedConcept,
 } from "@/features/filters";
-import type { DomainEntry } from "@/lib/api";
+import { useNavigate } from "@/features/shell";
+import { href, type DomainEntry } from "@/lib/api";
 import {
   createDomain,
   deleteDomain,
@@ -20,17 +22,19 @@ import styles from "./Domains.module.css";
 type Picked = Pick<PickedConcept, "key" | "title">;
 
 // Runs one Server Action at a time and keeps the API's objection to show.
+// The actions revalidate the person route, so the page re-renders with the
+// change; `onDone` only follows up, such as selecting a new domain.
 function useAction() {
   const [pending, start] = useTransition(),
     [error, setError] = useState("");
   function run<R extends DomainResult | DeleteResult>(
     action: () => Promise<R>,
-    onDone: (result: Extract<R, { ok: true }>) => void,
+    onDone?: (result: Extract<R, { ok: true }>) => void,
   ) {
     setError("");
     start(async () => {
       const result = await action();
-      if (result.ok) onDone(result as Extract<R, { ok: true }>);
+      if (result.ok) onDone?.(result as Extract<R, { ok: true }>);
       else setError(result.error);
     });
   }
@@ -47,22 +51,26 @@ function Problem({ error }: { error: string }) {
 
 // The person page's "Edit domains" panel, for the selected domain plus a form
 // for a new one. `titles` names the selected domain's concepts by key.
-// `onSelect` shows another domain (null: the default); `onRefresh` reloads the
-// page data after the selected domain changes.
 export function DomainEditor({
   selected,
   titles,
   concepts,
-  onSelect,
-  onRefresh,
 }: {
   selected: DomainEntry;
   titles: Record<string, string>;
   concepts: FilterConcept[];
-  onSelect: (id: string | null) => void;
-  onRefresh: () => void;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(false),
+    navigate = useNavigate(),
+    pathname = usePathname(),
+    search = useSearchParams(),
+    // Shows another domain (null: the default) at the domain tabs.
+    onSelect = (id: string | null) =>
+      navigate(
+        href(pathname, new URLSearchParams(search), { domain: id }) +
+          "#domains",
+        { scroll: false },
+      );
   return (
     <div className={styles.editor}>
       <button
@@ -82,7 +90,6 @@ export function DomainEditor({
             titles={titles}
             concepts={concepts}
             onSelect={onSelect}
-            onRefresh={onRefresh}
           />
           <NewDomain concepts={concepts} onSelect={onSelect} />
         </section>
@@ -96,20 +103,18 @@ function SelectedDomain({
   titles,
   concepts,
   onSelect,
-  onRefresh,
 }: {
   domain: DomainEntry;
   titles: Record<string, string>;
   concepts: FilterConcept[];
   onSelect: (id: string | null) => void;
-  onRefresh: () => void;
 }) {
   const { pending, error, run } = useAction(),
     [name, setName] = useState(domain.name),
     [picking, setPicking] = useState(false),
     [confirming, setConfirming] = useState(false);
   const change = (next: string[]) =>
-    run(() => setDomainConcepts(domain.id, next), onRefresh);
+    run(() => setDomainConcepts(domain.id, next));
   function move(index: number, by: -1 | 1) {
     const next = [...domain.concepts];
     [next[index], next[index + by]] = [next[index + by], next[index]];
@@ -117,7 +122,7 @@ function SelectedDomain({
   }
   function rename(event: FormEvent) {
     event.preventDefault();
-    run(() => renameDomain(domain.id, name), onRefresh);
+    run(() => renameDomain(domain.id, name));
   }
   return (
     <div className={styles.block}>
