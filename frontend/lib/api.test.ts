@@ -1,0 +1,48 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { jsonRequest, pageSchema, RequestError } from "./api";
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe("jsonRequest", () => {
+  it("reads the message and issues of a 400, including a null concept", async () => {
+    const body = {
+      error: { status: 400, message: "Invalid filters." },
+      issues: [
+        { concept: "age", message: "The minimum is above the maximum." },
+        { concept: null, message: "filter 'x': expected '<concept>:<condition>'" },
+      ],
+    };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(JSON.stringify(body), { status: 400 })),
+    );
+    const error = await jsonRequest("/api/").catch((caught: unknown) => caught);
+    expect(error).toBeInstanceOf(RequestError);
+    expect((error as RequestError).message).toBe("Invalid filters.");
+    expect((error as RequestError).issues).toEqual(body.issues);
+  });
+
+  it("has no issues for an error without them", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(
+        async () =>
+          new Response(
+            JSON.stringify({ error: { status: 404, message: "Not found." } }),
+            { status: 404 },
+          ),
+      ),
+    );
+    const error = await jsonRequest("/api/").catch((caught: unknown) => caught);
+    expect((error as RequestError).issues).toEqual([]);
+  });
+});
+
+describe("page schema", () => {
+  it("requires the predicate on the overview", () => {
+    expect(
+      pageSchema.safeParse({ page: "overview", meta: {}, data: {} }).error
+        ?.message,
+    ).toContain("predicate");
+  });
+});

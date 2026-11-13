@@ -15,8 +15,8 @@ from typing import assert_never
 from .predicates import And, FixedWave, InRange, InStates, IsMissing, ViewWave, WaveRef
 
 KEY = re.compile(r'[a-z][a-z0-9_]*')
-NUMBER = re.compile(r'-?\d+(\.\d+)?')
-WAVE = re.compile(r'\d+')
+NUMBER = re.compile(r'-?\d+(\.\d+)?', re.ASCII)
+WAVE = re.compile(r'\d+', re.ASCII)
 
 
 class FilterSyntaxError(ValueError):

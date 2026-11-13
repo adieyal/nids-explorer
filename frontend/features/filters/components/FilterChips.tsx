@@ -112,7 +112,7 @@ export function FilterChips({
 
   const shown = new Set(chips.flatMap((chip) => chip.filter?.concept ?? [])),
     unplaced = [...issues, ...warnings].filter(
-      (issue) => !shown.has(issue.concept),
+      (issue) => issue.concept === null || !shown.has(issue.concept),
     );
   const editor = (index: number, key: string, chip: Chip | undefined) => {
     const concept = byKey.get(key);

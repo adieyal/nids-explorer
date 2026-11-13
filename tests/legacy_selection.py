@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import atexit
 from collections.abc import Iterable
 
 from explorer.composition import build_concepts, build_rules, connect
 from explorer.data import Dataset, Filters
 
 _SURVEY = connect()
+atexit.register(_SURVEY.close)  # the connection lives as long as the test process
 RULES = build_rules(_SURVEY, build_concepts(_SURVEY))
 
 

@@ -32,17 +32,6 @@ export function selectionQuery(wave: number, search: URLSearchParams) {
   return query;
 }
 
-// `search` with its filters replaced by `filters`, back on the first page.
-export function withFilters(
-  search: URLSearchParams,
-  filters: readonly string[],
-) {
-  const query = new URLSearchParams(search);
-  query.delete(FILTER);
-  query.delete("page");
-  for (const text of filters) query.append(FILTER, text);
-  return query;
-}
 
 // `search` holding exactly `filters` as its filters, legacy parameters
 // removed; the page is kept because the selection is the same.
@@ -56,9 +45,18 @@ export function canonicalQuery(
   return query;
 }
 
-// `search` with no filters at all, back on the first page.
-export function withoutFilters(search: URLSearchParams) {
-  const query = canonicalQuery(search, []);
+// `search` with its filters replaced by `filters` (legacy parameters removed),
+// back on the first page.
+export function withFilters(
+  search: URLSearchParams,
+  filters: readonly string[],
+) {
+  const query = canonicalQuery(search, filters);
   query.delete("page");
   return query;
+}
+
+// `search` with no filters at all, back on the first page.
+export function withoutFilters(search: URLSearchParams) {
+  return withFilters(search, []);
 }

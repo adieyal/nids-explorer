@@ -2,7 +2,6 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  filterQuery,
   href,
   type Filters,
   type State,
@@ -29,12 +28,15 @@ export default function TrajectoryChart({
   data,
   labels,
   filters,
+  params,
   followWave,
   selectedState,
 }: {
   data: Trajectories;
   labels: Record<State, string>;
   filters: Filters;
+  // The selection's `wave` and `f=` filters, carried to the person page.
+  params: URLSearchParams;
   followWave: number;
   selectedState: State | null;
 }) {
@@ -361,7 +363,7 @@ export default function TrajectoryChart({
         <div>
           <Link
             prefetch={false}
-            href={href(`/people/${selectedPerson.pid}`, filterQuery(filters), {
+            href={href(`/people/${selectedPerson.pid}`, params, {
               cohort_wave: filters.wave,
               wave: followWave,
               cohort_follow: followWave,

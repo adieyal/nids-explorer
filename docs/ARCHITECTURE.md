@@ -64,8 +64,8 @@ A module is created with its first real operation, never as empty scaffolding. N
 | `domains` | Domain definitions as lists of concept keys; later user domains | User domains in sqlite from phase 2 | Phase 1 |
 | `distributions` | Distribution and sample position of a concept over a population; overview charts and crosstabs from phase 2 | — | Phase 1 |
 | `survey` | Variable dictionary, codebooks, coverage, source-field inspection, ID lookup | — | When `/variables`, lookup or source inspection is next touched |
-| `people` | Person history, people matching a selection, exports | — | Phase 2 |
-| `rules` | Predicate AST, filter syntax, validation against concepts, three-valued reference evaluation; later text syntax, temporal and relational rules | — | Phase 2 (domain created) |
+| `people` | Person history, listing and exports over a selection | — | Phase 2 |
+| `rules` | Predicate AST, filter syntax, validation against concepts, three-valued reference evaluation, selecting people for a predicate (`matching_people`); later text syntax, temporal and relational rules | — | Phase 2 (domain created) |
 | `cohorts` | Saved cohort definitions and snapshots, set algebra, active cohort | Saved cohorts (sqlite) | Phase 4 (existing `saved.py` until then) |
 | `trajectories` | A cohort followed across waves; states and transitions per concept | — | Phase 3 |
 | `households` | Snapshots, membership, continuity, a person's households across waves, family graphs | — | Phase 3 (household page work) |

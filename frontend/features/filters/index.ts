@@ -1,3 +1,3 @@
 export { FilterChips } from "./components/FilterChips";
 export { filterConcepts, type FilterConcept } from "./labels";
-export { selectionQuery } from "./params";
+export { selectionQuery, withFilters } from "./params";

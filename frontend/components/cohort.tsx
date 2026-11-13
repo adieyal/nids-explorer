@@ -88,6 +88,7 @@ export default function Cohort({
             data={data.trajectory_data}
             labels={data.state_labels}
             filters={filters}
+            params={params}
             followWave={data.follow_wave}
             selectedState={data.selected_state}
           />

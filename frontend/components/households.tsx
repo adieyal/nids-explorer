@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
+import { selectionQuery } from "@/features/filters";
 import {
-  filterQuery,
   href,
   waveSchema,
   type View,
@@ -36,7 +36,8 @@ const reservedHeight = (
 export function HouseholdStory({ view }: { view: View<"person_households"> }) {
   const { data } = view,
     search = useSearchParams(),
-    params = new URLSearchParams(search);
+    params = new URLSearchParams(search),
+    base = selectionQuery(data.filters.wave, params);
   const parsedWave = waveSchema.safeParse(
     Number(params.get("wave") ?? data.filters.wave),
   );
@@ -327,7 +328,7 @@ export function HouseholdStory({ view }: { view: View<"person_households"> }) {
                           prefetch={false}
                           href={href(
                             `/people/${node.pid}`,
-                            filterQuery(data.filters),
+                            base,
                             {
                               ...data.navigation_context,
                               wave:
@@ -434,7 +435,7 @@ export function HouseholdStory({ view }: { view: View<"person_households"> }) {
                       .filter((node) => node.indexed)
                       .map((node) => [
                         String(node.pid),
-                        href(`/people/${node.pid}`, filterQuery(data.filters), {
+                        href(`/people/${node.pid}`, base, {
                           ...data.navigation_context,
                           wave: snapshot.wave,
                           from_household: snapshot.hhid,
@@ -471,7 +472,8 @@ export function HouseholdStory({ view }: { view: View<"person_households"> }) {
 export function Household({ view }: { view: View<"household"> }) {
   const { data, meta } = view,
     { filters, wave, hhid } = data,
-    params = filterQuery(filters),
+    search = useSearchParams(),
+    params = selectionQuery(filters.wave, new URLSearchParams(search)),
     personContext = {
       from_household: hhid,
       from_wave: wave,

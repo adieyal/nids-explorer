@@ -58,9 +58,10 @@ export const filtersSchema = z.object({
   income_min: nullableNumber,
   income_max: nullableNumber,
 });
-// A problem with one filter, named by its concept key.
+// A problem with one filter, named by its concept key; null when the filter
+// is too malformed to name one.
 export const issueSchema = z.object({
-  concept: z.string(),
+  concept: z.string().nullable(),
   message: z.string(),
 });
 export type Issue = z.infer<typeof issueSchema>;
@@ -220,9 +221,10 @@ const chartSchema = z.object({
     z.object({
       label: z.string(),
       count: z.number(),
-      changes: z
-        .record(z.string(), z.union([z.string(), z.number(), z.null()]))
-        .nullable(),
+      // The complete `f=` list of the bar's drill-down.
+      filters: z.array(z.string()),
+      // The legacy drill-down; the backend always sends null.
+      changes: z.null(),
     }),
   ),
 });
@@ -298,8 +300,7 @@ export const pageSchema = z.discriminatedUnion("page", [
     meta: metaSchema,
     data: z.object({
       ...base,
-      // Optional until the backend applies `f=` filters.
-      predicate: predicateSchema.optional(),
+      predicate: predicateSchema,
       sort: z.enum(["pid", "age", "income"]),
       summary: z.object({
         total: z.number(),
@@ -416,6 +417,7 @@ export const pageSchema = z.discriminatedUnion("page", [
       selected_state: stateSchema.nullable(),
       state_labels: z.record(stateSchema, z.string()),
       conditions: z.array(z.string()),
+      predicate: predicateSchema,
       records: z.array(cohortObservationSchema),
       record_count: z.number(),
       page: z.number(),

@@ -1,12 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { filterQuery, href, type View } from "@/lib/api";
+import { selectionQuery } from "@/features/filters";
+import { href, type View } from "@/lib/api";
 import { Heading, number, SourceFields } from "./ui";
 export default function PersonProfile({ view }: { view: View<"person"> }) {
   const { data, meta } = view,
     params = new URLSearchParams(useSearchParams()),
-    base = filterQuery(data.filters),
+    base = selectionQuery(data.filters.wave, params),
+    cohort = data.navigation_context,
     path = `/people/${data.pid}`;
   return (
     <>
@@ -23,12 +25,22 @@ export default function PersonProfile({ view }: { view: View<"person"> }) {
             Back to household {data.from_household} (wave {data.from_wave})
           </Link>
         )}
-        {data.cohort_back && (
-          <Link prefetch={false} href={data.cohort_back}>
+        {cohort.cohort_wave && (
+          <Link
+            prefetch={false}
+            href={href(
+              "/cohort",
+              selectionQuery(Number(cohort.cohort_wave), params),
+              {
+                follow_wave: cohort.cohort_follow,
+                state: cohort.cohort_state,
+              },
+            )}
+          >
             Back to cohort
           </Link>
         )}
-        {!data.from_household && !data.cohort_back && (
+        {!data.from_household && !cohort.cohort_wave && (
           <Link prefetch={false} href={href("/", base)}>
             Back to overview
           </Link>

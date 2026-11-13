@@ -4,6 +4,7 @@ import { useSearchParams } from "next/navigation";
 import {
   FilterChips,
   selectionQuery,
+  withFilters,
   type FilterConcept,
 } from "@/features/filters";
 import { ShellSidebar } from "@/features/shell";
@@ -136,7 +137,7 @@ function Overview({
                 prefetch={false}
                 className="bar-row"
                 key={`${bar.label}-${index}`}
-                href={href("/", params, { ...bar.changes, page: null })}
+                href={href("/", withFilters(search, bar.filters))}
               >
                 <span>{bar.label}</span>
                 <span className="bar-track">

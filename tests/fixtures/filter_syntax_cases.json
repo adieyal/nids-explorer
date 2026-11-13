@@ -133,6 +133,8 @@
     { "text": "age:13..<", "fragment": "13..<" },
     { "text": "age:abc..19", "fragment": "abc" },
     { "text": "age:13..1e3", "fragment": "1e3" },
+    { "text": "age:١٣..١٩", "fragment": "١٣" },
+    { "text": "age:13..19@٢", "fragment": "٢" },
     { "text": "age:+13..19", "fragment": "+13" },
     { "text": "age:.5..19", "fragment": ".5" },
     { "text": "age:5...19", "fragment": ".19" },
