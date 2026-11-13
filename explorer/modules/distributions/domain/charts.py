@@ -2,6 +2,9 @@
 
 Counts are unweighted. Percentages are of the units whose value is observed; missing values are counted apart, by
 reason. Every bar and cell carries its drill-down: the current filters ANDed with its own condition(s).
+
+A comparison counts two selections on one axis, built from their merged counts (docs/design/phase4.md §5): a bucket
+covers both sides' values and a state either side holds has a bar, so side A may gain empty bars.
 """
 
 from __future__ import annotations
@@ -86,6 +89,47 @@ class Crosstab:
     column_totals: tuple[int, ...]
     total: int
     missing: int
+
+
+@dataclass(frozen=True)
+class SideCounts:
+    """Side B of a compared distribution, one count and percentage per bar of side A; `median` is None for a
+    category."""
+
+    total: int
+    counts: tuple[int, ...]
+    percents: tuple[float | None, ...]
+    missing: Mapping[MissingReason, int]
+    median: float | None
+
+
+@dataclass(frozen=True)
+class Comparison:
+    a: Distribution
+    b: SideCounts
+
+
+@dataclass(frozen=True)
+class SideCell:
+    count: int
+    row_percent: float | None
+
+
+@dataclass(frozen=True)
+class CrosstabSide:
+    """Side B of a compared crosstab, aligned to side A's rows and columns."""
+
+    total: int
+    cells: tuple[tuple[SideCell, ...], ...]
+    row_totals: tuple[int, ...]
+    column_totals: tuple[int, ...]
+    missing: int
+
+
+@dataclass(frozen=True)
+class CrosstabComparison:
+    a: Crosstab
+    b: CrosstabSide
 
 
 @dataclass(frozen=True)
@@ -212,24 +256,31 @@ def drill(current: And | None, *conditions: Condition) -> And:
 def distribution(concept: Concept, unit: Entity, counts: Mapping[Reading, int], current: And | None) -> Distribution:
     """`counts` holds how many units read each value of the concept. A state nobody holds has no bar; every bucket
     has one."""
-    values = _observed(concept, counts)
-    categories = axis(concept, values)
-    tally = [0] * len(categories.categories)
-    for reading, count in counts.items():
-        if reading.missing is None:
-            tally[categories.position(reading)] += count
-    total = sum(tally)
-    bars = tuple(
-        Bar(
-            categories.categories[index],
-            tally[index],
-            _percent(tally[index], total),
-            drill(current, categories.categories[index].condition),
-        )
-        for index in _shown(categories, tally)
+    categories = axis(concept, _observed(concept, counts))
+    tally = _tally(categories, counts)
+    return _distribution(concept, unit, categories, tally, _shown(categories, tally), counts, current)
+
+
+def compare_distribution(
+    concept: Concept,
+    unit: Entity,
+    counts_a: Mapping[Reading, int],
+    counts_b: Mapping[Reading, int],
+    current: And | None,
+) -> Comparison:
+    """Both sides on the axis of their merged counts; a state has a bar if either side holds it."""
+    categories = axis(concept, _observed(concept, _merged(counts_a, counts_b)))
+    tally_a, tally_b = _tally(categories, counts_a), _tally(categories, counts_b)
+    shown = _shown(categories, [a + b for a, b in zip(tally_a, tally_b, strict=True)])
+    total = sum(tally_b)
+    side = SideCounts(
+        total,
+        tuple(tally_b[index] for index in shown),
+        tuple(_percent(tally_b[index], total) for index in shown),
+        _missing(counts_b),
+        _median(concept, counts_b),
     )
-    middle = None if concept.kind is Kind.CATEGORY else median(values)
-    return Distribution(concept, unit, total, bars, _missing(counts), middle)
+    return Comparison(_distribution(concept, unit, categories, tally_a, shown, counts_a, current), side)
 
 
 def crosstab(
@@ -238,13 +289,88 @@ def crosstab(
     """`counts` holds how many units read each pair of values, `concept`'s first. Each concept's buckets come from all
     the units observed in it, whether or not they are observed in the other. A state nobody observed in both holds
     has no row or column; every bucket has one."""
+    rows, columns = _cross_axes(concept, by, counts)
+    tally, missing = _cross_tally(rows, columns, counts)
+    shown_rows, shown_columns = _cross_shown(rows, columns, tally)
+    return _crosstab(unit, rows, columns, tally, missing, shown_rows, shown_columns, current)
+
+
+def compare_crosstab(
+    concept: Concept,
+    by: Concept,
+    unit: Entity,
+    counts_a: Mapping[tuple[Reading, Reading], int],
+    counts_b: Mapping[tuple[Reading, Reading], int],
+    current: And | None,
+) -> CrosstabComparison:
+    """Both sides on the rows and columns of their merged counts; a state has a row or column if either side
+    observed it in both concepts."""
+    rows, columns = _cross_axes(concept, by, _merged(counts_a, counts_b))
+    tally_a, missing_a = _cross_tally(rows, columns, counts_a)
+    tally_b, missing_b = _cross_tally(rows, columns, counts_b)
+    merged = [
+        [a + b for a, b in zip(line_a, line_b, strict=True)] for line_a, line_b in zip(tally_a, tally_b, strict=True)
+    ]
+    shown_rows, shown_columns = _cross_shown(rows, columns, merged)
+    row_totals = tuple(sum(tally_b[row]) for row in shown_rows)
+    side = CrosstabSide(
+        sum(row_totals),
+        tuple(
+            tuple(SideCell(tally_b[row][column], _percent(tally_b[row][column], total)) for column in shown_columns)
+            for row, total in zip(shown_rows, row_totals, strict=True)
+        ),
+        row_totals,
+        tuple(sum(tally_b[row][column] for row in shown_rows) for column in shown_columns),
+        missing_b,
+    )
+    a = _crosstab(unit, rows, columns, tally_a, missing_a, shown_rows, shown_columns, current)
+    return CrosstabComparison(a, side)
+
+
+def _distribution(
+    concept: Concept,
+    unit: Entity,
+    categories: Axis,
+    tally: list[int],
+    shown: list[int],
+    counts: Mapping[Reading, int],
+    current: And | None,
+) -> Distribution:
+    total = sum(tally)
+    bars = tuple(
+        Bar(
+            categories.categories[index],
+            tally[index],
+            _percent(tally[index], total),
+            drill(current, categories.categories[index].condition),
+        )
+        for index in shown
+    )
+    return Distribution(concept, unit, total, bars, _missing(counts), _median(concept, counts))
+
+
+def _tally(categories: Axis, counts: Mapping[Reading, int]) -> list[int]:
+    """The observed units per category of `categories`."""
+    tally = [0] * len(categories.categories)
+    for reading, count in counts.items():
+        if reading.missing is None:
+            tally[categories.position(reading)] += count
+    return tally
+
+
+def _cross_axes(concept: Concept, by: Concept, counts: Mapping[tuple[Reading, Reading], int]) -> tuple[Axis, Axis]:
     firsts: dict[Reading, int] = {}
     seconds: dict[Reading, int] = {}
     for (first, second), count in counts.items():
         firsts[first] = firsts.get(first, 0) + count
         seconds[second] = seconds.get(second, 0) + count
-    rows = axis(concept, _observed(concept, firsts))
-    columns = axis(by, _observed(by, seconds))
+    return axis(concept, _observed(concept, firsts)), axis(by, _observed(by, seconds))
+
+
+def _cross_tally(
+    rows: Axis, columns: Axis, counts: Mapping[tuple[Reading, Reading], int]
+) -> tuple[list[list[int]], int]:
+    """The units observed in both concepts per cell, and the number missing either value."""
     tally = [[0] * len(columns.categories) for _ in rows.categories]
     missing = 0
     for (row, column), count in counts.items():
@@ -252,8 +378,25 @@ def crosstab(
             missing += count
             continue
         tally[rows.position(row)][columns.position(column)] += count
+    return tally, missing
+
+
+def _cross_shown(rows: Axis, columns: Axis, tally: list[list[int]]) -> tuple[list[int], list[int]]:
     shown_rows = _shown(rows, [sum(line) for line in tally])
     shown_columns = _shown(columns, [sum(line[index] for line in tally) for index in range(len(columns.categories))])
+    return shown_rows, shown_columns
+
+
+def _crosstab(
+    unit: Entity,
+    rows: Axis,
+    columns: Axis,
+    tally: list[list[int]],
+    missing: int,
+    shown_rows: list[int],
+    shown_columns: list[int],
+    current: And | None,
+) -> Crosstab:
     row_totals = tuple(sum(tally[row]) for row in shown_rows)
     cells = tuple(
         tuple(
@@ -267,8 +410,8 @@ def crosstab(
         for row, row_total in zip(shown_rows, row_totals, strict=True)
     )
     return Crosstab(
-        concept,
-        by,
+        rows.concept,
+        columns.concept,
         unit,
         tuple(rows.categories[row] for row in shown_rows),
         tuple(columns.categories[column] for column in shown_columns),
@@ -296,6 +439,18 @@ def _observed(concept: Concept, readings: Mapping[Reading, int]) -> dict[float, 
         if reading.missing is None and reading.value is not None:
             found[reading.value] = found.get(reading.value, 0) + count
     return found
+
+
+def _merged[Key](first: Mapping[Key, int], second: Mapping[Key, int]) -> dict[Key, int]:
+    """Both sides' counts added up, which is what the shared axis is built from."""
+    merged = dict(first)
+    for key, count in second.items():
+        merged[key] = merged.get(key, 0) + count
+    return merged
+
+
+def _median(concept: Concept, counts: Mapping[Reading, int]) -> float | None:
+    return None if concept.kind is Kind.CATEGORY else median(_observed(concept, counts))
 
 
 def _missing(counts: Mapping[Reading, int]) -> dict[MissingReason, int]:

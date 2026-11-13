@@ -4,11 +4,13 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 import csv
+from dataclasses import dataclass
 import io
 from typing import Protocol
 
 from flask import Blueprint, Response, abort, jsonify, request
 
+from explorer.modules.cohorts import CohortRef
 from explorer.modules.concepts import ConceptNotFound
 from explorer.modules.rules import Issue
 from explorer.modules.trajectories import (
@@ -21,6 +23,8 @@ from explorer.modules.trajectories import (
     TrajectoryState,
     TransitionMatrix,
 )
+
+from .scope import ref_json
 
 PAGE_SIZE = 40
 DEFAULT_CONCEPT = 'employment_status'
@@ -46,8 +50,24 @@ class AppliedFilters(Protocol):
 type CohortResolver = Callable[[], tuple[Cohort, AppliedFilters]]
 
 
-def trajectories_blueprint(trajectories: TrajectoriesFacade, resolve_cohort: CohortResolver) -> Blueprint:
-    """`resolve_cohort` reads the request's cohort (the active saved cohort, else the baseline wave and filters)."""
+@dataclass(frozen=True)
+class Versus:
+    """Side B of a comparison (docs/design/phase4.md §5): the `vs` cohort followed from side A's baseline wave and
+    narrowed by the same filters, and both sides' cohorts; `a` is None for the entire dataset."""
+
+    cohort: Cohort
+    a: CohortRef | None
+    b: CohortRef
+
+
+type VersusResolver = Callable[[Cohort], Versus | None]
+
+
+def trajectories_blueprint(
+    trajectories: TrajectoriesFacade, resolve_cohort: CohortResolver, resolve_versus: VersusResolver
+) -> Blueprint:
+    """`resolve_cohort` reads the request's cohort (`cohort=`, else the baseline wave and filters); `resolve_versus`
+    reads side B for side A's cohort, None without `vs`."""
     blueprint = Blueprint('trajectories', __name__)
 
     def built() -> tuple[Cohort, AppliedFilters, Trajectory]:
@@ -57,20 +77,35 @@ def trajectories_blueprint(trajectories: TrajectoriesFacade, resolve_cohort: Coh
 
     @blueprint.get('/trajectories')
     def trajectory() -> Response:
-        _, applied, followed = built()
+        """With `vs`, side B follows on side A's states, bins and waves, in a `compare` block (§5.2)."""
+        key, binning = concept_parameter()
+        cohort, applied = resolve_cohort()
+        versus = resolve_versus(cohort)
+        if versus is None:
+            followed, other = trajectories.trajectory(key, cohort, binning), None
+        else:
+            followed, other = trajectories.compare(key, cohort, versus.cohort, binning)
         view = request.args.get('view', 'dots')
         if view not in VIEWS:
             abort(400, description=f'Choose a view: {", ".join(VIEWS)}.')
-        payload = header(followed, applied)
-        if view == 'dots':
-            payload['dots'] = {'paths': [[*path, count] for path, count in followed.paths.items()]}
-        elif view == 'matrix':
-            first = number_parameter('from', followed.baseline_wave if followed.baseline_wave < 4 else 3)
-            payload['matrix'] = matrix_block(trajectories.matrix(followed, first, number_parameter('to', first + 1)))
-        else:
-            payload['flows'] = [
-                [flow.from_wave, flow.source, flow.target, flow.count] for flow in trajectories.flows(followed)
-            ]
+
+        def sides(built: Trajectory) -> dict[str, object]:
+            """The fields that depend on the population, for `view`."""
+            if view == 'dots':
+                return {'dots': {'paths': [[*path, count] for path, count in built.paths.items()]}}
+            if view == 'matrix':
+                first = number_parameter('from', built.baseline_wave if built.baseline_wave < 4 else 3)
+                return {'matrix': matrix_block(trajectories.matrix(built, first, number_parameter('to', first + 1)))}
+            flows = trajectories.flows(built)
+            return {'flows': [[flow.from_wave, flow.source, flow.target, flow.count] for flow in flows]}
+
+        payload = {**header(followed, applied), **sides(followed)}
+        if versus is not None and other is not None:
+            payload['compare'] = {
+                'a': None if versus.a is None else ref_json(versus.a),
+                'b': ref_json(versus.b),
+                'b_side': {'size': other.size, 'waves': waves_json(other), **sides(other)},
+            }
         return jsonify(payload)
 
     @blueprint.get('/trajectories/people')
@@ -197,15 +232,19 @@ def header(followed: Trajectory, applied: AppliedFilters) -> dict[str, object]:
         'filters': list(applied.filters),
         'warnings': list(applied.warnings),
         'states': [state_json(state) for state in followed.space.states],
-        'waves': [
-            {
-                'wave': counts.wave,
-                'counts': list(counts.counts),
-                'missing': {reason.value: count for reason, count in counts.missing.items()},
-            }
-            for counts in followed.waves
-        ],
+        'waves': waves_json(followed),
     }
+
+
+def waves_json(followed: Trajectory) -> list[dict[str, object]]:
+    return [
+        {
+            'wave': counts.wave,
+            'counts': list(counts.counts),
+            'missing': {reason.value: count for reason, count in counts.missing.items()},
+        }
+        for counts in followed.waves
+    ]
 
 
 def matrix_block(found: TransitionMatrix) -> dict[str, object]:

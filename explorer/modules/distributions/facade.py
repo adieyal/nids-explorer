@@ -4,8 +4,15 @@ from explorer.modules.concepts import ValuePlan
 from explorer.modules.rules import And
 
 from .application.ports import ConceptPlans, ValueCounts
-from .application.use_cases import coverage, crosstab, distribution, sample_position
-from .domain.charts import Crosstab, Distribution
+from .application.use_cases import (
+    compare_crosstab,
+    compare_distribution,
+    coverage,
+    crosstab,
+    distribution,
+    sample_position,
+)
+from .domain.charts import Comparison, Crosstab, CrosstabComparison, Distribution
 from .domain.coverage import WaveCoverage
 from .domain.statistics import SamplePosition
 
@@ -37,3 +44,22 @@ class DistributionsFacade:
         """The concept's categories against `by`'s, as `distribution` counts them; raises `ConceptNotFound` if either
         concept does not exist."""
         return crosstab(self._concepts, self._counts, key, by, wave, persons, current)
+
+    def compare_distribution(
+        self, key: str, wave: int, persons_a: frozenset[int] | None, persons_b: frozenset[int], current: And | None
+    ) -> Comparison:
+        """`distribution` for side A (`persons_a`, everyone if None) and side B on one axis computed over both
+        (docs/design/phase4.md §5); raises `ConceptNotFound`."""
+        return compare_distribution(self._concepts, self._counts, key, wave, persons_a, persons_b, current)
+
+    def compare_crosstab(
+        self,
+        key: str,
+        by: str,
+        wave: int,
+        persons_a: frozenset[int] | None,
+        persons_b: frozenset[int],
+        current: And | None,
+    ) -> CrosstabComparison:
+        """`crosstab` for both sides on shared rows and columns; raises `ConceptNotFound`."""
+        return compare_crosstab(self._concepts, self._counts, key, by, wave, persons_a, persons_b, current)

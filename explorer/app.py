@@ -23,11 +23,11 @@ from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, Stor
                        PredicateData, WireIndicatorCard, CohortSummary, FamilySnapshot, RESIDENCY_VIEWS, concept_detail, domain_indicators, field_values, indicator_metadata, indicator_values,
                        story_snapshots, variable_id)
 from .layout import household_layout
-from .api import COHORT, cohort_routes, ref_json, scope, scope_errors, trajectories_blueprint, view_routes
+from .api import COHORT, VERSUS, Versus, cohort_routes, ref_json, scope, scope_errors, trajectories_blueprint, view_routes
 from .composition import STORE_PATH, build_cohorts, build_concepts, build_distributions, build_domains, build_households, build_rules, build_trajectories, build_views, check_concepts, connect
 from .modules.cohorts import CohortConflict, CohortKind, Definition, InvalidCohortRequest, ResolvedCohort
 from .modules.concepts import ConceptNotFound, Entity, Kind, Provenance
-from .modules.distributions import Category, Crosstab, Distribution
+from .modules.distributions import Category, Comparison, Crosstab, CrosstabSide, Distribution
 from .modules.rules import And, FilterSyntaxError, InRange, Issue, RulesFacade
 from .modules.trajectories import Cohort, Observation, PersonNotFound, TimelineRow
 
@@ -91,6 +91,19 @@ def distribution_json(chart: Distribution, rules: RulesFacade) -> dict[str, obje
                         'upper_inclusive':bounds.upper_inclusive,'count':bar.count,'percent':bar.percent,
                         'filters':rules.format_filters(bar.drill)})
     return {**payload,'buckets':buckets,'median':chart.median}
+
+def side_json(found: Comparison) -> dict[str, object]:
+    """Side B of a compared `/distribution` chart (docs/design/phase4.md §5.3), on side A's bars."""
+    side=found.b
+    payload: dict[str, object] = {'total':side.total,'counts':list(side.counts),'percents':list(side.percents),
+                                  'missing':{reason.value:count for reason,count in side.missing.items()}}
+    if found.a.concept.kind is not Kind.CATEGORY:
+        payload['median']=side.median
+    return payload
+
+def crosstab_side_json(side: CrosstabSide) -> dict[str, object]:
+    return {'total':side.total,'cells':[[{'count':cell.count,'row_percent':cell.row_percent} for cell in line] for line in side.cells],
+            'row_totals':list(side.row_totals),'column_totals':list(side.column_totals),'missing':side.missing}
 
 def crosstab_json(chart: Crosstab, rules: RulesFacade) -> dict[str, object]:
     """The `/distribution` payload for a concept split by another; `missing` counts units missing either value."""
@@ -156,6 +169,15 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     def members_of(active: ResolvedCohort | None) -> tuple[int, ...] | None:
         return tuple(sorted(active.members)) if active else None
 
+    def versus() -> ResolvedCohort | None:
+        """The comparison cohort, `vs=<id>`; read by comparable endpoints only, and never from the cookie."""
+        return scope(request,cohorts,compare=True).b if request.args.get(VERSUS) else None
+
+    def compare_json(other: ResolvedCohort, side: dict[str, object]) -> dict[str, object]:
+        """The compare envelope (docs/design/phase4.md §5.2); `a` is None for the entire dataset."""
+        active=active_cohort()
+        return {'a':ref_json(active.ref) if active else None,'b':ref_json(other.ref),'b_side':side}
+
     @app.before_request
     def check_legacy_cohort() -> None:
         if request.endpoint not in METADATA_ENDPOINTS and 'cohort_id' in request.args and COHORT not in request.args:
@@ -198,11 +220,12 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         content=app.json.dumps(summaries,separators=(',', ':'),sort_keys=True)
         return hashlib.sha256(content.encode()).hexdigest()
 
-    def render_page(page: str, wire: PageData) -> Response:
+    def render_page(page: str, wire: PageData, compare: dict[str, object] | None = None) -> Response:
         active=active_cohort()
+        extra={} if compare is None else {'compare':compare}
         return app.json.response(page=page,data=wire,
             metadata_version=metadata_version,active_cohort_id=active.ref.id if active else None,
-            session_revision=session_revision(saved_summaries()))
+            session_revision=session_revision(saved_summaries()),**extra)
 
     def redirect_page(target: str) -> Response:
         return app.json.response(redirect=target)
@@ -364,20 +387,29 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         current = filters()
         chosen = requested(current)
         sort = selected_sort()
+        other = versus()
+        compare = None
+        if other is not None:  # the summary cards only; the people list is not compared
+            with Dataset(scope_ids=members_of(other),selected=matching(chosen)) as data:
+                compare = compare_json(other,{'summary':data.summary(current.wave)})
         with dataset(chosen) as data:
             summary = data.summary(current.wave)
             pages = max(1,(summary.total+PAGE_SIZE-1)//PAGE_SIZE)
             page = min(positive_parameter('page'),pages)
             people=data.people(current.wave,PAGE_SIZE,(page-1)*PAGE_SIZE,sort)
-            return render_page('overview',OverviewData(current,sort,summary,people,page,pages,chosen.data))
+            return render_page('overview',OverviewData(current,sort,summary,people,page,pages,chosen.data),compare)
+
+    def narrowed(members: frozenset[int] | None, chosen: Selection) -> frozenset[int] | None:
+        """The people the filters select, within `members`; None means everyone."""
+        selected=matching(chosen)
+        if members is None:
+            return None if selected is None else frozenset(selected)
+        return members if selected is None else members&frozenset(selected)
 
     def population(chosen: Selection) -> frozenset[int] | None:
         """The people the filters select, within the active cohort; None means everyone."""
-        selected=matching(chosen)
         active=active_cohort()
-        if active is None:
-            return None if selected is None else frozenset(selected)
-        return active.members if selected is None else active.members&frozenset(selected)
+        return narrowed(active.members if active else None,chosen)
 
     @app.get('/distribution')
     def distribution() -> Response:
@@ -388,7 +420,15 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         if not key:
             abort(400,description='Choose a concept to chart.')
         persons=population(chosen)
+        other=versus()
         try:
+            if other is not None:  # both sides on one axis; the filters narrow both
+                persons_b=narrowed(other.members,chosen)
+                if by:
+                    found=distributions.compare_crosstab(key,by,current.wave,persons,persons_b,chosen.predicate)
+                    return app.json.response({**crosstab_json(found.a,rules),'compare':compare_json(other,crosstab_side_json(found.b))})
+                compared=distributions.compare_distribution(key,current.wave,persons,persons_b,chosen.predicate)
+                return app.json.response({**distribution_json(compared.a,rules),'compare':compare_json(other,side_json(compared))})
             if by:
                 return app.json.response(crosstab_json(distributions.crosstab(key,by,current.wave,persons,chosen.predicate),rules))
             return app.json.response(distribution_json(distributions.distribution(key,current.wave,persons,chosen.predicate),rules))
@@ -583,7 +623,15 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         chosen,_=followed()
         return Cohort(chosen.filters.wave,population(chosen)),chosen.data
 
-    app.register_blueprint(trajectories_blueprint(trajectory_facade,trajectory_cohort))
+    def trajectory_versus(cohort: Cohort) -> Versus | None:
+        """Side B: the `vs` cohort narrowed by the same filters, followed from side A's baseline wave."""
+        other=versus()
+        if other is None:
+            return None
+        chosen,active=followed()
+        return Versus(Cohort(cohort.baseline_wave,narrowed(other.members,chosen)),active.ref if active else None,other.ref)
+
+    app.register_blueprint(trajectories_blueprint(trajectory_facade,trajectory_cohort,trajectory_versus))
 
     def timeline_cell(observation: Observation | None) -> object:
         if observation is None:

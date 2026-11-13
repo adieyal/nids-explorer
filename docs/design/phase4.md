@@ -409,20 +409,20 @@ Without `vs`, the response is unchanged. With `vs`, it is the same response for 
 
 **`/distribution?by=` (crosstab):** `b_side = {"total", "cells": [[{"count", "row_percent"}]], "row_totals", "column_totals", "missing"}`, aligned to the shared `rows` and `columns`.
 
-**`/` (overview) summary cards:** `b_side = {"summary": <same object as the top-level summary>}`. The people list is not compared.
+**`/` (overview) summary cards:** `b_side = {"summary": <same object as the top-level summary>}`. The people list is not compared. The `compare` block is a top-level key of the page response, beside `data`.
 
 **Transition views (phase 3 contract):** every transition endpoint accepts `cohort`, `vs`, `f` and `wave` with the meanings above. With `vs`, it returns the envelope:
 
 - the axis (concept states in the concept's order including the explicit deceased and no-evidence states, the wave pair or wave list, and numeric bins) is computed over A ∪ B;
 - `b_side` holds side B's matrix, flows, totals and, for dot diagrams, its own people.
 
-Phase 3's design names each payload's axis fields and side fields. No other compare rules apply.
+Phase 3's design does not name them, so P4-5 fixes them for `/trajectories`, the transition endpoint that draws charts: the axis fields are `concept`, `binning`, `baseline_wave`, `states`, `filters` and `warnings`; `b_side = {"size", "waves", …}` plus the view's own block (`dots`, `matrix` or `flows`) for side B. Side B is the `vs` cohort narrowed by the same filters and followed from side A's baseline wave; bins are taken over both cohorts' people and states from both sides' paths. `/trajectories/people` and `/trajectories.csv` list one cohort's people, like the overview's people list, and are not compared. No other compare rules apply.
 
 **Not compared:** the person page's percentile cards. They place one person within one population, and `vs` is ignored there; showing a person against two populations is a phase 7 candidate.
 
 ### 5.4 Module placement
 
-`distributions` gets `compare_distribution(key, wave, persons_a, persons_b, current)` and `compare_crosstab(key, by, wave, persons_a, persons_b, current)`. They count each side with the existing `ValueCounts` port, merge the value counts to build the axis, and return a `Comparison(a: Distribution, b: SideCounts)` DTO. Routes serialise the DTO into the envelope. `persons_a = None` means the entire dataset.
+`distributions` gets `compare_distribution(key, wave, persons_a, persons_b, current)` and `compare_crosstab(key, by, wave, persons_a, persons_b, current)`. They count each side with the existing `ValueCounts` port, merge the value counts to build the axis, and return a `Comparison(a: Distribution, b: SideCounts)` DTO, or `CrosstabComparison(a: Crosstab, b: CrosstabSide)` for a crosstab. Routes serialise the DTO into the envelope. `persons_a = None` means the entire dataset. `trajectories` gets `TrajectoriesFacade.compare(key, cohort_a, cohort_b, binning) -> (Trajectory, Trajectory)` on one state space.
 
 ---
 

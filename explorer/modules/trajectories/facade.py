@@ -4,7 +4,7 @@ from collections.abc import Mapping, Sequence
 
 from .application.dtos import MemberPage
 from .application.ports import ConceptPlans, TrajectoryReader
-from .application.use_cases import build_trajectory, select_members, state_paths, timeline
+from .application.use_cases import build_trajectory, compare_trajectories, select_members, state_paths, timeline
 from .domain import trajectory as trajectories
 from .domain.binning import Binning
 from .domain.observations import Cohort
@@ -25,6 +25,13 @@ class TrajectoriesFacade:
         """`binning` None picks the default. Raises `ConceptNotFound`, or `InvalidTrajectory` for binning on a
         category, fixed bins without buckets or with too many, or a cohort without a baseline wave."""
         return build_trajectory(self._concepts, self._reader, key, cohort, binning)
+
+    def compare(
+        self, key: str, cohort_a: Cohort, cohort_b: Cohort, binning: Binning | None
+    ) -> tuple[Trajectory, Trajectory]:
+        """`trajectory` for both cohorts on one state space computed over both. Raises as `trajectory` does, and
+        `InvalidTrajectory` when the cohorts' baseline waves differ."""
+        return compare_trajectories(self._concepts, self._reader, key, cohort_a, cohort_b, binning)
 
     def matrix(self, trajectory: Trajectory, from_wave: int, to_wave: int) -> TransitionMatrix:
         """Raises `InvalidTrajectory` unless both waves exist and `from_wave` is the earlier."""
