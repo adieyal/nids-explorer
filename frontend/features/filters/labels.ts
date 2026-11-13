@@ -10,13 +10,18 @@ export type FilterConcept = Pick<
 
 // Keeps only what the filter controls use, so the client receives a small list.
 export function filterConcepts(concepts: Concept[]): FilterConcept[] {
-  return concepts.map(({ key, title, entity, kind, states }) => ({
-    key,
-    title,
-    entity,
-    kind,
-    states,
-  }));
+  return concepts.map(toFilterConcept);
+}
+
+// A concept fetched by key (curated or automatic), as the filter controls see it.
+export function toFilterConcept({
+  key,
+  title,
+  entity,
+  kind,
+  states,
+}: FilterConcept): FilterConcept {
+  return { key, title, entity, kind, states };
 }
 
 const decimal = new Intl.NumberFormat("en-ZA", { maximumFractionDigits: 6 });

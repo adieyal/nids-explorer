@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
+  ADD_FILTER,
   FilterChips,
   selectionQuery,
   withFilters,
@@ -23,7 +24,8 @@ import {
 // `concepts` come from the server-side catalogue, for the filter chips.
 export function OverviewView({ concepts }: { concepts: FilterConcept[] }) {
   return (
-    <ExplorerPage page="overview">
+    // `add=` only opens the filter editor; it does not change the selection.
+    <ExplorerPage page="overview" localParams={[ADD_FILTER]}>
       {(view, refresh, status) => (
         <Overview
           view={view}

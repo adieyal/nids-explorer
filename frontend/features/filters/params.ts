@@ -1,6 +1,8 @@
 // The filters' part of the URL: repeated `f=` parameters, ANDed (docs/adr/0004).
 
 const FILTER = "f";
+// `add=<concept>` asks the overview to open a new filter for the concept.
+export const ADD_FILTER = "add";
 
 // Filter parameters from before `f=`. The backend still accepts them and
 // answers with their canonical `f=` form; the frontend never writes them and
@@ -59,4 +61,16 @@ export function withFilters(
 // `search` with no filters at all, back on the first page.
 export function withoutFilters(search: URLSearchParams) {
   return withFilters(search, []);
+}
+
+// The overview query that opens a new filter on `concept`.
+export function addFilterQuery(concept: string) {
+  return new URLSearchParams({ [ADD_FILTER]: concept });
+}
+
+// `search` without the request to open a filter.
+export function withoutAdd(search: URLSearchParams) {
+  const query = new URLSearchParams(search);
+  query.delete(ADD_FILTER);
+  return query;
 }

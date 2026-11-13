@@ -1,3 +1,4 @@
+import { useId } from "react";
 import { MISSING_REASON_LABELS, missingReasonSchema } from "@/lib/api";
 import type { Concept, WaveCoverage } from "../api";
 import { WAVES } from "../labels";
@@ -18,10 +19,12 @@ export function ConceptCoverage({
   concept: Concept;
   coverage: WaveCoverage[];
 }) {
-  const byWave = new Map(coverage.map((entry) => [entry.wave, entry]));
+  const byWave = new Map(coverage.map((entry) => [entry.wave, entry])),
+    // Unique per instance: the variable guide shows one per variable.
+    headingId = useId();
   return (
-    <section aria-labelledby="coverage" className={styles.section}>
-      <h2 id="coverage">Coverage</h2>
+    <section aria-labelledby={headingId} className={styles.section}>
+      <h2 id={headingId}>Coverage</h2>
       <p className={styles.hint}>
         Counts cover every {concept.entity} with a record in one of the
         wave&rsquo;s sources. Unweighted.
