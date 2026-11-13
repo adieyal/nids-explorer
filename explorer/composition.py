@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import logging
 from pathlib import Path
 
 import duckdb
 
-from explorer.data import DATABASE
+from explorer.data import DATABASE, Filters
+from explorer.modules.cohorts import CohortsFacade
 from explorer.modules.concepts import ConceptDefinitionError, ConceptsFacade
 from explorer.modules.distributions import DistributionsFacade
 from explorer.modules.domains import DomainsFacade
@@ -22,6 +24,8 @@ from explorer.persistence.duckdb.households.links import DuckDbHouseholdLinks
 from explorer.persistence.duckdb.rules.matching import DuckDbPeopleMatcher
 from explorer.persistence.duckdb.trajectories.reader import DuckDbTrajectoryReader
 from explorer.persistence.files.concepts import TomlConceptRepository
+from explorer.persistence.sqlite.cohort_schema import migrate
+from explorer.persistence.sqlite.cohorts import SqliteCohortStore
 from explorer.persistence.sqlite.domains import SqliteDomainStore
 
 CONCEPTS_FILE = Path(__file__).with_name('concepts.toml')
@@ -44,6 +48,20 @@ def build_concepts(connection: duckdb.DuckDBPyConnection, concepts_file: Path = 
 
 def build_distributions(connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade) -> DistributionsFacade:
     return DistributionsFacade.from_ports(counts=DuckDbValueCounts(connection), concepts=concepts)
+
+
+def build_cohorts(rules: RulesFacade, store_path: Path) -> CohortsFacade:
+    """Cohorts are kept in the sqlite user store at `store_path`, whose cohort tables are migrated first; a failed
+    migration raises `StoreMigrationError` and the app must not start."""
+    migrate(store_path, _legacy_filters, rules)
+    return CohortsFacade.from_ports(store=SqliteCohortStore(store_path), rules=rules)
+
+
+def _legacy_filters(fields: Mapping[str, str]) -> tuple[int, tuple[str, ...]]:
+    """Legacy filter parameters as their wave and canonical `f=` texts, for the migration (persistence may not import
+    legacy code)."""
+    filters = Filters.parse(fields)
+    return filters.wave, filters.predicate_filters()
 
 
 def build_domains(concepts: ConceptsFacade, distributions: DistributionsFacade, store_path: Path) -> DomainsFacade:
