@@ -1,7 +1,24 @@
 import type { Metadata } from "next";
+import localFont from "next/font/local";
 import { Shell } from "@/features/shell";
 import "@/styles/tokens.css";
 import "./globals.css";
+// Self-hosted so builds stay offline. tokens.css reads these variables in
+// --font-body and --font-mono. Licence: app/fonts/OFL.txt.
+const sans = localFont({
+  src: "./fonts/SourceSans3VF-Upright.woff2",
+  weight: "200 900",
+  style: "normal",
+  display: "swap",
+  variable: "--font-source-sans",
+});
+const mono = localFont({
+  src: "./fonts/SourceCodePro-Regular.woff2",
+  weight: "400",
+  style: "normal",
+  display: "swap",
+  variable: "--font-source-code",
+});
 export const metadata: Metadata = {
   title: "NIDS · Data explorer",
   description: "Explore people and households across four NIDS waves.",
@@ -15,7 +32,7 @@ export default function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
   return (
-    <html lang="en">
+    <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
         <Shell>{children}</Shell>
       </body>

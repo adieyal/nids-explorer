@@ -1,5 +1,52 @@
+// One number format for the whole explorer: thousands grouped with a no-break
+// space (U+00A0) and a decimal point, never a decimal comma. "52 764", "32.8%",
+// "R3 948". Built on the "en" locale with the comma group separator swapped,
+// so the output does not depend on the runtime's en-ZA data.
+const GROUP = " ";
+
+function grouped(value: number, minDigits: number, maxDigits: number) {
+  return new Intl.NumberFormat("en", {
+    minimumFractionDigits: minDigits,
+    maximumFractionDigits: maxDigits,
+  })
+    .format(value)
+    .replaceAll(",", GROUP);
+}
+
+// A whole number: formatNumber(52764) === "52 764".
+export function formatNumber(n: number) {
+  return grouped(n, 0, 0);
+}
+
+// A share in 0..1 as a percentage: formatPercent(0.328) === "32.8%".
+export function formatPercent(share: number, digits = 1) {
+  return grouped(share * 100, digits, digits) + "%";
+}
+
+// Rand, whole by default: formatMoney(3947.53) === "R3 948".
+export function formatMoney(n: number, { cents = false }: { cents?: boolean } = {}) {
+  const digits = cents ? 2 : 0,
+    text = "R" + grouped(Math.abs(n), digits, digits);
+  return n < 0 ? "-" + text : text;
+}
+
+// A numeric range as filters read it: "13–19", "13 to < 20", "≥ 60", "< 18".
+// A null bound is open. Fractions keep up to six digits.
+export function formatRange(
+  a: number | null,
+  b: number | null,
+  { exclusiveUpper = false }: { exclusiveUpper?: boolean } = {},
+) {
+  const value = (n: number) => grouped(n, 0, 6);
+  if (a !== null && b !== null)
+    return exclusiveUpper
+      ? `${value(a)} to < ${value(b)}`
+      : `${value(a)}–${value(b)}`;
+  if (a !== null) return `≥ ${value(a)}`;
+  if (b !== null) return `${exclusiveUpper ? "<" : "≤"} ${value(b)}`;
+  throw new Error("formatRange needs at least one bound");
+}
+
 // Whole-number display used across the explorer ("Not recorded" for no value).
 export const number = (value: number | null | undefined) =>
-  value == null
-    ? "Not recorded"
-    : value.toLocaleString("en-ZA", { maximumFractionDigits: 0 });
+  value == null ? "Not recorded" : formatNumber(value);

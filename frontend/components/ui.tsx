@@ -15,10 +15,10 @@ import {
   type Meta,
   type View,
 } from "@/lib/api";
-import { number } from "@/ui/format";
+import { formatMoney, number } from "@/ui/format";
 export { number };
 export const money = (value: number | null) =>
-  value === null ? "Not recorded" : "R" + number(value);
+  value === null ? "Not recorded" : formatMoney(value);
 export function SearchInput({
   name,
   value,

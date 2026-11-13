@@ -1,39 +1,99 @@
 /* Design tokens shared by globals.css and CSS Modules. Values only: no selectors
-   other than :root belong here. */
+   other than :root belong here. Names follow docs/audits/design-2026-11-13.md
+   §3.1 and are fixed; later packages build against them. */
 :root {
-  /* Colour */
-  --bg: #f6f7f2;
-  --surface: #fff;
-  --ink: #182b27;
-  --muted: #596963;
-  --line: #dce3dd;
-  --line-strong: #b8c5bd;
-  --accent: #17634f;
-  --accent-strong: #104b3c;
-  --wash: #eaf1eb;
-  --soft: #f0f3ee;
-  --focus: #b16e19;
-  --danger: #8c362c;
-  --shadow: #182b2720;
+  /* UI colour. Ratios are against --surface unless noted. */
+  --bg: #f6f7f5;
+  --surface: #ffffff;
+  --surface-sunken: #eef1ee;
+  --ink: #182b27; /* 13.8:1 on bg */
+  --ink-2: #4f5f59; /* 6.7:1; 6.3:1 on bg */
+  --ink-3: #66756f; /* 4.8:1; 4.5:1 on bg; 12 px and up only */
+  --line: #dfe4e0; /* decorative rules only */
+  --control-border: #80908a; /* 3.35:1, WCAG 1.4.11 */
+  --accent: #17634f; /* 7.2:1; white on accent 7.2:1 */
+  --accent-wash: #e6f0ea; /* accent text on wash 6.1:1 */
+  --focus: #c2410c; /* 5.2:1; 4.8:1 on bg */
+  --danger: #b42318; /* 6.6:1 */
 
-  /* Shape */
-  --radius: 10px;
-  --radius-control: 6px;
+  /* Data colour. Separate from the UI accent; text never uses these. */
+  --data-1: #2a6fb8; /* blue */
+  --data-2: #d0592a; /* orange */
+  --data-3: #0e8a7a; /* teal */
+  --data-4: #a87a00; /* ochre */
+  --data-5: #c2507f; /* magenta */
+  --data-6: #2f7d1a; /* green */
+  --data-7: #5f4bc9; /* violet */
+  --data-8: #c93c3b; /* red */
+  --missing: #9aa4ae; /* 2.5:1: always paired with a label */
+  --deceased: #5a5f66;
+  --seq-1: #eef4fa;
+  --seq-2: #c6dbee;
+  --seq-3: #9fc0de;
+  --seq-4: #6f9fcb;
+  --seq-5: #3f78ad;
+  --seq-6: #1f4e79;
+  --wave-1: #5b8fc0;
+  --wave-2: #3f78ad;
+  --wave-3: #2c659c;
+  --wave-4: #1a4572;
+  --div-low: #c2541f;
+  --div-mid: #ecebe7;
+  --div-high: #2c659c;
 
-  /* Spacing */
+  /* Type. Sizes assume the browser's 16 px root, so 0.75rem is 12 px. */
+  --font-body: var(--font-source-sans), system-ui, sans-serif;
+  --font-mono: var(--font-source-code), ui-monospace, monospace;
+  --text-xs: 0.75rem; /* 12 px: captions, axis labels, table meta (minimum) */
+  --text-sm: 0.8125rem; /* 13 px: table cells, chips, secondary text */
+  --text-md: 0.875rem; /* 14 px: body, controls (base) */
+  --text-lg: 1rem; /* 16 px: card titles, lead text */
+  --text-xl: 1.25rem; /* 20 px: section headings (h2) */
+  --text-2xl: 1.5rem; /* 24 px: page title (h1) */
+  --text-3xl: 1.875rem; /* 30 px: headline stat only */
+  --leading-xs: 16px;
+  --leading-sm: 18px;
+  --leading-md: 20px;
+  --leading-lg: 24px;
+  --leading-xl: 28px;
+  --leading-2xl: 32px;
+  --leading-3xl: 36px;
+  --weight-regular: 400;
+  --weight-medium: 500;
+  --weight-semibold: 600;
+  --measure: 68ch;
+
+  /* Spacing, 4 px base */
+  --space-0: 0;
   --space-1: 4px;
   --space-2: 8px;
   --space-3: 12px;
   --space-4: 16px;
   --space-5: 24px;
   --space-6: 32px;
+  --space-7: 48px;
+  --space-8: 64px;
 
-  /* Type */
-  --font-body: Explorer, "Trebuchet MS", sans-serif;
+  /* Shape */
+  --radius-sm: 4px; /* controls, chips */
+  --radius-md: 8px; /* panels */
+  --radius-pill: 999px; /* filter chips only */
+  --shadow-overlay: 0 8px 24px #18212b26; /* overlays only */
+
+  /* Layout. Custom properties can't be used in media queries; these document
+     the breakpoints that CSS Modules repeat as literals. */
+  --bp-sm: 600px;
+  --bp-md: 900px;
+  --bp-lg: 1280px;
+
+  /* Legacy: kept until their users migrate (design audit §3.1), then removed. */
+  --muted: #596963;
+  --line-strong: #b8c5bd;
+  --accent-strong: #104b3c;
+  --wash: #eaf1eb;
+  --soft: #f0f3ee;
+  --shadow: #182b2720;
+  --radius: 10px;
+  --radius-control: 6px;
   --font-display: Georgia, "Times New Roman", serif;
-  --text-xs: 0.7rem;
-  --text-sm: 0.78rem;
-  --text-md: 0.86rem;
-  --text-lg: 1rem;
-  --text-xl: 1.6rem;
 }
