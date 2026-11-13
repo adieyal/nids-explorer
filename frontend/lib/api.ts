@@ -46,14 +46,6 @@ export const domainEntrySchema = z.object({
   concepts: z.array(z.string()),
 });
 export type DomainEntry = z.infer<typeof domainEntrySchema>;
-export const stateSchema = z.enum([
-  "employed",
-  "unemployed",
-  "inactive",
-  "deceased",
-  "not_recorded",
-  "no_evidence",
-]);
 const nullableNumber = z.number().nullable();
 const textMap = z.record(z.string(), z.string());
 export const filtersSchema = z.object({
@@ -272,30 +264,6 @@ export const indicatorSchema = z.object({
   same_percent: nullableNumber,
   explanation: z.string(),
 });
-const cohortObservationSchema = z.object({
-  pid: z.number(),
-  wave: waveSchema,
-  state: stateSchema,
-  employment_label: z.string(),
-  outcome: z.string(),
-  age: nullableNumber,
-  gender: z.string(),
-  hhid: nullableNumber,
-});
-export const trajectoriesSchema = z.object({
-  waves: z.array(waveSchema),
-  states: z.array(stateSchema),
-  people: z.array(z.object({ pid: z.number(), states: z.array(stateSchema) })),
-});
-const snapshotSchema = z.object({
-  wave: waveSchema,
-  states: z.array(
-    z.object({ state: stateSchema, count: z.number(), percent: z.number() }),
-  ),
-  strict_unemployed: z.number(),
-  discouraged: z.number(),
-  missing_reasons: z.array(z.object({ label: z.string(), count: z.number() })),
-});
 const base = { filters: filtersSchema };
 const fields = {
   selected_module: moduleSchema,
@@ -408,29 +376,6 @@ export const pageSchema = z.discriminatedUnion("page", [
     }),
   }),
   z.object({
-    page: z.literal("cohort"),
-    meta: metaSchema,
-    data: z.object({
-      ...base,
-      history: z.object({
-        baseline_wave: waveSchema,
-        size: z.number(),
-        snapshots: z.array(snapshotSchema),
-      }),
-      selected: snapshotSchema,
-      follow_wave: waveSchema,
-      selected_state: stateSchema.nullable(),
-      state_labels: z.record(stateSchema, z.string()),
-      conditions: z.array(z.string()),
-      predicate: predicateSchema,
-      records: z.array(cohortObservationSchema),
-      record_count: z.number(),
-      page: z.number(),
-      pages: z.number(),
-      trajectory_data: trajectoriesSchema,
-    }),
-  }),
-  z.object({
     page: z.literal("variables"),
     meta: metaSchema,
     data: z.object({
@@ -451,8 +396,6 @@ export type Filters = z.infer<typeof filtersSchema>;
 export type Family = z.infer<typeof familySchema>;
 export type Field = z.infer<typeof fieldSchema>;
 export type Person = z.infer<typeof personSchema>;
-export type State = z.infer<typeof stateSchema>;
-export type Trajectories = z.infer<typeof trajectoriesSchema>;
 export type View<K extends Page["page"]> = Extract<Page, { page: K }>;
 export type Changes = Readonly<Record<string, string | number | null>>;
 export function href(
