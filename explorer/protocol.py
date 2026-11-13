@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from typing import Literal
 
 from .api import TRAJECTORY_STATE_LABELS
-from .cohorts import CohortObservation, EmploymentState, STATE_LABELS, WaveSnapshot
 from .data import (Dataset, Employment, Field, Filters, Gender, HouseholdWave, Member, Module,
                    Observation, Outcome, Person, Sort, Summary, Transition, Variable,
                    MODULE_LABELS, PERSON_MODULES, HOUSEHOLD_MODULES, Relationship)
@@ -16,13 +15,6 @@ from .layout import FamilyLayout
 
 type ResidencyView = Literal['0', '1']
 RESIDENCY_VIEWS: tuple[ResidencyView, ...] = ('0', '1')
-
-
-@dataclass(frozen=True)
-class CohortSummary:
-    baseline_wave: int
-    size: int
-    snapshots: tuple[WaveSnapshot, ...]
 
 
 @dataclass(frozen=True)
@@ -154,8 +146,6 @@ class Metadata:
     genders: tuple[Gender, ...]
     employments: tuple[Employment, ...]
     outcomes: tuple[Outcome, ...]
-    state_labels: dict[EmploymentState, str]
-    states: tuple[EmploymentState, ...]
     trajectory_states: dict[str, str]
     outcome_labels: dict[int, dict[str, str]]
     coverage: list[tuple[int, int, int]]
@@ -198,7 +188,7 @@ class MetadataCatalog:
             {f'{definition.key}:{index}': indicator_metadata(concepts.get_concept(key)) for definition in domains.definitions() for index, key in enumerate(definition.concepts)},
             {definition.key: DomainMetadata(definition.title, definition.description, tuple(f'{definition.key}:{index}' for index in range(len(definition.concepts)))) for definition in domains.definitions()},
             MODULE_LABELS, PERSON_MODULES, HOUSEHOLD_MODULES, tuple(Gender), tuple(Employment), tuple(Outcome),
-            STATE_LABELS, tuple(EmploymentState), TRAJECTORY_STATE_LABELS, {wave: data.outcome_labels(wave) for wave in range(1, 5)}, data.coverage(),
+            TRAJECTORY_STATE_LABELS, {wave: data.outcome_labels(wave) for wave in range(1, 5)}, data.coverage(),
             tuple(concept_metadata(concept, concepts.bound_waves(concept.key)) for concept in concepts.list_concepts()), quality_flags)
 
 
@@ -409,27 +399,6 @@ class HouseholdData:
 
 
 @dataclass(frozen=True)
-class TrajectoryValues:
-    waves: tuple[int, ...]
-    people: tuple[tuple[int, tuple[int, ...]], ...]
-
-
-@dataclass(frozen=True)
-class CohortData:
-    filters: Filters
-    history: CohortSummary
-    follow_wave: int
-    selected_state: EmploymentState | None
-    conditions: tuple[str, ...]
-    records: tuple[CohortObservation, ...]
-    record_count: int
-    page: int
-    pages: int
-    trajectory_data: TrajectoryValues
-    predicate: PredicateData
-
-
-@dataclass(frozen=True)
 class VariablesData:
     filters: Filters
     search: str
@@ -441,4 +410,4 @@ class VariablesData:
     pages: int
 
 
-type PageData = OverviewData | PersonData | StoryData | HouseholdData | CohortData | VariablesData
+type PageData = OverviewData | PersonData | StoryData | HouseholdData | VariablesData

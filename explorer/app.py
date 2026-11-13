@@ -10,17 +10,15 @@ import re
 from pathlib import Path
 from typing import Iterable, Iterator
 from weakref import finalize
-from functools import lru_cache
 
 from flask import Flask, Response, abort, request, url_for, g
 from werkzeug.exceptions import BadRequest, HTTPException
 
 from .data import Dataset, Filters, Module, Person, Sort, LookupKind, PERSON_MODULES, HOUSEHOLD_MODULES
 from .modules.domains import DomainConflict, DomainNotFound, InvalidDomain
-from .cohorts import EmploymentState, STATE_LABELS, baseline_description, cohort_history, trajectories, CohortHistory
 from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, StoryData, HouseholdData,
-                       CohortData, VariablesData, TrajectoryValues, FamilyTableBuilder,
-                       PredicateData, WireIndicatorCard, CohortSummary, FamilySnapshot, RESIDENCY_VIEWS, concept_detail, domain_indicators, field_values, indicator_metadata,
+                       VariablesData, FamilyTableBuilder,
+                       PredicateData, WireIndicatorCard, FamilySnapshot, RESIDENCY_VIEWS, concept_detail, domain_indicators, field_values, indicator_metadata,
                        story_snapshots, variable_id)
 from .layout import household_layout
 from .api import VERSUS, Versus, cohort_routes, flag_json, quality_routes, ref_json, scope, scope_errors, trajectories_blueprint, view_routes
@@ -122,7 +120,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     app.register_blueprint(view_routes(build_views(concepts,store_path)))
     app.register_blueprint(cohort_routes(cohorts,rules))
     app.register_blueprint(scope_errors())
-    trajectory_facade = build_trajectories(survey,concepts,distributions)  # not `trajectories`: the legacy function of that name is used below
+    trajectory_facade = build_trajectories(survey,concepts,distributions)
     quality = build_quality(concepts)
     catalog=MetadataCatalog(database,concepts,domains,tuple(flag_json(flag) for flag in quality.flags()))
     catalog_json=app.json.dumps(catalog.data,separators=(',', ':'),sort_keys=True)
@@ -175,7 +173,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         return rules.matching_people(chosen.predicate,chosen.filters.wave) if chosen.predicate else None
 
     def followed() -> tuple[Selection, ResolvedCohort | None]:
-        """The baseline that `/cohort` and the trajectory routes follow: the active cohort at its own wave, narrowed by
+        """The baseline that the trajectory routes follow: the active cohort at its own wave, narrowed by
         the request's filters there, else the people the filters select in the request's wave."""
         active=active_cohort()
         current=filters()
@@ -252,26 +250,12 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         except ValueError:
             abort(400,description='Choose a valid person-list sort order.')
 
-    def follow_state(parameter: str = 'state') -> EmploymentState | None:
-        value = request.args.get(parameter,'all')
-        try:
-            return None if value=='all' else EmploymentState(value)
-        except ValueError:
-            abort(400,description='Choose a valid follow-up employment group.')
-
     def person_navigation_context(current: Filters) -> dict[str,str]:
         context: dict[str,str]={}
         try:
             context['domain']=domains.get_domain(request.args.get('domain','finances')).id
         except DomainNotFound:
             abort(400,description='Choose one of the person domains.')
-        if 'cohort_wave' in request.args:
-            baseline=positive_parameter('cohort_wave')
-            follow=positive_parameter('cohort_follow',current.wave)
-            if baseline not in range(1,5) or follow not in range(1,5):
-                abort(400,description='Choose valid baseline and follow-up waves for the return link.')
-            state=follow_state('cohort_state')
-            context.update(cohort_wave=str(baseline),cohort_follow=str(follow),cohort_state=state.value if state else 'all')
         if 'from_household' in request.args:
             household=positive_parameter('from_household')
             wave=positive_parameter('from_wave')
@@ -481,64 +465,8 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     def domain_conflict(error: DomainConflict) -> tuple[Response,int]:
         return app.json.response(error=dict(status=409,message=str(error))),409
 
-    @lru_cache(maxsize=4)
-    def saved_history(wave: int, texts: tuple[str, ...], members: frozenset[int] | None) -> CohortHistory:
-        # Survey data and cohort members stay immutable while the app runs. The baseline is the people the canonical
-        # filters `texts` select in `wave`, within a cohort's `members` if given.
-        # `cohort_history` follows every one of `scope_ids`, so the filters narrow the members first.
-        predicate=rules.parse_filters(texts)
-        selected=rules.matching_people(predicate,wave) if predicate else None
-        if members is None:
-            dataset=Dataset(selected=selected)
-        else:
-            dataset=Dataset(scope_ids=tuple(sorted(members if selected is None else members&frozenset(selected))))
-        with dataset as data:
-            return cohort_history(data,wave)
-
-    @app.get('/cohort')
-    def cohort() -> Response:
-        chosen,active = followed()
-        baseline = chosen.filters
-        follow_wave = positive_parameter('follow_wave',4)
-        if follow_wave not in range(1,5):
-            abort(400,description='Choose an observation wave from 1 to 4.')
-        state = follow_state()
-        with dataset() as data:
-            history = saved_history(baseline.wave,chosen.texts,active.members if active else None)
-            records = history.people(follow_wave,state)
-            pages = max(1,(len(records)+PAGE_SIZE-1)//PAGE_SIZE)
-            page = min(positive_parameter('page'),pages)
-            page_records=records[(page-1)*PAGE_SIZE:page*PAGE_SIZE]
-            trajectory_values=trajectories(history)
-            wire=CohortData(baseline,CohortSummary(history.baseline_wave,history.size,history.snapshots),follow_wave,state,
-                baseline_description(baseline,data.outcome_labels(baseline.wave),((f'In cohort {active.ref.name}',) if active else ())+chosen.extra),page_records,len(records),page,pages,
-                TrajectoryValues(trajectory_values.waves,tuple((person.pid,tuple(catalog.data.states.index(value) for value in person.states)) for person in trajectory_values.people)),
-                chosen.data)
-            return render_page('cohort',wire)
-
-    @app.get('/cohort.csv')
-    def cohort_export() -> Response:
-        chosen,active = followed()
-        baseline = chosen.filters
-        history = saved_history(baseline.wave,chosen.texts,active.members if active else None)
-        def rows() -> Iterator[str]:
-            yield '\ufeff'
-            stream = io.StringIO()
-            writer = csv.writer(stream)
-            writer.writerow(['baseline_wave','pid','wave','employment_state','employment_code','employment_label',
-                             'individual_outcome_code','individual_outcome','link_hhid'])
-            yield stream.getvalue(); stream.seek(0); stream.truncate(0)
-            for record in history.observations:
-                writer.writerow([baseline.wave,record.pid,record.wave,STATE_LABELS[record.state],record.employment_code,
-                                 record.employment_label,record.outcome_code,record.outcome,record.hhid])
-                yield stream.getvalue(); stream.seek(0); stream.truncate(0)
-        response = Response(rows(),mimetype='text/csv')
-        response.headers['Content-Disposition'] = f'attachment; filename=nids-baseline-wave-{baseline.wave}-cohort-history.csv'
-        response.headers['Cache-Control'] = 'no-store'
-        return response
-
     def trajectory_cohort() -> tuple[Cohort, PredicateData]:
-        """The trajectory cohort of the request, as `/cohort` reads it (`followed`)."""
+        """The trajectory cohort of the request (`followed`)."""
         chosen,_=followed()
         return Cohort(chosen.filters.wave,population(chosen)),chosen.data
 
@@ -831,6 +759,5 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     if warm:
         database.person_ids()
         concepts.search('',100)  # the automatic concepts of the largest search page
-        saved_history(1,(),None)  # the default cohort baseline
         quality.counts(None)  # the data-quality flag index
     return app
