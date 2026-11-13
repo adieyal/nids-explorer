@@ -4,16 +4,18 @@ import { ChartGrid, type ChartResult } from "@/features/charts";
 import { FilterChips, selectionQuery, type FilterConcept } from "@/features/filters";
 import { RailSummary, ShellSidebar } from "@/features/shell";
 import { href, type Issue, type View } from "@/lib/api";
-import { ErrorState, Skeleton } from "@/ui";
-import styles from "./overview.module.css";
 import {
-  number,
-  Pagination,
-  QueryForm,
-  QueryLink,
-  SaveCohort,
-  Stats,
-} from "./ui";
+  Button,
+  ErrorState,
+  PageHeader,
+  Select,
+  Skeleton,
+  WaveSwitcher,
+  type Wave,
+} from "@/ui";
+import { formatNumber } from "@/ui/format";
+import styles from "./overview.module.css";
+import { Pagination, QueryForm, SaveCohortButton } from "./ui";
 // The overview, rendered on the server. `search` is the page URL's query,
 // `concepts` the curated concepts (for the filter chips) and `charts` the
 // server's charts, which stream in after the view. When the API rejects the
@@ -45,16 +47,6 @@ export function Overview({
         )}
         <section className={styles.filters}>
           <h2>Filters</h2>
-          <QueryForm className={styles.form} values={{ wave }}>
-            <label>
-              Viewed wave
-              <select name="wave" defaultValue={wave}>
-                {[1, 2, 3, 4].map((w) => (
-                  <option key={w}>{w}</option>
-                ))}
-              </select>
-            </label>
-          </QueryForm>
           <FilterChips
             concepts={concepts}
             predicate={view?.data.predicate}
@@ -93,56 +85,66 @@ function OverviewBody({
 }) {
   const { data, meta } = view,
     { filters, summary } = data,
-    params = selectionQuery(filters.wave, search);
+    params = selectionQuery(filters.wave, search),
+    counts = Object.fromEntries(
+      data.coverage.map(([wave, people]) => [wave, people]),
+    ) as Record<Wave, number>,
+    // A wave link keeps the filters and drops the page number.
+    waveHref = (wave: Wave) => {
+      const query = new URLSearchParams(search);
+      query.set("wave", String(wave));
+      query.delete("page");
+      return href("/", query);
+    };
   return (
     <>
-      <div className={styles.titleRow}>
-        <h1>People, households, and the years between</h1>
-        <Link
-          className="button secondary"
-          href={href("/people/314585", params)}
-        >
-          Explore an example ↗
-        </Link>
-      </div>
-      <div className="coverage">
-        <div className="coverage-label">
-          <strong>Four waves</strong>
-          <small>Full sample coverage</small>
-        </div>
-        {data.coverage.map(([wave, people, interviews]) => (
-          <QueryLink
-            key={wave}
-            changes={{ wave, page: null }}
-            className={`coverage-wave ${wave === filters.wave ? "selected" : ""}`}
-          >
-            <span>Wave {wave}</span>
-            <strong>{number(people)}</strong>
-            <small>{number(interviews)} interviewed</small>
-          </QueryLink>
-        ))}
-      </div>
-      <SaveCohort filters={filters} params={params} />
-      <Stats
-        items={[
-          ["Selected people", number(summary.total)],
-          ["Interview completed", number(summary.interviewed)],
-          ["Resident people", number(summary.resident_people)],
-          ["Linked households", number(summary.households)],
+      <PageHeader
+        breadcrumbs={[
+          { label: meta.active_cohort?.name ?? "Entire dataset" },
+          { label: "Overview" },
         ]}
+        title="Overview"
+        description="Who is in the selected population, wave by wave."
+        actions={
+          <>
+            {!meta.active_cohort && (
+              <SaveCohortButton
+                filters={filters}
+                params={params}
+                people={summary.total}
+              />
+            )}
+            <Button variant="primary" href={href("/cohort", params)}>
+              Follow over time
+            </Button>
+          </>
+        }
+        toolbar={
+          <>
+            <WaveSwitcher
+              wave={filters.wave as Wave}
+              hrefFor={waveHref}
+              counts={counts}
+            />
+            {/* The selection's counts on one line, so charts start high. */}
+            <dl className={styles.summary}>
+              {(
+                [
+                  ["people", summary.total],
+                  ["interviewed", summary.interviewed],
+                  ["resident", summary.resident_people],
+                  ["households", summary.households],
+                ] as const
+              ).map(([label, value]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{formatNumber(value)}</dd>
+                </div>
+              ))}
+            </dl>
+          </>
+        }
       />
-      <section className="cohort-callout">
-        <div>
-          <h2>Follow these same people over time</h2>
-          <p>
-            Keep the {number(summary.total)} people selected in wave{" "}
-            {filters.wave} and see them in all four waves.
-          </p>
-        </div>
-        <Link className="button" href={href("/cohort", params)}>
-          Follow this cohort
-        </Link>
-      </section>
       <Suspense fallback={<Skeleton shape="chart" />}>
         <ChartGrid
           concepts={concepts}
@@ -151,56 +153,58 @@ function OverviewBody({
           charts={charts}
         />
       </Suspense>
-      <section>
-        <div className="section-heading">
-          <h2>People in this cohort</h2>
+      <section className={styles.people} aria-labelledby="people-heading">
+        <div className={styles.peopleHead}>
+          <h2 id="people-heading">People</h2>
+          <QueryForm className={styles.sort} values={{ sort: data.sort }}>
+            <label htmlFor="sort-people">Sort people</label>
+            <Select id="sort-people" name="sort" defaultValue={data.sort}>
+              <option value="pid">Person ID, lowest first</option>
+              <option value="age">Age, highest first</option>
+              <option value="income">Household income, highest first</option>
+            </Select>
+          </QueryForm>
+          {/* A plain link: a Link would prefetch the export. */}
           <a
-            className="button secondary"
+            className={styles.download}
             href={href("/api/export.csv", params, { sort: data.sort })}
           >
-            Download filtered CSV
+            Download CSV
           </a>
         </div>
-        <QueryForm values={{ sort: data.sort }}>
-          <label>
-            Sort people
-            <select name="sort" defaultValue={data.sort}>
-              <option value="pid">Person ID: lowest first</option>
-              <option value="age">Age: highest first</option>
-              <option value="income">Household income: highest first</option>
-            </select>
-          </label>
-        </QueryForm>
-        <div className="table-wrap">
-          <table>
+        <div className={styles.tableWrap}>
+          <table className={styles.table}>
             <thead>
               <tr>
-                <th>Person ID</th>
-                <th>Age</th>
-                <th>Gender</th>
-                <th>Employment</th>
-                <th>Interview outcome</th>
-                <th>Household</th>
+                <th scope="col">Person ID</th>
+                <th scope="col" className={styles.number}>
+                  Age
+                </th>
+                <th scope="col">Gender</th>
+                <th scope="col">Employment</th>
+                <th scope="col">Interview outcome</th>
+                <th scope="col">Household</th>
               </tr>
             </thead>
             {/* Row links stay unprefetched: two per row would each prefetch. */}
             <tbody>
               {data.people.map((person) => (
                 <tr key={person.pid}>
-                  <td>
+                  <td data-label="Person ID">
                     <Link
                       prefetch={false}
-                      className="record-link"
                       href={href(`/people/${person.pid}`, params)}
                     >
-                      {person.pid} ↗
+                      {person.pid}
                     </Link>
                   </td>
-                  <td>{number(person.age)}</td>
-                  <td>{person.gender}</td>
-                  <td>{person.employment}</td>
-                  <td>{person.outcome}</td>
-                  <td>
+                  <td data-label="Age" className={styles.number}>
+                    {person.age === null ? "Not recorded" : formatNumber(person.age)}
+                  </td>
+                  <td data-label="Gender">{person.gender}</td>
+                  <td data-label="Employment">{person.employment}</td>
+                  <td data-label="Interview outcome">{person.outcome}</td>
+                  <td data-label="Household">
                     {person.hhid ? (
                       <Link
                         prefetch={false}
@@ -220,18 +224,14 @@ function OverviewBody({
             </tbody>
           </table>
           {!data.people.length && (
-            <p className="empty">
-              No people match these filters. Broaden the selection.
+            <p className={styles.empty}>
+              No people match these filters. Remove a filter to broaden the
+              selection.
             </p>
           )}
         </div>
         <Pagination page={data.page} pages={data.pages} total={summary.total} />
       </section>
-      {meta.active_cohort && (
-        <p className="context-note">
-          This selection is within saved cohort {meta.active_cohort.name}.
-        </p>
-      )}
     </>
   );
 }

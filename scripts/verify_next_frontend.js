@@ -59,7 +59,7 @@ async (page) => {
   );
   const summary = (await expected.json()).data.summary;
   const selected = Number(
-    (await page.locator(".stats strong").first().innerText()).replace(
+    (await sidebar.getByText(/^[\d\s]+ people$/).innerText()).replace(
       /\D/g,
       "",
     ),
