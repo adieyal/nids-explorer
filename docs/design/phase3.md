@@ -507,7 +507,7 @@ features/domains/components/ConceptCard.tsx   the percentile card, moved from co
 |---|---|
 | `explorer/cohorts.py` (`EmploymentState`, `STATE_LABELS`, `CohortObservation`, `WaveSnapshot`, `CohortHistory`, `trajectories`, `employment_state`, `cohort_history`, `baseline_description`) | PR E |
 | `explorer/api.py` (`CohortSummary`; `FamilySnapshot`, `ResidencyView`, `RESIDENCY_VIEWS` move to `protocol.py`) | PR C |
-| `protocol.py`: `CohortData`, `TrajectoryValues`, `state_labels`/`states` in `Metadata`; `PersonData.indicator_cards`, `domain_indicators`, `domain_tabs`, `selected_domain`, `cohort_back` | PR E |
+| `protocol.py`: `CohortData`, `TrajectoryValues`, `state_labels`/`states` in `Metadata`; `PersonData.indicator_cards`, `domain_indicators`, `domain_tabs`, `selected_domain` | PR E |
 | `app.py`: `GET /cohort` page payload and `/cohort.csv`, `saved_history`, `follow_state`, the `cohort_wave`/`cohort_follow`/`cohort_state` navigation context, the person route's card building | PR E |
 | `tests/test_cohorts.py`, `tests/test_saved_trajectories.py`, the trajectory part of `tests/test_protocol.py` | PR E (after the parity test in PR B has passed) |
 | `frontend/components/cohort.tsx`, `components/trajectories.tsx`, `components/family.tsx` (moved); cohort and trajectory types in `lib/api.ts`/`lib/protocol.ts` | PRs F, H, E |
