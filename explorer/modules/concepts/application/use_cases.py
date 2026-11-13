@@ -15,6 +15,10 @@ def get_concept(concepts: ConceptRepository, key: str) -> Concept:
     raise ConceptNotFound(key)
 
 
+def bound_waves(concepts: ConceptRepository, key: str) -> tuple[int, ...]:
+    return tuple(sorted(wave for binding in get_concept(concepts, key).bindings for wave in binding.waves))
+
+
 def get_plan(concepts: ConceptRepository, key: str, wave: int) -> ValuePlan:
     return value_plan(get_concept(concepts, key), wave)
 

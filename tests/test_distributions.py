@@ -1,10 +1,23 @@
-"""Distribution statistics, the sample-position use case with a fake port, and the DuckDB value-count adapter."""
+"""Distribution statistics, the sample-position and coverage use cases with fake ports, and the DuckDB adapter."""
 
+from collections.abc import Mapping
 from statistics import median
 import unittest
 
 from explorer.composition import build_concepts, connect
-from explorer.modules.concepts import ConceptValue, Entity, FrozenMap, Kind, MissingReason, Source, SurveyModule
+from explorer.modules.concepts import (
+    Binding,
+    Concept,
+    ConceptNotFound,
+    ConceptValue,
+    Entity,
+    FrozenMap,
+    Kind,
+    MissingReason,
+    Source,
+    State,
+    SurveyModule,
+)
 from explorer.modules.concepts import ValuePlan as Plan
 from explorer.modules.distributions import (
     CategoryShare,
@@ -12,7 +25,9 @@ from explorer.modules.distributions import (
     DistributionsFacade,
     GroupCounts,
     NumericPosition,
+    Outcome,
     SamplePosition,
+    WaveCoverage,
 )
 from explorer.persistence.duckdb.distributions.counts import DuckDbValueCounts
 
@@ -20,14 +35,50 @@ ADULT = Source(SurveyModule.ADULT, 'a_hldes', 'adult', frozenset({-9}), FrozenMa
 CHILD = Source(SurveyModule.CHILD, 'c_hldes', 'child', frozenset({-9}), FrozenMap({1: 'good', 2: 'poor'}), FrozenMap())
 
 
+HEALTH = Concept(
+    'health',
+    'Health',
+    Entity.PERSON,
+    Kind.CATEGORY,
+    '',
+    '',
+    (State('good', 'Good'), State('poor', 'Poor')),
+    (Binding((3, 1), (ADULT, CHILD), None, None),),
+)
+HOURS = Concept('hours', 'Hours', Entity.PERSON, Kind.NUMBER, '', '', (), (Binding((2,), (ADULT,), 0, 168),))
+
+
 class FakeCounts:
-    def __init__(self, counts: Counts) -> None:
+    def __init__(self, counts: Counts, outcomes: Mapping[int, Mapping[Outcome, int]] | None = None) -> None:
         self.result = counts
+        self.by_wave = outcomes or {}
         self.calls: list[tuple[Plan, frozenset[int] | None, int | None]] = []
 
     def counts(self, plan: Plan, persons: frozenset[int] | None, current: int | None) -> Counts:
         self.calls.append((plan, persons, current))
         return self.result
+
+    def outcomes(self, plan: Plan) -> Mapping[Outcome, int]:
+        return self.by_wave[plan.wave]
+
+
+class FakePlans:
+    def __init__(self, *concepts: Concept) -> None:
+        self._concepts = {concept.key: concept for concept in concepts}
+
+    def get_concept(self, key: str) -> Concept:
+        try:
+            return self._concepts[key]
+        except KeyError:
+            raise ConceptNotFound(key) from None
+
+    def bound_waves(self, key: str) -> tuple[int, ...]:
+        return tuple(sorted(wave for binding in self.get_concept(key).bindings for wave in binding.waves))
+
+    def plan(self, key: str, wave: int) -> Plan:
+        concept = self.get_concept(key)
+        binding = next(binding for binding in concept.bindings if wave in binding.waves)
+        return Plan(key, wave, concept.entity, concept.kind, binding.sources, binding.minimum, binding.maximum)
 
 
 def plan(kind: Kind) -> Plan:
@@ -35,7 +86,8 @@ def plan(kind: Kind) -> Plan:
 
 
 def position(kind: Kind, counts: Counts, current: int | None = 7) -> SamplePosition:
-    return DistributionsFacade.from_ports(counts=FakeCounts(counts)).position(plan(kind), current=current, persons=None)
+    facade = DistributionsFacade.from_ports(counts=FakeCounts(counts), concepts=FakePlans())
+    return facade.position(plan(kind), current=current, persons=None)
 
 
 class NumericPositionTests(unittest.TestCase):
@@ -119,8 +171,42 @@ class SamplePositionTests(unittest.TestCase):
 
     def test_passes_plan_persons_and_current_to_the_port(self) -> None:
         port = FakeCounts(Counts((), None))
-        DistributionsFacade.from_ports(counts=port).position(plan(Kind.NUMBER), current=5, persons=frozenset({5}))
+        facade = DistributionsFacade.from_ports(counts=port, concepts=FakePlans())
+        facade.position(plan(Kind.NUMBER), current=5, persons=frozenset({5}))
         self.assertEqual(port.calls, [(plan(Kind.NUMBER), frozenset({5}), 5)])
+
+
+class CoverageTests(unittest.TestCase):
+    def coverage(self, key: str, outcomes: Mapping[int, Mapping[Outcome, int]]) -> tuple[WaveCoverage, ...]:
+        facade = DistributionsFacade.from_ports(
+            counts=FakeCounts(Counts((), None), outcomes), concepts=FakePlans(HEALTH, HOURS)
+        )
+        return facade.coverage(key)
+
+    def test_category_counts_every_state_and_missing_reasons_in_order_per_bound_wave(self) -> None:
+        result = self.coverage(
+            'health',
+            {
+                1: {(None, MissingReason.UNMAPPED): 1, ('good', None): 5, (None, MissingReason.MISSING_CODE): 3},
+                3: {(None, MissingReason.MISSING_CODE): 2},
+            },
+        )
+        self.assertEqual(
+            result,
+            (
+                WaveCoverage(1, 5, {'good': 5, 'poor': 0}, {MissingReason.MISSING_CODE: 3, MissingReason.UNMAPPED: 1}),
+                WaveCoverage(3, 0, {'good': 0, 'poor': 0}, {MissingReason.MISSING_CODE: 2}),
+            ),
+        )
+        self.assertEqual(list(result[0].missing), [MissingReason.MISSING_CODE, MissingReason.UNMAPPED])
+
+    def test_numbers_have_no_states(self) -> None:
+        result = self.coverage('hours', {2: {(None, None): 9, (None, MissingReason.OUT_OF_RANGE): 1}})
+        self.assertEqual(result, (WaveCoverage(2, 9, None, {MissingReason.OUT_OF_RANGE: 1}),))
+
+    def test_unknown_concept(self) -> None:
+        with self.assertRaises(ConceptNotFound):
+            self.coverage('nothing', {})
 
 
 class DuckDbValueCountsTests(unittest.TestCase):
@@ -147,6 +233,19 @@ class DuckDbValueCountsTests(unittest.TestCase):
         self.assertEqual(set(groups), {'adult', 'child'})
         assert result.current is not None
         self.assertEqual((result.current.id, result.current.group), (760135, 'child'))
+
+    def test_outcomes_count_relation_rows_by_state_and_missing_reason(self) -> None:
+        result = self.counter.outcomes(self.concepts.plan('marital_status', 2))
+        married = self.connection.execute(
+            """SELECT (SELECT count(*) FROM adult WHERE wave = 2 AND a_marstt = 1)
+                    + (SELECT count(*) FROM proxy WHERE wave = 2 AND p_marstt = 1)"""
+        ).fetchone()[0]
+        self.assertEqual(result[('married', None)], married)
+        records = self.connection.execute(
+            'SELECT (SELECT count(*) FROM adult WHERE wave = 2) + (SELECT count(*) FROM proxy WHERE wave = 2)'
+        ).fetchone()[0]
+        self.assertEqual(sum(result.values()), records)
+        self.assertEqual({reason for _, reason in result}, {None, MissingReason.MISSING_CODE})
 
     def test_current_ignores_persons_and_absent_records_are_none(self) -> None:
         plan = self.concepts.plan('household_income', 4)

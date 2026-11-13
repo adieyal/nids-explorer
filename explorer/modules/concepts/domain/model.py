@@ -25,6 +25,7 @@ class SurveyModule(StrEnum):
     ADULT = 'adult'
     CHILD = 'child'
     PROXY = 'proxy'
+    LINK = 'link'
     HOUSEHOLD_DERIVED = 'household_derived'
     HOUSEHOLD_QUESTIONNAIRE = 'household_questionnaire'
 

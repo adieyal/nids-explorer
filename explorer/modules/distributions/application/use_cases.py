@@ -2,8 +2,9 @@ from __future__ import annotations
 
 from explorer.modules.concepts import Kind, ValuePlan
 
+from ..domain.coverage import WaveCoverage, wave_coverage
 from ..domain.statistics import SamplePosition, category_shares, numeric_position, same_percent
-from .ports import GroupCounts, ValueCounts
+from .ports import ConceptPlans, GroupCounts, ValueCounts
 
 
 def sample_position(
@@ -21,4 +22,11 @@ def sample_position(
         )
     return SamplePosition(
         source, counts.current, total, group.unusable, numeric_position(group.values, value), (), None
+    )
+
+
+def coverage(concepts: ConceptPlans, counter: ValueCounts, key: str) -> tuple[WaveCoverage, ...]:
+    concept = concepts.get_concept(key)
+    return tuple(
+        wave_coverage(concept, wave, counter.outcomes(concepts.plan(key, wave))) for wave in concepts.bound_waves(key)
     )

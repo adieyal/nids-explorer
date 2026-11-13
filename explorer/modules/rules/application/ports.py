@@ -10,6 +10,11 @@ class ConceptLookup(Protocol):
         """The concept called `key`; raises `ConceptNotFound` if there is none."""
         ...
 
+    def bound_waves(self, key: str) -> tuple[int, ...]:
+        """The waves in which the concept called `key` is read from a source; raises `ConceptNotFound` if there is
+        none."""
+        ...
+
     def missing_reasons(self) -> frozenset[str]:
         """Every reason a concept value can be missing."""
         ...

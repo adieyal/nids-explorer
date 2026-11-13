@@ -44,6 +44,13 @@ class VariableCatalogueTests(unittest.TestCase):
         self.assertEqual(variables[3].codes, {int(code): label for code, label in json.loads(labels).items()})
         self.assertEqual(variables[3].codes[4], 'Divorced or Seperated')
 
+    def test_link_file_entries_carry_the_wave_they_describe(self) -> None:
+        variables = self.catalogue.variables({(SurveyModule.LINK, 'ind_outcome')})
+        self.assertEqual([(item.wave, item.module) for item in variables], [(wave, 'link') for wave in range(1, 5)])
+        self.assertNotIn(10, variables[1].codes)
+        self.assertEqual(variables[1].codes[9], 'Deceased previous wave')
+        self.assertEqual(variables[3].codes[10], 'Not co-resident with any CSMs')
+
     def test_module_and_column_must_match_together(self) -> None:
         self.assertEqual(self.catalogue.variables({('child', 'a_marstt'), ('adult', 'no_such_column')}), ())
         self.assertEqual(self.catalogue.variables(set()), ())
@@ -100,6 +107,16 @@ class ConceptValuesTests(unittest.TestCase):
             'SELECT count(*) FROM individual_derived i ANTI JOIN adult a USING (wave, pid) WHERE i.wave = 2'
         )
         self.assertEqual(sum(row.group == 'individual_derived' for row in rows), derived_only)
+
+    def test_link_file_values_are_read_from_its_long_per_wave_table(self) -> None:
+        counts: dict[str | None, int] = {}
+        for row in self.concepts.values('interview_outcome', 2):
+            counts[row.state] = counts.get(row.state, 0) + 1
+        expected = self.connection.execute(
+            'SELECT ind_outcome, count(*) FROM link_person_wave WHERE wave = 2 GROUP BY ALL'
+        ).fetchall()
+        codes = self.concepts.plan('interview_outcome', 2).sources[0].codes
+        self.assertEqual(counts, {codes[code]: count for code, count in expected})
 
     def test_missing_codes_and_blanks_are_missing_with_their_raw_value(self) -> None:
         pid = self.scalar('SELECT min(pid) FROM adult WHERE wave = 2 AND a_marstt = -8')

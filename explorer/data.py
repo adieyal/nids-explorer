@@ -416,8 +416,11 @@ class Dataset:
                       str(row[4] or 'Not recorded'),positive_id(row[5]),self.status(wave,row[6],bool(row[7]),bool(row[8])),
                       usable_integer(row[9]),income)
 
+    def has_person(self, pid: int) -> bool:
+        return self.db.execute('SELECT 1 FROM persons WHERE pid=?',[pid]).fetchone() is not None
+
     def history(self, pid: int) -> tuple[Observation, ...]:
-        if not self.db.execute('SELECT 1 FROM persons WHERE pid=?',[pid]).fetchone():
+        if not self.has_person(pid):
             return ()
         observations: list[Observation] = []
         for wave in range(1,5):

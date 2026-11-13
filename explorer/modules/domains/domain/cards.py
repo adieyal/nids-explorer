@@ -14,6 +14,7 @@ POPULATIONS = {
     SurveyModule.ADULT: 'adult questionnaire respondents',
     SurveyModule.CHILD: 'child questionnaire respondents',
     SurveyModule.PROXY: 'proxy questionnaire respondents',
+    SurveyModule.LINK: 'link-file records',
     SurveyModule.INDIVIDUAL_DERIVED: 'individual-derived records',
 }
 UNUSABLE = (

@@ -2,8 +2,15 @@ from __future__ import annotations
 
 from .application.dtos import ValidationReport
 from .application.ports import ConceptRepository, ConceptValues, VariableCatalogue
-from .application.use_cases import get_concept, get_plan, get_source_variable, get_values, validate_concepts
-from .domain.model import Concept, Source, SourceVariable
+from .application.use_cases import (
+    bound_waves,
+    get_concept,
+    get_plan,
+    get_source_variable,
+    get_values,
+    validate_concepts,
+)
+from .domain.model import Concept, MissingReason, Source, SourceVariable
 from .domain.plan import ConceptValue, ValuePlan
 
 
@@ -24,6 +31,14 @@ class ConceptsFacade:
 
     def get_concept(self, key: str) -> Concept:
         return get_concept(self._concepts, key)
+
+    def bound_waves(self, key: str) -> tuple[int, ...]:
+        """The waves in which the concept is read from a source, ascending; every other wave does not collect it."""
+        return bound_waves(self._concepts, key)
+
+    def missing_reasons(self) -> frozenset[MissingReason]:
+        """Every reason a concept value can be missing."""
+        return frozenset(MissingReason)
 
     def plan(self, key: str, wave: int) -> ValuePlan:
         """How the concept is read in `wave`; a plan without sources means the wave does not collect it."""

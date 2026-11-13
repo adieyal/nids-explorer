@@ -12,9 +12,14 @@ from dataclasses import dataclass
 
 import duckdb
 
-from explorer.modules.concepts import ConceptValue, Entity, Kind, MissingReason, Source, ValuePlan
+from explorer.modules.concepts import ConceptValue, Entity, Kind, MissingReason, Source, SurveyModule, ValuePlan
 
 type Parameter = int | float | str | list[int]
+
+# The table holding each module's records, one row per person or household and wave, where it is not the module's own
+# name: the link file is stored wide (`w1_ind_outcome` ...) in `link` and long, with a `wave` column, in
+# `link_person_wave`.
+TABLES = {SurveyModule.LINK: 'link_person_wave'}
 
 
 @dataclass(frozen=True)
@@ -57,7 +62,7 @@ def relation(plan: ValuePlan, persons: frozenset[int] | None) -> Relation:
         tables.append(
             f's{index} AS (SELECT id, value, {index} AS source, record, {reason} AS missing_reason, {state} AS state '
             f'FROM (SELECT {key} AS id, CAST({_quote(source.column)} AS DOUBLE) AS value, rowid AS record '
-            f'FROM {_quote(source.module)} WHERE wave = $wave{scope}) r WHERE TRUE{earlier})'
+            f'FROM {_quote(TABLES.get(source.module, source.module))} WHERE wave = $wave{scope}) r WHERE TRUE{earlier})'
         )
     union = ' UNION ALL '.join(f'SELECT * FROM s{index}' for index in range(len(plan.sources)))
     sql = (

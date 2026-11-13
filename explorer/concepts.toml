@@ -201,6 +201,18 @@ missing = [-9, -8, -5, -3]
 4 = "divorced_separated"
 5 = "never_married"
 
+[[concept.binding.source]]
+module = "proxy"
+column = "p_marstt"
+group = "proxy"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "married"
+2 = "living_with_partner"
+3 = "widowed"
+4 = "divorced_separated"
+5 = "never_married"
+
 [[concept.binding]]
 waves = [4]
 
@@ -661,3 +673,165 @@ missing = [-9, -8, -5, -3]
 10 = "well"
 11 = "spring"
 12 = "other"
+
+[[concept]]
+key = "age"
+title = "Age"
+entity = "person"
+kind = "number"
+unit = "years"
+
+[[concept.binding]]
+waves = [1, 2]
+min = 0
+max = 130
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "best_age_yrs"
+group = "individual_derived"
+missing = [-9, -8, -5, -3]
+
+[[concept.binding]]
+waves = [3, 4]
+min = 0
+max = 130
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "best_age_yrs"
+group = "individual_derived"
+missing = [-9, -3]
+
+[[concept]]
+key = "gender"
+title = "Gender"
+entity = "person"
+kind = "category"
+states = [
+  { key = "male", label = "Male" },
+  { key = "female", label = "Female" },
+]
+
+[[concept.binding]]
+waves = [1, 2]
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "best_gen"
+group = "individual_derived"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "male"
+2 = "female"
+
+[[concept.binding]]
+waves = [3]
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "best_gen"
+group = "individual_derived"
+missing = [-9, -3]
+[concept.binding.source.codes]
+1 = "male"
+2 = "female"
+
+[[concept.binding]]
+waves = [4]
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "best_gen"
+group = "individual_derived"
+missing = [-3, 999]
+[concept.binding.source.codes]
+1 = "male"
+2 = "female"
+
+[[concept]]
+key = "race"
+title = "Population group"
+entity = "person"
+kind = "category"
+note = "The survey's own population-group categories."
+states = [
+  { key = "african", label = "African" },
+  { key = "coloured", label = "Coloured" },
+  { key = "asian_indian", label = "Asian/Indian" },
+  { key = "white", label = "White" },
+  { key = "other", label = "Other" },
+]
+
+[[concept.binding]]
+waves = [1, 2, 3, 4]
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "best_race"
+group = "individual_derived"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "african"
+2 = "coloured"
+3 = "asian_indian"
+4 = "white"
+5 = "other"
+
+[[concept]]
+key = "interview_outcome"
+title = "Individual interview outcome"
+entity = "person"
+kind = "category"
+note = "From the wave 4 link file, which records every wave's outcome for each person."
+states = [
+  { key = "interviewed", label = "Successfully interviewed" },
+  { key = "refused_not_available", label = "Refused or not available" },
+  { key = "household_non_response", label = "Household-level non-response" },
+  { key = "not_located", label = "Not located" },
+  { key = "not_tracked", label = "Not tracked" },
+  { key = "household_deceased", label = "Whole household deceased" },
+  { key = "moved_outside_sa", label = "Moved outside South Africa" },
+  { key = "deceased_this_wave", label = "Deceased this wave" },
+  { key = "deceased_prior_wave", label = "Deceased in a prior wave" },
+  { key = "not_co_resident", label = "Not co-resident with any CSM" },
+]
+
+[[concept.binding]]
+waves = [1, 3, 4]
+
+[[concept.binding.source]]
+module = "link"
+column = "ind_outcome"
+group = "link"
+missing = []
+[concept.binding.source.codes]
+1 = "interviewed"
+2 = "refused_not_available"
+3 = "household_non_response"
+4 = "not_located"
+5 = "not_tracked"
+6 = "household_deceased"
+7 = "moved_outside_sa"
+8 = "deceased_this_wave"
+9 = "deceased_prior_wave"
+10 = "not_co_resident"
+
+[[concept.binding]]
+waves = [2]
+
+[[concept.binding.source]]
+module = "link"
+column = "ind_outcome"
+group = "link"
+missing = []
+[concept.binding.source.codes]
+1 = "interviewed"
+2 = "refused_not_available"
+3 = "household_non_response"
+4 = "not_located"
+5 = "not_tracked"
+6 = "household_deceased"
+7 = "moved_outside_sa"
+8 = "deceased_this_wave"
+9 = "deceased_prior_wave"

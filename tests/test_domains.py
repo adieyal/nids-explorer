@@ -3,7 +3,7 @@
 import unittest
 
 from explorer.app import create_app
-from explorer.composition import build_concepts, build_domains, connect
+from explorer.composition import build_concepts, build_distributions, build_domains, connect
 from explorer.modules.concepts import SurveyModule
 from explorer.modules.domains import ConceptCard, Domain
 
@@ -13,7 +13,7 @@ class DomainTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.connection = connect()
         cls.concepts = build_concepts(cls.connection)
-        cls.domains = build_domains(cls.connection, cls.concepts)
+        cls.domains = build_domains(cls.concepts, build_distributions(cls.connection, cls.concepts))
 
     @classmethod
     def tearDownClass(cls) -> None:
@@ -31,8 +31,8 @@ class DomainTests(unittest.TestCase):
         definitions = self.domains.definitions()
         self.assertEqual([definition.key for definition in definitions], list(Domain))
         keys = [key for definition in definitions for key in definition.concepts]
-        self.assertEqual(len(keys), 16)
-        self.assertEqual(sorted(keys), sorted(concept.key for concept in self.concepts.list_concepts()))
+        self.assertEqual(len(set(keys)), 16)
+        self.assertLessEqual(set(keys), {concept.key for concept in self.concepts.list_concepts()})
 
     def test_income_percentile_matches_sql_and_households_are_not_duplicated(self) -> None:
         card = self.cards(Domain.FINANCES, 4, 314585, 407986)[0]

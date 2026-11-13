@@ -11,6 +11,7 @@ from explorer.data import DATABASE
 from explorer.modules.concepts import ConceptDefinitionError, ConceptsFacade
 from explorer.modules.distributions import DistributionsFacade
 from explorer.modules.domains import DomainsFacade
+from explorer.modules.rules import RulesFacade
 from explorer.persistence.duckdb.concepts.values import DuckDbConceptValues
 from explorer.persistence.duckdb.concepts.variable_catalogue import DuckDbVariableCatalogue
 from explorer.persistence.duckdb.distributions.counts import DuckDbValueCounts
@@ -33,9 +34,16 @@ def build_concepts(connection: duckdb.DuckDBPyConnection, concepts_file: Path = 
     )
 
 
-def build_domains(connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade) -> DomainsFacade:
-    distributions = DistributionsFacade.from_ports(counts=DuckDbValueCounts(connection))
+def build_distributions(connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade) -> DistributionsFacade:
+    return DistributionsFacade.from_ports(counts=DuckDbValueCounts(connection), concepts=concepts)
+
+
+def build_domains(concepts: ConceptsFacade, distributions: DistributionsFacade) -> DomainsFacade:
     return DomainsFacade.from_ports(concepts=concepts, distributions=distributions)
+
+
+def build_rules(concepts: ConceptsFacade) -> RulesFacade:
+    return RulesFacade.from_ports(concepts=concepts)
 
 
 def check_concepts(concepts: ConceptsFacade) -> None:

@@ -1,8 +1,9 @@
-"""Predicate validation against concepts, with an in-memory fake for the concept lookup port."""
+"""Predicate validation against concepts, with an in-memory fake for the concept lookup port and with the real one."""
 
 import unittest
 
-from explorer.modules.concepts import Binding, Concept, ConceptNotFound, Entity, Kind, State
+from explorer.composition import build_concepts, build_rules, connect
+from explorer.modules.concepts import Concept, ConceptNotFound, Entity, Kind, State
 from explorer.modules.rules import (
     And,
     FixedWave,
@@ -20,17 +21,19 @@ VIEW = ViewWave()
 REASONS = frozenset({'not_collected', 'no_record', 'missing_code', 'out_of_range', 'unmapped'})
 
 
-def concept(key: str, kind: Kind, waves: tuple[int, ...], states: tuple[str, ...] = ()) -> Concept:
-    binding = Binding(waves, (), None, None)
-    return Concept(key, key, Entity.PERSON, kind, '', '', tuple(State(state, state) for state in states), (binding,))
+def concept(key: str, kind: Kind, states: tuple[str, ...] = ()) -> Concept:
+    return Concept(key, key, Entity.PERSON, kind, '', '', tuple(State(state, state) for state in states), ())
 
 
-EMPLOYMENT = concept('employment_status', Kind.CATEGORY, (1, 2, 3, 4), ('employed', 'unemployed_strict'))
-INCOME = concept('household_income', Kind.MONEY, (1, 2, 3, 4))
-HOURS = concept('weekly_work_hours', Kind.NUMBER, (2, 3))
+EMPLOYMENT = concept('employment_status', Kind.CATEGORY, ('employed', 'unemployed_strict'))
+INCOME = concept('household_income', Kind.MONEY)
+HOURS = concept('weekly_work_hours', Kind.NUMBER)
+WAVES = {'employment_status': (1, 2, 3, 4), 'household_income': (1, 2, 3, 4), 'weekly_work_hours': (2, 3)}
 
 
 class FakeConcepts:
+    """Its concepts have no bindings, so validation can only learn bound waves from `bound_waves`."""
+
     def __init__(self, *concepts: Concept) -> None:
         self._concepts = {item.key: item for item in concepts}
 
@@ -39,6 +42,9 @@ class FakeConcepts:
             return self._concepts[key]
         except KeyError:
             raise ConceptNotFound(key) from None
+
+    def bound_waves(self, key: str) -> tuple[int, ...]:
+        return WAVES[self.get_concept(key).key]
 
     def missing_reasons(self) -> frozenset[str]:
         return REASONS
@@ -155,6 +161,31 @@ class ValidationWarningTest(unittest.TestCase):
         for at in (VIEW, FixedWave(2), FixedWave(3)):
             with self.subTest(at=at):
                 self.assertEqual(validate(InRange('weekly_work_hours', 0, 40, True, at)), ValidationReport((), ()))
+
+
+class RealConceptsTest(unittest.TestCase):
+    def test_composition_wires_rules_with_the_concepts_facade(self) -> None:
+        connection = connect()
+        self.addCleanup(connection.close)
+        rules = build_rules(build_concepts(connection))
+        valid = And(
+            (
+                InRange('age', 13, 19, True, VIEW),
+                InStates('marital_status', ('divorced_separated',), FixedWave(2)),
+                IsMissing('interview_outcome', ('no_record',), FixedWave(1)),
+            )
+        )
+        self.assertEqual(rules.validate(valid), ValidationReport((), ()))
+        self.assertEqual(
+            rules.validate(IsMissing('net_worth', ('out_of_range',), FixedWave(2))),
+            ValidationReport(
+                (), (Issue('net_worth', 'net_worth is not collected in wave 2, so every value there is missing'),)
+            ),
+        )
+        self.assertEqual(
+            rules.validate(InStates('gender', ('unknown',), VIEW)),
+            ValidationReport((Issue('gender', "gender has no state 'unknown'"),), ()),
+        )
 
 
 if __name__ == '__main__':

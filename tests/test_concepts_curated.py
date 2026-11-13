@@ -7,8 +7,10 @@ Which sources, waves and ranges each concept uses is proven against the legacy d
 import unittest
 
 from explorer.composition import build_concepts, connect
-from explorer.modules.concepts import Kind
+from explorer.modules.concepts import ConceptNotFound, Kind, MissingReason, SurveyModule
 
+# Its labels say 'Refused/ Not Available', but refusal is an interview outcome here, not a missing answer.
+OUTCOME = 'interview_outcome'
 MISSING_WORDS = ('missing', 'refus', "don't know", 'not applicable', 'not asked', 'dead: no data')
 
 
@@ -35,8 +37,10 @@ class CuratedConceptTests(unittest.TestCase):
 
     def test_each_source_treats_exactly_its_missing_labelled_codes_as_missing(self) -> None:
         concepts = self.facade.list_concepts()
-        self.assertEqual(len(concepts), 16)
+        self.assertEqual(len(concepts), 20)
         for concept in concepts:
+            if concept.key == OUTCOME:
+                continue
             for binding in concept.bindings:
                 for source in binding.sources:
                     self.assertEqual(source.group, source.module)
@@ -54,6 +58,59 @@ class CuratedConceptTests(unittest.TestCase):
                                 self.assertEqual((binding.minimum, binding.maximum), (None, None))
                             else:
                                 self.assertEqual(dict(source.codes), {})
+
+    def test_interview_outcome_maps_every_labelled_code_and_treats_none_as_missing(self) -> None:
+        concept = self.facade.get_concept(OUTCOME)
+        for binding in concept.bindings:
+            (source,) = binding.sources
+            self.assertEqual((source.module, source.column, source.missing), (SurveyModule.LINK, 'ind_outcome', set()))
+            for wave in binding.waves:
+                with self.subTest(wave=wave):
+                    variable = self.facade.source_variable(wave, source)
+                    assert variable is not None
+                    self.assertEqual(set(source.codes), set(variable.codes))
+
+    def test_seed_concepts_read_the_overview_filter_columns(self) -> None:
+        expected = {
+            'age': (SurveyModule.INDIVIDUAL_DERIVED, 'best_age_yrs'),
+            'gender': (SurveyModule.INDIVIDUAL_DERIVED, 'best_gen'),
+            'race': (SurveyModule.INDIVIDUAL_DERIVED, 'best_race'),
+            'employment_status': (SurveyModule.INDIVIDUAL_DERIVED, 'empl_stat'),
+            OUTCOME: (SurveyModule.LINK, 'ind_outcome'),
+            'household_residents': (SurveyModule.HOUSEHOLD_DERIVED, 'hhsizer'),
+            'household_income': (SurveyModule.HOUSEHOLD_DERIVED, 'hhincome'),
+        }
+        for key, column in expected.items():
+            with self.subTest(key):
+                self.assertEqual(self.facade.bound_waves(key), (1, 2, 3, 4))
+                for wave in range(1, 5):
+                    self.assertEqual([(s.module, s.column) for s in self.facade.plan(key, wave).sources], [column])
+        age = self.facade.plan('age', 3)
+        self.assertEqual((age.kind, age.minimum, age.maximum), (Kind.NUMBER, 0, 130))
+
+    def test_marital_status_reads_adult_then_proxy_answers_and_best_marstt_in_wave_4(self) -> None:
+        for wave in (1, 2, 3):
+            sources = self.facade.plan('marital_status', wave).sources
+            self.assertEqual(
+                [(s.module, s.column, s.group) for s in sources],
+                [
+                    (SurveyModule.ADULT, 'a_marstt', 'adult'),
+                    (SurveyModule.PROXY, 'p_marstt', 'proxy'),
+                ],
+            )
+        (source,) = self.facade.plan('marital_status', 4).sources
+        self.assertEqual(source.column, 'best_marstt')
+
+    def test_bound_waves_and_missing_reasons(self) -> None:
+        self.assertEqual(self.facade.bound_waves('net_worth'), (4,))
+        self.assertEqual(self.facade.bound_waves('weekly_work_hours'), (1, 2, 3, 4))
+        with self.assertRaises(ConceptNotFound):
+            self.facade.bound_waves('no_such_concept')
+        self.assertEqual(
+            self.facade.missing_reasons(),
+            {'not_collected', 'no_record', 'missing_code', 'out_of_range', 'unmapped'},
+        )
+        self.assertEqual(self.facade.missing_reasons(), frozenset(MissingReason))
 
 
 if __name__ == '__main__':
