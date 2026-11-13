@@ -35,5 +35,5 @@ class RawVariables(Protocol):
         ...
 
     def observed(self, module: SurveyModule, column: str, wave: int, limit: int) -> tuple[float, ...]:
-        """Up to `limit` distinct non-blank values of the column among the module's records in `wave`."""
+        """Up to `limit` distinct non-blank values of the column among the module's records in `wave`, largest first."""
         ...

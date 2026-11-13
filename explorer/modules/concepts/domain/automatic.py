@@ -1,10 +1,11 @@
 """Automatic concepts: one raw survey column read as a concept, in every wave that has it, without harmonisation.
 
 An automatic concept is keyed `<module>.<column>`. Each wave the column exists in is bound to that one column, with
-the module as comparison group. Codes whose labels say the answer is missing are missing codes. The concept is a
-category when the column labels at least one non-missing code and every value observed in it is labelled; it is a
-number otherwise. A category's states are its source codes written as text, labelled as the most recent wave labels
-them; waves whose labels differ are named in the note.
+the module as comparison group. Codes whose labels say the answer is missing are missing codes, and so are unlabelled
+negative values (the NIDS non-response convention). The concept is a category when the column labels at least one
+non-missing code and every other value observed in it is labelled; it is a number otherwise. A category's states are
+its source codes written as text, labelled as the most recent wave labels them; waves whose labels differ (other than in
+case or spacing) are named in the note.
 """
 
 from __future__ import annotations
@@ -58,36 +59,56 @@ def needs_observations(variables: Sequence[RawVariable]) -> bool:
 
 
 def observation_limit(variable: RawVariable) -> int:
-    """How many distinct observed values decide the kind: one more than the labels means some value is unlabelled."""
+    """How many distinct observed values, largest first, decide the kind. One more than the labels means some value is
+    unlabelled, and since the largest come first, an unlabelled non-negative value is among them if the column holds
+    one."""
     return len(variable.codes) + 1
+
+
+def unlabelled_negatives(variable: RawVariable, observed: Collection[float]) -> frozenset[int]:
+    """The observed negative whole values the wave does not label: missing codes by the NIDS convention."""
+    return frozenset(
+        int(value) for value in observed if value < 0 and float(value).is_integer() and int(value) not in variable.codes
+    )
+
+
+def label_key(label: str) -> str:
+    """A label as compared across waves: differences in case or spacing alone are not drift."""
+    return ' '.join(label.split()).casefold()
 
 
 def automatic_concept(variables: Sequence[RawVariable], observed: Mapping[int, Collection[float]]) -> Concept:
     """The automatic concept for one column, from its dictionary entries (one per wave, ascending).
 
     When `needs_observations`, `observed` holds for each wave the column's distinct non-blank values, or at least
-    `observation_limit` of them.
+    the `observation_limit` largest of them.
     """
     if not variables:
         raise ValueError('an automatic concept needs at least one dictionary entry')
     latest = variables[-1]
+    stray = {variable.wave: unlabelled_negatives(variable, observed.get(variable.wave, ())) for variable in variables}
     category = needs_observations(variables) and all(
-        all(float(value).is_integer() and int(value) in variable.codes for value in observed[variable.wave])
+        all(
+            float(value).is_integer() and (int(value) in variable.codes or int(value) in stray[variable.wave])
+            for value in observed[variable.wave]
+        )
         for variable in variables
     )
-    bindings = tuple(_binding(variable, category) for variable in variables)
+    bindings = tuple(_binding(variable, category, stray[variable.wave]) for variable in variables)
     states: tuple[State, ...] = ()
     note = NOT_HARMONISED
     if category:
-        labels: dict[int, dict[str, list[int]]] = {}
+        # Per code, each distinct label (compared by `label_key`) as the latest wave words it, with its waves.
+        labels: dict[int, dict[str, tuple[str, list[int]]]] = {}
         latest_labels: dict[int, str] = {}
         for variable in variables:
             for code, label in variable.states.items():
-                labels.setdefault(code, {}).setdefault(label, []).append(variable.wave)
+                waves = labels.setdefault(code, {}).get(label_key(label), (label, []))[1]
+                labels[code][label_key(label)] = (label, [*waves, variable.wave])
                 latest_labels[code] = label
         states = tuple(State(str(code), latest_labels[code]) for code in sorted(labels))
         drift = [
-            f'Code {code}: ' + ', '.join(f'{label!r} ({_waves(waves)})' for label, waves in by_label.items()) + '.'
+            f'Code {code}: ' + ', '.join(f'{label!r} ({_waves(waves)})' for label, waves in by_label.values()) + '.'
             for code, by_label in sorted(labels.items())
             if len(by_label) > 1
         ]
@@ -106,8 +127,11 @@ def automatic_concept(variables: Sequence[RawVariable], observed: Mapping[int, C
     )
 
 
-def _binding(variable: RawVariable, category: bool) -> Binding:
+def _binding(variable: RawVariable, category: bool, stray: frozenset[int]) -> Binding:
+    """For a category, the unlabelled negative values observed are missing codes too; a number reads them as values."""
     missing = frozenset(code for code, label in variable.codes.items() if missing_label(label))
+    if category:
+        missing |= stray
     codes = FrozenMap((code, str(code)) for code in variable.states) if category else FrozenMap[int, str]()
     source = Source(variable.module, variable.column, str(variable.module), missing, codes, FrozenMap())
     return Binding((variable.wave,), (source,), None, None)

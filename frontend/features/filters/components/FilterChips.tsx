@@ -2,13 +2,16 @@
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useId, useMemo, useState } from "react";
+import { conceptEntry } from "@/features/concepts";
 import { href, type Issue, type Predicate } from "@/lib/api";
-import { filterLabel, type FilterConcept } from "../labels";
+import { filterLabel, toFilterConcept, type FilterConcept } from "../labels";
 import {
+  ADD_FILTER,
   canonicalQuery,
   filterTexts,
   hasLegacyFilters,
   withFilters,
+  withoutAdd,
   withoutFilters,
 } from "../params";
 import { FilterSyntaxError, parseFilter, type Filter } from "../syntax";
@@ -40,11 +43,16 @@ type Editing = {
   below: boolean;
 };
 
+// A concept outside the curated list, fetched by key: its definition, or why
+// it could not be read.
+type Fetched = FilterConcept | { error: string };
+
 const sameTexts = (a: readonly string[], b: readonly string[]) =>
   a.length === b.length && a.every((text, index) => text === b[index]);
 
 // The overview's filters as chips: they read and write the URL's `f=`
-// parameters. `predicate` is what the backend applied for the displayed
+// parameters, and `add=<concept>` opens a new filter's editor. Concepts not in
+// the curated `concepts` are fetched by key. `predicate` is what the backend applied for the displayed
 // results and `current` says whether those results answer the current URL;
 // `issues` are the backend's objections to the current URL's filters.
 export function FilterChips({
@@ -64,10 +72,15 @@ export function FilterChips({
     id = useId(),
     [editing, setEditing] = useState<Editing | null>(null),
     [picking, setPicking] = useState(false),
+    [fetched, setFetched] = useState<Record<string, Fetched>>({}),
     byKey = useMemo(
       () => new Map(concepts.map((concept) => [concept.key, concept])),
       [concepts],
     ),
+    lookup = (key: string): FilterConcept | undefined => {
+      const found = byKey.get(key) ?? fetched[key];
+      return found && "key" in found ? found : undefined;
+    },
     texts = filterTexts(search),
     chips = texts.map(chipFor),
     legacy = hasLegacyFilters(search),
@@ -84,6 +97,46 @@ export function FilterChips({
       scroll: false,
     });
   }, [applied, search, pathname, router]);
+
+  // A concept from outside the curated list is fetched once it is needed.
+  const wanted = [
+    ...chips.flatMap((chip) => chip.filter?.concept ?? []),
+    ...(editing ? [editing.concept] : []),
+  ]
+    .filter((key) => !byKey.has(key) && !(key in fetched))
+    .join("\n");
+  useEffect(() => {
+    for (const key of wanted ? wanted.split("\n") : [])
+      conceptEntry(key).then(
+        (entry) =>
+          setFetched((known) => ({ ...known, [key]: toFilterConcept(entry) })),
+        (error: unknown) =>
+          setFetched((known) => ({
+            ...known,
+            [key]: {
+              error:
+                error instanceof Error
+                  ? error.message
+                  : `Could not read the concept ${key}.`,
+            },
+          })),
+      );
+  }, [wanted]);
+
+  // `add=<concept>` (from the variable guide) opens a new filter for that
+  // concept, then leaves the URL.
+  const adding = search.get(ADD_FILTER);
+  useEffect(() => {
+    if (!adding) return;
+    setPicking(false);
+    setEditing({
+      index: filterTexts(search).length,
+      concept: adding,
+      isNew: true,
+      below: true,
+    });
+    router.replace(href(pathname, withoutAdd(search)), { scroll: false });
+  }, [adding, search, pathname, router]);
 
   // Close the editor when its filter has gone (Back, Forward, removal), and
   // treat a new filter as existing once its first edit is in the URL.
@@ -115,7 +168,23 @@ export function FilterChips({
       (issue) => issue.concept === null || !shown.has(issue.concept),
     );
   const editor = (index: number, key: string, chip: Chip | undefined) => {
-    const concept = byKey.get(key);
+    const concept = lookup(key),
+      failed = fetched[key];
+    if (!concept)
+      return failed && "error" in failed ? (
+        <>
+          <p className={styles.problem} role="alert">
+            {failed.error}
+          </p>
+          <button type="button" className={styles.done} onClick={finishEditing}>
+            Cancel
+          </button>
+        </>
+      ) : (
+        <p className={styles.hint} role="status">
+          Loading {key}…
+        </p>
+      );
     return (
       concept && (
         <FilterEditor
@@ -149,7 +218,8 @@ export function FilterChips({
       {chips.length > 0 && (
         <ul className={styles.chips} aria-label="Filters">
           {chips.map((chip, index) => {
-            const concept = chip.filter && byKey.get(chip.filter.concept),
+            const concept = chip.filter && lookup(chip.filter.concept),
+              failed = chip.filter && fetched[chip.filter.concept],
               label = chip.filter
                 ? filterLabel(chip.filter, concept)
                 : chip.text,
@@ -203,10 +273,8 @@ export function FilterChips({
                   </button>
                 </div>
                 {chip.error && <p className={styles.problem}>{chip.error}</p>}
-                {chip.filter && !concept && (
-                  <p className={styles.problem}>
-                    The catalogue has no concept called “{chip.filter.concept}”.
-                  </p>
+                {failed && "error" in failed && (
+                  <p className={styles.problem}>{failed.error}</p>
                 )}
                 {notes.map((note, position) => (
                   <p

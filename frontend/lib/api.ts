@@ -36,6 +36,16 @@ export const domainSchema = z.enum([
   "health",
   "housing",
 ]);
+// A built-in domain (its id is its key) or a user domain (`user-<n>`): a
+// named, ordered list of concept keys.
+export const domainEntrySchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  builtin: z.boolean(),
+  based_on: domainSchema.nullable(),
+  concepts: z.array(z.string()),
+});
+export type DomainEntry = z.infer<typeof domainEntrySchema>;
 export const stateSchema = z.enum([
   "employed",
   "unemployed",
@@ -319,7 +329,10 @@ export const pageSchema = z.discriminatedUnion("page", [
         domainSchema,
         z.object({ title: z.string(), description: z.string() }),
       ),
-      selected_domain: domainSchema,
+      selected_domain: z.string(),
+      domain_tabs: z.array(domainEntrySchema),
+      // The selected domain's card titles, keyed like `indicator_id`.
+      domain_indicators: z.record(z.string(), indicatorSchema.shape.indicator),
       context_hhid: nullableNumber,
       context_source: z.string(),
       indicator_cards: z.array(indicatorSchema),

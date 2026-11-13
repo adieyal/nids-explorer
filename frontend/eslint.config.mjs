@@ -66,7 +66,6 @@ const noUseClientInRoutes = {
 // entries are globs.
 const legacyClientRoutes = [
   "app/cohort/page.tsx",
-  "app/people/\\[pid\\]/page.tsx",
   "app/people/\\[pid\\]/households/page.tsx",
   "app/households/\\[wave\\]/\\[hhid\\]/page.tsx",
   "app/variables/page.tsx",

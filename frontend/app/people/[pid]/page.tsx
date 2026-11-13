@@ -1,10 +1,7 @@
-"use client";
-import { ExplorerPage } from "@/components/explorer";
-import PersonProfile from "@/components/person";
-export default function PersonPage() {
-  return (
-    <ExplorerPage page="person">
-      {(view) => <PersonProfile view={view} />}
-    </ExplorerPage>
-  );
+import { PersonView } from "@/components/person";
+import { listConcepts } from "@/features/concepts";
+import { filterConcepts } from "@/features/filters";
+
+export default async function PersonPage() {
+  return <PersonView concepts={filterConcepts(await listConcepts())} />;
 }

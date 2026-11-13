@@ -46,7 +46,7 @@ const waveCoverageSchema = z.object({
 });
 export type WaveCoverage = z.infer<typeof waveCoverageSchema>;
 
-const coverageSchema = z.object({
+export const coverageSchema = z.object({
   key: z.string(),
   waves: z.array(waveCoverageSchema),
 });

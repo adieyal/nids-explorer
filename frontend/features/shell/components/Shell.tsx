@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { selectionQuery } from "@/features/filters";
+import { ADD_FILTER, selectionQuery } from "@/features/filters";
 import { href } from "@/lib/api";
 import { CohortSelector } from "./CohortSelector";
 import { Lookup } from "./Lookup";
@@ -51,6 +51,12 @@ export function Shell({ children }: { children: ReactNode }) {
     query.addEventListener("change", close);
     return () => query.removeEventListener("change", close);
   }, []);
+  // `add=` opens a new filter's editor in the sidebar, so a narrow screen
+  // shows the drawer.
+  const adding = search.get(ADD_FILTER);
+  useEffect(() => {
+    if (adding && !matchMedia(wideScreen).matches) setDrawerOpen(true);
+  }, [adding]);
   useEffect(() => {
     if (!drawerOpen) return;
     // The rest of the page is inert while the drawer is open, so Escape is
