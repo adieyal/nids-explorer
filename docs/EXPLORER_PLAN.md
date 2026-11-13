@@ -18,7 +18,7 @@ Each phase is split into PRs of at most 20 production files. Sizes: S ≈ 1 PR, 
 | 1 | Concept layer | L | — | Foundation for everything malleable |
 | 2 | Any concept as filter, chart or domain; new app shell | L | 1 | Biggest visible unlock; introduces the predicate AST |
 | 3 | Transitions for any concept; person timeline | M | 1 | Generalises the strongest existing view |
-| 4 | Cohorts v2 | M | 2 | Dynamic cohorts, set algebra, comparison |
+| 4 | Cohorts v2 | L | 2 | Dynamic cohorts, set algebra, comparison |
 | 5 | Rule language: text syntax and temporal rules | L | 4 | Same AST as phase 2, plus "across waves" |
 | 6 | Relational rules, life events, household graph | L | 5 | Household/kinship rules; events as built-in rules |
 | 7 | Analysis extras | M each | 1–6 | Weights, attrition, data quality, kinship, search |
@@ -118,9 +118,20 @@ Concept
 - Edit, duplicate and version cohorts.
 - **Compare:** cohort A vs cohort B shown side by side on every chart, card and transition view.
 - **Saved views:** a named chart or table spec (concept, waves, chart type, split) that can be applied to any cohort.
-- Household cohorts (entity = household-wave).
 
-**Open questions:** Whether a dynamic cohort's baseline wave is part of its definition. How editing a cohort affects views and comparisons that reference it. Storage schema migration from today's `cohorts` table.
+**Decided (2026-11-13):** the full design is in `docs/design/phase4.md`, with ADRs 0008–0011.
+
+- **AST:** new nodes `Or` and `Not`; grouping is nesting. In URLs, one `f=` value may use `|` (or), `;` (and), `!` (not) and `( )`. Repeated `f=` values are still ANDed, and every existing `f=` text parses unchanged. Predicates are stored as a JSON document (in the shared fixture's shape) so that phase 5–6 nodes are additive (ADR 0008).
+- **Cohort kinds:** dynamic cohorts store `(wave, predicate)`; snapshots store frozen IDs plus their origin. The baseline wave is part of the definition. Today's saved cohorts migrate as snapshots, with a file backup, and the old table is kept as `cohorts_v0` (ADR 0009).
+- **Set algebra** (union, intersection, difference) always produces a snapshot, because under Kleene logic `A and not B` is not `A \ B`.
+- **Edits and versions:** changing a definition appends a version; renaming does not. URLs reference the current version.
+- **Invalid definitions:** a cohort with an invalid stored definition is listed with its issues. Scoped data answers `409 cohort_invalid`, and the page shows a fix panel, never a 400 or the entire dataset.
+- **Active cohort:** `cohort=` and `vs=` live in the URL. The cookie and `/session` are removed (ADR 0010).
+- **Saved views** are stored page parameters (`c=`, `wave=`), owned by a new `views` module (ADR 0011).
+- **Compare** adds a `compare` block with side B on a shared axis taken over A ∪ B. Phase 3's transition endpoints accept the same envelope.
+- **Members:** a paginated, compact `/members` endpoint replaces resending the whole cohort per page.
+- **Household cohorts** move to phase 6. The schema reserves `entity`.
+- **PRs** (nine): P4-1 rules, P4-2 cohorts module and store, P4-3 views, P4-6 OR/NOT chips and P4-7 cohorts pages run in parallel. Then P4-4 cohort API and legacy backend deletion, and P4-5 compare backend. Then P4-8 shell sidebar and legacy frontend deletion, and P4-9 views and compare UI.
 
 ## Phase 5 — Rule language: text syntax and temporal rules
 
@@ -144,6 +155,7 @@ cohort recently_divorced = person where
 - **Life events as a built-in rule library:** birth, death, marriage, divorce or separation, household move, job gained or lost, school entry or exit. Each is an editable rule, so users can see and change the definition.
 - Event timeline on the person page; event counts per cohort.
 - Household continuity network across all four waves (splits and merges), not only adjacent-wave cards.
+- Household cohorts (entity = household-wave), moved from phase 4: household-level selection needs a second matcher and member identity, and its useful rules are relational. The `cohort.entity` column is already reserved.
 
 ```
 define moved(a, b) = resident_overlap(household@a, household@b) < 0.5
