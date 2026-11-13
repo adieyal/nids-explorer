@@ -4,7 +4,8 @@ import { DomainEditor } from "@/features/domains";
 import { selectionQuery, type FilterConcept } from "@/features/filters";
 import { PersonTimeline, type Timeline } from "@/features/people";
 import { domainSchema, href, type View } from "@/lib/api";
-import { Button, PageHeader, type Crumb, type Wave } from "@/ui";
+import { Button, PageHeader, Panel, type Crumb, type Wave } from "@/ui";
+import styles from "./person.module.css";
 import { number, SourceFields } from "./ui";
 // The person page, rendered on the server; the domain editor and the source
 // field search are its client leaves. `params` is the page URL's query,
@@ -75,12 +76,14 @@ export function PersonProfile({
             { label: `Person ${data.pid}` },
           ]
         : [overview, { label: `Person ${data.pid}` }];
-  const observed = data.history.filter((observation) => observation.person).length,
+  // The timeline's own statuses: observed is a wave with an interview record,
+  // not a deceased wave or one with no evidence.
+  const observed = timeline.waves.filter((wave) => wave.status === "observed").length,
     person = data.current.person,
     summary = [
       person?.gender,
       person && person.age !== null ? `${number(person.age)} in wave ${data.filters.wave}` : null,
-      `${observed} of 4 waves observed`,
+      `${observed} of ${timeline.waves.length} waves observed`,
     ]
       .filter(Boolean)
       .join(" · ");
@@ -171,26 +174,29 @@ export function PersonProfile({
           )}
         </section>
       )}
-      <section>
-        <h2>Roster-listed households</h2>
-        <div className="membership-cards">
-          {data.memberships.map(([wave, hhid, residency, relationship]) => (
-            <Link
-              key={`${wave}-${hhid}`}
-              className="membership-card"
-              href={href(`/households/${wave}/${hhid}`, base, { wave })}
-            >
-              <span className="eyebrow">Wave {wave}</span>
-              <strong>Household {hhid}</strong>
-              <span>{residency}</span>
-              <span>{relationship}</span>
-            </Link>
-          ))}
-        </div>
-        {!data.memberships.length && (
-          <p>No household roster entry recorded in this wave.</p>
+      <Panel title="Roster-listed households">
+        {data.memberships.length ? (
+          <ul className={styles.households}>
+            {data.memberships.map(([wave, hhid, residency, relationship]) => (
+              <li key={`${wave}-${hhid}`}>
+                <Link
+                  className={styles.household}
+                  href={href(`/households/${wave}/${hhid}`, base, { wave })}
+                >
+                  <span className={styles.wave}>Wave {wave}</span>
+                  <strong>Household {hhid}</strong>
+                  <span>{residency}</span>
+                  <span>{relationship}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className={styles.empty}>
+            No household roster entry recorded in this wave.
+          </p>
         )}
-      </section>
+      </Panel>
       <SourceFields
         wave={data.filters.wave}
         fields={data.fields}

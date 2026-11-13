@@ -2,13 +2,10 @@ import type { z } from "zod";
 import type { indicatorSchema } from "@/lib/api";
 import { formatDecimal, formatMoney, number } from "@/ui/format";
 
-// The sample median in whole rand, or with at most one decimal. The backend's
-// median_display ("R3,947.53") says whether the concept is money; the number
-// itself comes from `numeric.median`.
-function median(card: ConceptCardData) {
-  const value = card.numeric?.median;
-  if (value == null) return card.median_display;
-  return /^\u2212?R/.test(card.median_display)
+// A number or money value as the whole explorer shows it: rand without cents,
+// other numbers with at most one decimal. The indicator's measure says which.
+function amount(card: ConceptCardData, value: number) {
+  return card.indicator.measure === "money"
     ? formatMoney(value)
     : formatDecimal(value, 1);
 }
@@ -22,7 +19,11 @@ export function ConceptCard({ card }: { card: ConceptCardData }) {
     <article className="indicator-card">
       <header>
         <h3>{card.indicator.title}</h3>
-        <p className="indicator-value">{card.value}</p>
+        <p className="indicator-value">
+          {typeof card.value === "number"
+            ? amount(card, card.value)
+            : card.value}
+        </p>
         <p className="indicator-unit">{card.indicator.unit}</p>
       </header>
       {card.numeric?.percentile != null && (
@@ -72,7 +73,12 @@ export function ConceptCard({ card }: { card: ConceptCardData }) {
       )}
       {card.numeric && (
         <p>
-          Sample median <strong>{median(card)}</strong>
+          Sample median{" "}
+          <strong>
+            {card.numeric.median == null
+              ? "Not recorded"
+              : amount(card, card.numeric.median)}
+          </strong>
         </p>
       )}
       {card.same_percent != null && (

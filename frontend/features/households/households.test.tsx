@@ -55,8 +55,8 @@ describe("household cards", () => {
   const cards = hydrateCards(
     householdCardsSchema.parse(cardsFixture),
     [
-      { key: "household_income", title: "Household income", unit: "rand per month", note: "" },
-      { key: "household_spending", title: "Household spending", unit: "rand per month", note: "" },
+      { key: "household_income", title: "Household income", kind: "money", unit: "rand per month", note: "" },
+      { key: "household_spending", title: "Household spending", kind: "money", unit: "rand per month", note: "" },
     ],
     catalog,
   );

@@ -4,7 +4,7 @@
     {
       "indicator_id": "household_income",
       "variable_id": "1:household_derived:w1_hhincome",
-      "value": "R3,500",
+      "value": 3500,
       "raw": "3500",
       "available": true,
       "population": "Households of people in wave 1 with a usable value",
@@ -20,13 +20,12 @@
       },
       "categories": [],
       "same_percent": null,
-      "median_display": "R3,600",
       "explanation": ""
     },
     {
       "indicator_id": "household_spending",
       "variable_id": "1:household_derived:w1_expenditure",
-      "value": "R2,100",
+      "value": 2100,
       "raw": "2100",
       "available": true,
       "population": "Households of people in wave 1 with a usable value",
@@ -42,7 +41,6 @@
       },
       "categories": [],
       "same_percent": null,
-      "median_display": "R2,300",
       "explanation": ""
     },
     {
@@ -70,7 +68,6 @@
         }
       ],
       "same_percent": 60.0,
-      "median_display": "",
       "explanation": ""
     }
   ],

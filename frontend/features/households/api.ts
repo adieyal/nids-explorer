@@ -88,7 +88,7 @@ export function hydrateFilmstrip(
 
 export type HouseholdCards = { domain: string; cards: ConceptCardData[] };
 // What a card needs to know about a curated concept.
-export type CardConcept = { key: string; title: string; unit: string; note: string };
+export type CardConcept = { key: string; title: string; kind: string; unit: string; note: string };
 
 // The household concepts of `domain` (the API's default domain when null) as
 // cards, compared with the households of the cohort.
@@ -119,11 +119,15 @@ export function hydrateCards(
   return {
     domain: wire.domain,
     cards: wire.cards.map(({ indicator_id, variable_id, ...card }) => {
-      const concept = wire.indicators[indicator_id] ?? curated.get(indicator_id);
+      const wired = wire.indicators[indicator_id],
+        listed = curated.get(indicator_id),
+        concept = wired ?? listed;
       if (!concept) throw new Error(`Unknown concept ${indicator_id}.`);
+      // The card formats money by its measure: the wire's own, else the concept's kind.
+      const measure = wired?.measure ?? listed?.kind ?? "number";
       return {
         ...card,
-        indicator: { title: concept.title, unit: concept.unit, note: concept.note },
+        indicator: { title: concept.title, measure, unit: concept.unit, note: concept.note },
         variable: variable_id === null ? null : variableFor(catalog, variable_id),
       };
     }),

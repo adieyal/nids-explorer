@@ -1,0 +1,39 @@
+/* The person page's roster-listed households: one link per wave, in a Panel. */
+.households {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.household {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  height: 100%;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  color: var(--ink);
+  font-size: var(--text-sm);
+  text-decoration: none;
+}
+.household:hover {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+}
+.wave {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+.household strong {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-semibold);
+}
+.empty {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}

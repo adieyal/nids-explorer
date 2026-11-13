@@ -261,11 +261,7 @@ export function FilterChips({
             next[at] = { negated: current?.negated ?? false, condition: parseFilter(text) };
             commitChip(Math.min(index, texts.length), [formatLiterals(next)]);
           }}
-          onDone={() =>
-            editing?.below || known.length <= 1
-              ? finishEditing()
-              : setEditing({ index, literal: null, concept: null, isNew: false, below: false })
-          }
+          onDone={editing?.below ? finishEditing : undefined}
         />
       )
     );
