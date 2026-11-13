@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { issueSchema, type Issue } from "./api";
 
 // Server-side access to the Python API. Server Components call Python
 // directly, not through the /api rewrite the browser uses.
@@ -7,11 +8,14 @@ const BACKEND_URL = process.env.NIDS_BACKEND_URL ?? "http://127.0.0.1:8767";
 const errorSchema = z.object({
   error: z.object({ status: z.number(), message: z.string() }),
 });
+// Invalid filters answer 400 with one issue per offending filter.
+const issuesSchema = z.object({ issues: z.array(issueSchema) });
 
 export class BackendError extends Error {
   constructor(
     readonly status: number,
     message: string,
+    readonly issues: Issue[] = [],
   ) {
     super(message);
     this.name = "BackendError";
@@ -25,27 +29,33 @@ async function backendRequest(path: string, init: RequestInit): Promise<unknown>
   if (response.status === 204) return undefined;
   const body: unknown = await response.json();
   if (!response.ok) {
-    const parsed = errorSchema.safeParse(body);
+    const parsed = errorSchema.safeParse(body),
+      issues = issuesSchema.safeParse(body);
     throw new BackendError(
       response.status,
       parsed.success
         ? parsed.data.error.message
         : `The explorer API answered ${response.status}.`,
+      issues.success ? issues.data.issues : [],
     );
   }
   return body;
 }
 
-// Fetches a JSON endpoint and parses it with `schema`.
+// Fetches a JSON endpoint and parses it with `schema`. `cookie` forwards the
+// browser's cookies, so the saved cohort applies.
 export async function backendJson<T extends z.ZodType>(
   path: string,
   schema: T,
   init: RequestInit = { cache: "no-store" },
+  cookie = "",
 ): Promise<z.output<T>> {
   return schema.parse(
     await backendRequest(path, {
       ...init,
-      headers: { Accept: "application/json" },
+      headers: cookie
+        ? { Accept: "application/json", Cookie: cookie }
+        : { Accept: "application/json" },
     }),
   );
 }

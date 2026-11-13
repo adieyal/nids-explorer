@@ -1,8 +1,9 @@
 "use client";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useId, useMemo, useState } from "react";
 import { conceptEntry } from "@/features/concepts";
+import { useNavigate } from "@/features/shell";
 import { href, type Issue, type Predicate } from "@/lib/api";
 import { filterLabel, toFilterConcept, type FilterConcept } from "../labels";
 import {
@@ -66,7 +67,7 @@ export function FilterChips({
   current: boolean;
   issues: Issue[];
 }) {
-  const router = useRouter(),
+  const navigate = useNavigate(),
     pathname = usePathname(),
     search = useSearchParams(),
     id = useId(),
@@ -88,15 +89,18 @@ export function FilterChips({
     warnings = current ? (predicate?.warnings ?? []) : [];
 
   // The backend answers with the canonical form of what it applied, including
-  // translated legacy parameters; the URL then says the same, in place.
+  // translated legacy parameters; the URL then says the same, in place. The
+  // selection is unchanged, so the server need not render again.
   useEffect(() => {
     if (!applied) return;
     if (!hasLegacyFilters(search) && sameTexts(filterTexts(search), applied))
       return;
-    router.replace(href(pathname, canonicalQuery(search, applied)), {
-      scroll: false,
-    });
-  }, [applied, search, pathname, router]);
+    window.history.replaceState(
+      null,
+      "",
+      href(pathname, canonicalQuery(search, applied)),
+    );
+  }, [applied, search, pathname]);
 
   // A concept from outside the curated list is fetched once it is needed.
   const wanted = [
@@ -135,8 +139,8 @@ export function FilterChips({
       isNew: true,
       below: true,
     });
-    router.replace(href(pathname, withoutAdd(search)), { scroll: false });
-  }, [adding, search, pathname, router]);
+    window.history.replaceState(null, "", href(pathname, withoutAdd(search)));
+  }, [adding, search, pathname]);
 
   // Close the editor when its filter has gone (Back, Forward, removal), and
   // treat a new filter as existing once its first edit is in the URL.
@@ -147,7 +151,7 @@ export function FilterChips({
 
   const chipId = (index: number) => `${id}-chip-${index}`;
   function commit(next: readonly string[]) {
-    router.push(href(pathname, withFilters(search, next)), { scroll: false });
+    navigate(href(pathname, withFilters(search, next)), { scroll: false });
   }
   function remove(index: number) {
     if (editing?.index === index) setEditing(null);
@@ -332,7 +336,15 @@ export function FilterChips({
           prefetch={false}
           className={styles.clear}
           href={href(pathname, withoutFilters(search))}
-          onClick={() => setEditing(null)}
+          onClick={(event) => {
+            setEditing(null);
+            if (event.button || event.metaKey || event.ctrlKey || event.shiftKey)
+              return;
+            event.preventDefault();
+            navigate(event.currentTarget.getAttribute("href") ?? "/", {
+              scroll: false,
+            });
+          }}
         >
           Clear filters
         </Link>

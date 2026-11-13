@@ -1,3 +1,6 @@
+// The page protocol, on the server only: the wire form of each page, the
+// versioned catalogue that resolves its variable references, and hydration
+// into the views components consume.
 import { z } from "zod";
 import {
   domainSchema,
@@ -5,7 +8,6 @@ import {
   familySchema,
   filtersSchema,
   indicatorSchema,
-  jsonRequest,
   metaSchema,
   moduleSchema,
   pageSchema,
@@ -15,6 +17,7 @@ import {
   type Family,
   type Page,
 } from "./api";
+import { backendJson, catalogueReader } from "./backend";
 
 const textMap = z.record(z.string(), z.string());
 export const metadataSchema = z
@@ -63,11 +66,11 @@ export const metadataSchema = z
       ]),
     ),
   }));
-const sessionSchema = metaSchema
+export const sessionSchema = metaSchema
   .pick({ active_cohort: true, saved_cohorts: true })
   .extend({ revision: z.string() });
-type Metadata = z.infer<typeof metadataSchema>;
-type Session = z.infer<typeof sessionSchema>;
+export type Metadata = z.infer<typeof metadataSchema>;
+export type Session = z.infer<typeof sessionSchema>;
 const fieldValueSchema = z.object({
   variable_id: z.string(),
   value: z.string(),
@@ -192,60 +195,8 @@ export const wirePageSchema = z.discriminatedUnion("page", [
   }),
 ]);
 type WirePage = z.infer<typeof wirePageSchema>;
-const catalogs = new Map<string, Promise<Metadata>>();
-let sessionRequest: { key: string; value: Promise<Session> } | null = null;
-
-async function metadataFor(version: string): Promise<Metadata> {
-  let pending = catalogs.get(version);
-  if (!pending) {
-    pending = jsonRequest(`/api/metadata/${encodeURIComponent(version)}`, {
-      cache: "force-cache",
-    })
-      .then((value) => {
-        const catalog = metadataSchema.parse(value);
-        if (catalog.version !== version)
-          throw new Error(
-            "Survey metadata version does not match the response. Reload this page.",
-          );
-        return catalog;
-      })
-      .catch((error) => {
-        catalogs.delete(version);
-        throw error;
-      });
-    catalogs.set(version, pending);
-    // HTTP cache retains other versions; keep the current app's catalog in memory.
-    for (const key of catalogs.keys())
-      if (key !== version) catalogs.delete(key);
-  }
-  return pending;
-}
-async function sessionFor(
-  activeId: string | null,
-  revision: string,
-): Promise<Session> {
-  const key = `${revision}:${activeId ?? ""}`;
-  if (sessionRequest?.key !== key) {
-    const value = jsonRequest("/api/session")
-      .then((value) => {
-        const session = sessionSchema.parse(value);
-        if (
-          (session.active_cohort?.identifier ?? null) !== activeId ||
-          session.revision !== revision
-        )
-          throw new Error(
-            "The active cohort changed while loading. Try this selection again.",
-          );
-        return session;
-      })
-      .catch((error) => {
-        if (sessionRequest?.key === key) sessionRequest = null;
-        throw error;
-      });
-    sessionRequest = { key, value };
-  }
-  return sessionRequest.value;
-}
+// The catalogue, cached in memory per version.
+export const readCatalogue = catalogueReader(metadataSchema);
 function variableFor(catalog: Metadata, id: string) {
   const variable = catalog.variables[id];
   if (!variable)
@@ -310,7 +261,7 @@ function familyFor(
     notes: ref.notes,
   };
 }
-function hydrate(wire: WirePage, catalog: Metadata, session: Session): Page {
+export function hydrate(wire: WirePage, catalog: Metadata, session: Session): Page {
   const meta = {
     ...session,
     modules: catalog.modules,
@@ -435,32 +386,23 @@ function hydrate(wire: WirePage, catalog: Metadata, session: Session): Page {
       return pageSchema.parse({ ...wire, meta });
   }
 }
-export async function pageRequest(
-  url: string,
-  init: RequestInit = {},
-): Promise<Page> {
-  const wire = wirePageSchema.parse(await jsonRequest(url, init));
-  const [catalog, session] = await Promise.all([
-    metadataFor(wire.metadata_version),
-    sessionFor(wire.active_cohort_id, wire.session_revision),
-  ]);
-  if (init.signal?.aborted)
-    throw new DOMException("Request cancelled", "AbortError");
-  return hydrate(wire, catalog, session);
-}
 const suggestionResponse = z.object({
   metadata_version: z.string(),
   variables: z.array(z.string()),
 });
-export async function searchSuggestions(
-  url: string,
+// Autocomplete for variable names (`variables`) or a record's fields
+// (`fields`): the API matches `query` (its `q`, `scope`, `module` and wave
+// parameters) and the catalogue names and labels each match.
+export async function textSuggestions(
+  query: URLSearchParams,
   scope: "variables" | "fields",
-  init: RequestInit = {},
-) {
-  const result = suggestionResponse.parse(await jsonRequest(url, init)),
-    catalog = await metadataFor(result.metadata_version);
-  if (init.signal?.aborted)
-    throw new DOMException("Request cancelled", "AbortError");
+): Promise<{ value: string; label: string }[]> {
+  const [result, catalog] = await Promise.all([
+    backendJson(`/search/suggestions?${query}`, suggestionResponse),
+    readCatalogue(),
+  ]);
+  if (result.metadata_version !== catalog.version)
+    throw new Error("Survey metadata changed while loading. Reload this page.");
   return result.variables.map((id) => {
     const variable = variableFor(catalog, id);
     return {

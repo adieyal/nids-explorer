@@ -1,13 +1,19 @@
 "use client";
 import { createContext, useContext, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import type { Filters, Meta } from "@/lib/api";
 
-// What the shell chrome needs from the loaded page view.
-export type Chrome = { filters: Filters; meta: Meta; refresh: () => void };
+export type NavigateOptions = {
+  scroll?: boolean;
+  replace?: boolean;
+  // Re-render the shell too: the session changed (a cohort was saved or
+  // activated through the /api rewrite).
+  refresh?: boolean;
+};
 
 type ShellContextValue = {
-  publish: (chrome: Chrome | null) => void;
+  // Navigates in the shell's transition: the old view stays visible, dimmed
+  // and aria-busy, and the progress bar shows until the new view renders.
+  navigate: (href: string, options?: NavigateOptions) => void;
   // The sidebar element that a page fills through ShellSidebar.
   sidebarSlot: HTMLElement | null;
 };
@@ -20,9 +26,10 @@ function useShell(caller: string) {
   return shell;
 }
 
-// A page view publishes its filters, metadata and refresh to the shell chrome.
-export function usePublishChrome() {
-  return useShell("usePublishChrome").publish;
+// Wave, filter, tab and page changes navigate through the shell, so the
+// progress bar and the dimmed view show while the server renders.
+export function useNavigate() {
+  return useShell("useNavigate").navigate;
 }
 
 // Renders a page's own controls in the shell sidebar (the drawer on narrow

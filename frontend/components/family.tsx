@@ -6,7 +6,7 @@ import {
   useRef,
   type MouseEvent,
 } from "react";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "@/features/shell";
 import type { Family, FamilyLayout } from "@/lib/api";
 
 const colors: Record<Family["links"][number]["kind"], string> = {
@@ -33,7 +33,7 @@ export function FamilyDiagram({
   focusPid?: number;
   minHeight?: number;
 }) {
-  const router = useRouter(),
+  const navigate = useNavigate(),
     host = useRef<HTMLDivElement>(null),
     previous = useRef(new Map<string, DOMRect>()),
     markerId = useId();
@@ -108,7 +108,7 @@ export function FamilyDiagram({
     const url = target.closest("a")?.getAttribute("href");
     if (url?.startsWith("/people/")) {
       event.preventDefault();
-      router.push(url);
+      navigate(url);
     }
   }
   return (

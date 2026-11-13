@@ -1,11 +1,14 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MouseEvent } from "react";
 import { ConceptPicker, withFilters, type FilterConcept } from "@/features/filters";
+import { useNavigate } from "@/features/shell";
 import { href, MISSING_REASON_LABELS, missingReasonSchema } from "@/lib/api";
+import { Skeleton } from "@/ui";
 import { number } from "@/ui/format";
-import { fetchChart, type ChartData, type Crosstab, type Distribution } from "../api";
+import { chartData } from "../actions";
+import type { ChartResult, Crosstab, Distribution } from "../api";
 import { formatChart, parseChart } from "../params";
 import styles from "./Charts.module.css";
 
@@ -17,52 +20,77 @@ const share = new Intl.NumberFormat("en-ZA", {
 const percentText = (percent: number | null) =>
   percent === null ? "–" : share.format(percent / 100);
 
-type Loaded =
-  | { request: string; chart: ChartData }
-  | { request: string; error: string };
-
-// One chart of the overview: `text` is its `c=` parameter. `selection` holds
-// the view's wave and canonical filters; `onChange` replaces the chart's
-// parameter, or removes the chart when given null.
+// One chart of the overview: `text` is its `c=` parameter. `initial` is the
+// chart from the server render, which loads every chart with the page; an
+// edited chart has none until the next render, so it is fetched here.
+// `selection` holds the view's wave and canonical filters; `onChange` replaces
+// the chart's parameter, or removes the chart when given null.
 export function ChartCard({
   text,
+  initial,
   concepts,
   selection,
   onChange,
 }: {
   text: string;
+  initial: ChartResult | undefined;
   concepts: FilterConcept[];
   selection: string;
   onChange: (text: string | null) => void;
 }) {
   const spec = parseChart(text),
     request = spec ? `${selection}&${formatChart(spec)}` : "",
-    [loaded, setLoaded] = useState<Loaded | null>(null),
+    navigate = useNavigate(),
+    [fetched, setFetched] = useState<
+      (ChartResult & { request: string }) | null
+    >(null),
     [splitting, setSplitting] = useState(false),
     title = (key: string) =>
       concepts.find((concept) => concept.key === key)?.title ?? key;
   useEffect(() => {
-    const chart = parseChart(text);
-    if (!chart) return;
-    const controller = new AbortController();
-    fetchChart(new URLSearchParams(selection), chart, controller.signal).then(
-      (result) => setLoaded({ request, chart: result }),
+    if (initial || !parseChart(text)) return;
+    let current = true;
+    chartData(selection, text).then(
+      (result) => {
+        if (current) setFetched({ ...result, request });
+      },
       (error: unknown) => {
-        if (controller.signal.aborted) return;
-        setLoaded({
-          request,
-          error: error instanceof Error ? error.message : "Could not load this chart.",
-        });
+        if (current)
+          setFetched({
+            request,
+            error:
+              error instanceof Error ? error.message : "Could not load this chart.",
+          });
       },
     );
-    return () => controller.abort();
-  }, [request, selection, text]);
+    return () => {
+      current = false;
+    };
+  }, [initial, request, selection, text]);
+  const loaded = initial ?? (fetched?.request === request ? fetched : null);
+  // Drill-downs are filter changes: they navigate in the shell's transition.
+  function drillDown(event: MouseEvent<HTMLElement>) {
+    if (
+      event.button !== 0 ||
+      event.metaKey ||
+      event.ctrlKey ||
+      event.altKey ||
+      event.shiftKey ||
+      !(event.target instanceof Element)
+    )
+      return;
+    const target = event.target.closest("a")?.getAttribute("href");
+    if (!target?.startsWith("/")) return;
+    event.preventDefault();
+    navigate(target, { scroll: false });
+  }
   const heading = spec ? title(spec.concept) : text;
   return (
     <section
       className={spec?.by ? `${styles.card} ${styles.wide}` : styles.card}
       aria-label={`Chart: ${heading}${spec?.by ? ` by ${title(spec.by)}` : ""}`}
-      aria-busy={Boolean(spec) && loaded?.request !== request}
+      aria-busy={Boolean(spec) && !loaded}
+      onClick={drillDown}
     >
       <header className={styles.cardHeader}>
         <div>
@@ -110,7 +138,7 @@ export function ChartCard({
           c=&lt;concept&gt;:by=&lt;concept&gt;.
         </p>
       )}
-      {spec && !loaded && <p className={styles.note}>Loading…</p>}
+      {spec && !loaded && <Skeleton shape="chart" />}
       {loaded && "error" in loaded && (
         <p role="alert" className={styles.error}>
           {loaded.error}

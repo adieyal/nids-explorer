@@ -1,6 +1,6 @@
 export { Shell } from "./components/Shell";
 export {
   ShellSidebar,
-  usePublishChrome,
-  type Chrome,
+  useNavigate,
+  type NavigateOptions,
 } from "./components/ShellContext";

@@ -1,32 +1,43 @@
 "use client";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
+import { use, useState } from "react";
 import { ConceptPicker, type FilterConcept } from "@/features/filters";
 import { href } from "@/lib/api";
+import type { ChartResult } from "../api";
 import { chartTexts, withCharts } from "../params";
 import { ChartCard } from "./ChartCard";
 import styles from "./Charts.module.css";
 
 // The overview's charts, as the URL's `c=` parameters list them, over the
-// displayed view's wave and canonical `filters`.
+// displayed view's wave and canonical `filters`. `charts` resolves to the
+// server's charts for this render, keyed by `c=` text; render the grid in a
+// Suspense boundary.
 export function ChartGrid({
   concepts,
   wave,
   filters,
+  charts,
 }: {
   concepts: FilterConcept[];
   wave: number;
   filters: readonly string[];
+  charts: Promise<Record<string, ChartResult>>;
 }) {
   const search = useSearchParams(),
-    router = useRouter(),
     pathname = usePathname(),
+    initial = use(charts),
     [adding, setAdding] = useState(false),
     texts = chartTexts(search),
     selection = new URLSearchParams({ wave: String(wave) });
   for (const text of filters) selection.append("f", text);
+  // Adding, splitting or removing a chart changes only the URL (no server
+  // render); the edited card fetches its own chart.
   const write = (next: readonly string[]) =>
-    router.push(href(pathname, withCharts(search, next)), { scroll: false });
+    window.history.pushState(
+      null,
+      "",
+      href(pathname, withCharts(search, next)),
+    );
   return (
     <section className={styles.charts} aria-labelledby="charts-heading">
       <div className={styles.heading}>
@@ -61,6 +72,7 @@ export function ChartGrid({
             // remounts only that card.
             key={`${index}:${text}`}
             text={text}
+            initial={initial[text]}
             concepts={concepts}
             selection={selection.toString()}
             onChange={(next) =>

@@ -5,9 +5,5 @@ export const metadata: Metadata = { title: "Concepts · NIDS explorer" };
 
 export default async function ConceptsPage() {
   const concepts = await listConcepts();
-  return (
-    <main id="main" tabIndex={-1}>
-      <ConceptCatalogue concepts={concepts} />
-    </main>
-  );
+  return <ConceptCatalogue concepts={concepts} />;
 }

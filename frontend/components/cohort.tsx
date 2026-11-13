@@ -12,13 +12,7 @@ import {
   SaveCohort,
 } from "./ui";
 import TrajectoryChart from "./trajectories";
-export default function Cohort({
-  view,
-  onSaved,
-}: {
-  view: View<"cohort">;
-  onSaved: () => void;
-}) {
+export default function Cohort({ view }: { view: View<"cohort"> }) {
   const search = useSearchParams(),
     { data, meta } = view,
     { filters, history, selected } = data,
@@ -46,7 +40,7 @@ export default function Cohort({
         four waves, before and after selection.
       </Heading>
       {!meta.active_cohort && (
-        <SaveCohort filters={filters} params={params} onSaved={onSaved} />
+        <SaveCohort filters={filters} params={params} />
       )}
       <section className="baseline-panel">
         <div>

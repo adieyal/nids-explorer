@@ -118,6 +118,16 @@
 .content {
   min-width: 0;
 }
+/* While a navigation renders, the old view stays visible but dimmed. */
+.main[data-pending="true"] {
+  opacity: 0.6;
+  transition: opacity 0.15s ease 0.15s;
+}
+@media (prefers-reduced-motion: reduce) {
+  .main[data-pending="true"] {
+    transition: none;
+  }
+}
 
 @media (max-width: 1200px) {
   .badge {
@@ -126,7 +136,8 @@
 }
 @media (max-width: 900px) {
   .topbar {
-    position: static;
+    /* Relative, not static: the progress bar is positioned in it. */
+    position: relative;
     flex-wrap: wrap;
     gap: var(--space-2) var(--space-4);
     padding: var(--space-2) var(--space-4);
