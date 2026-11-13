@@ -13,6 +13,7 @@ from .application.use_cases import (
     domain_cards,
     duplicate_domain,
     get_domain,
+    household_keys,
     list_domains,
     update_domain,
 )
@@ -76,3 +77,29 @@ class DomainsFacade:
         `hhid`, and comparing with `persons` (a saved cohort named `cohort_name`) or, if None, everyone."""
         keys = get_domain(self._store, identifier).concepts
         return domain_cards(self._concepts, self._distributions, keys, wave, pid, hhid, persons, cohort_name)
+
+    def card(
+        self,
+        key: str,
+        wave: int,
+        *,
+        pid: int,
+        hhid: int | None,
+        persons: frozenset[int] | None,
+        cohort_name: str | None,
+    ) -> ConceptCard:
+        """The card of concept `key` as `cards` builds it; a removed concept gets a removed card."""
+        return domain_cards(self._concepts, self._distributions, (key,), wave, pid, hhid, persons, cohort_name)[0]
+
+    def household_cards(
+        self,
+        identifier: str,
+        wave: int,
+        *,
+        hhid: int,
+        persons: frozenset[int] | None,
+        cohort_name: str | None,
+    ) -> tuple[ConceptCard, ...]:
+        """Cards for the domain's household concepts only, compared with the households of `persons` (or all)."""
+        keys = household_keys(self._concepts, get_domain(self._store, identifier).concepts)
+        return domain_cards(self._concepts, self._distributions, keys, wave, None, hhid, persons, cohort_name)

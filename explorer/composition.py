@@ -11,12 +11,14 @@ from explorer.data import DATABASE
 from explorer.modules.concepts import ConceptDefinitionError, ConceptsFacade
 from explorer.modules.distributions import DistributionsFacade
 from explorer.modules.domains import DomainsFacade
+from explorer.modules.households import HouseholdsFacade
 from explorer.modules.rules import RulesFacade
 from explorer.modules.trajectories import TrajectoriesFacade
 from explorer.persistence.duckdb.concepts.raw_variables import DuckDbRawVariables
 from explorer.persistence.duckdb.concepts.values import DuckDbConceptValues
 from explorer.persistence.duckdb.concepts.variable_catalogue import DuckDbVariableCatalogue
 from explorer.persistence.duckdb.distributions.counts import DuckDbValueCounts
+from explorer.persistence.duckdb.households.links import DuckDbHouseholdLinks
 from explorer.persistence.duckdb.rules.matching import DuckDbPeopleMatcher
 from explorer.persistence.duckdb.trajectories.reader import DuckDbTrajectoryReader
 from explorer.persistence.files.concepts import TomlConceptRepository
@@ -47,6 +49,10 @@ def build_distributions(connection: duckdb.DuckDBPyConnection, concepts: Concept
 def build_domains(concepts: ConceptsFacade, distributions: DistributionsFacade, store_path: Path) -> DomainsFacade:
     """User domains are kept in the sqlite user store at `store_path`."""
     return DomainsFacade.from_ports(concepts=concepts, distributions=distributions, store=SqliteDomainStore(store_path))
+
+
+def build_households(connection: duckdb.DuckDBPyConnection) -> HouseholdsFacade:
+    return HouseholdsFacade.from_ports(links=DuckDbHouseholdLinks(connection))
 
 
 def build_rules(connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade) -> RulesFacade:
