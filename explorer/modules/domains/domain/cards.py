@@ -68,6 +68,13 @@ def not_collected_card(concept: Concept, wave: int) -> ConceptCard:
     )
 
 
+def removed_card(key: str) -> ConceptCard:
+    """A user domain may name a concept that no longer exists (dropped from the curated file or the release)."""
+    return ConceptCard(
+        key, None, 'Concept removed', '', False, '', 0, 0, None, (), None, '', f'This concept no longer exists ({key}).'
+    )
+
+
 def concept_card(
     concept: Concept,
     wave: int,

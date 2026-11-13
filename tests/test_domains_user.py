@@ -134,7 +134,24 @@ class ApiTests(unittest.TestCase):
     def setUp(self) -> None:
         directory = tempfile.TemporaryDirectory()
         self.addCleanup(directory.cleanup)
-        self.client: FlaskClient = create_app(Path(directory.name) / 'cohorts.sqlite').test_client()
+        self.path = Path(directory.name) / 'cohorts.sqlite'
+        self.client: FlaskClient = create_app(self.path).test_client()
+
+    def test_a_concept_that_no_longer_exists_renders_a_card_saying_so(self) -> None:
+        # Stored directly: the API refuses unknown concepts, but a concept can disappear after it was added.
+        SqliteDomainStore(self.path).add('Old', ('marital_status', 'adult.a_gone'), None)
+        response = self.client.get('/people/314585?wave=2&domain=user-1', headers=JSON)
+        self.assertEqual(response.status_code, 200)
+        data = response.get_json()['data']
+        kept, gone = data['indicator_cards']
+        self.assertTrue(kept['total'])
+        self.assertEqual(
+            (gone['indicator_id'], gone['variable_id'], gone['value'], gone['available'], gone['explanation']),
+            ('user-1:1', None, 'Concept removed', False, 'This concept no longer exists (adult.a_gone).'),
+        )
+        self.assertEqual(data['domain_indicators']['user-1:1']['title'], 'adult.a_gone')
+        listed = self.client.get('/domains').get_json()
+        self.assertEqual(listed[-1]['concepts'], ['marital_status', 'adult.a_gone'])
 
     def test_create_list_update_and_delete(self) -> None:
         created = self.client.post(

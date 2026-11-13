@@ -15,6 +15,7 @@ from explorer.modules.concepts import (
     Entity,
     FrozenMap,
     Kind,
+    MissingReason,
     Provenance,
     RawVariable,
     SourceVariable,
@@ -50,7 +51,7 @@ class NoValues:
 
 
 class FakeRawVariables:
-    """`observed` maps `(column, wave)` to the distinct values the column holds in that wave."""
+    """`observed` maps `(column, wave)` to the distinct values the column holds in that wave; read largest first."""
 
     def __init__(self, entries: tuple[RawVariable, ...], observed: dict[tuple[str, int], tuple[float, ...]]) -> None:
         self.entries = entries
@@ -62,7 +63,7 @@ class FakeRawVariables:
 
     def observed(self, module: SurveyModule, column: str, wave: int, limit: int) -> tuple[float, ...]:
         self.requests.append((column, wave, limit))
-        return self.values[(column, wave)][:limit]
+        return tuple(sorted(self.values[(column, wave)], reverse=True))[:limit]
 
 
 def facade(raw: FakeRawVariables, *curated: Concept) -> ConceptsFacade:
@@ -101,6 +102,26 @@ class GenerationTests(unittest.TestCase):
                 self.assertEqual(dict(concept.bindings[0].sources[0].codes), {})
                 self.assertEqual(concept.bindings[0].sources[0].missing, frozenset({-9, -8, -5, -3}))
 
+    def test_unlabelled_negative_values_are_missing_codes_not_a_reason_for_a_number(self) -> None:
+        concept = automatic(
+            (variable(1, MARITAL), variable(2, MARITAL)), {('a_marstt', 1): (1.0, -7.0), ('a_marstt', 2): (4.0,)}
+        )
+        self.assertEqual(concept.kind, Kind.CATEGORY)
+        first, second = (binding.sources[0] for binding in concept.bindings)
+        self.assertEqual(first.missing, frozenset({-9, -8, -5, -3, -7}))
+        self.assertEqual(second.missing, frozenset({-9, -8, -5, -3}))
+        self.assertEqual(dict(first.codes), {1: '1', 4: '4'})
+
+    def test_a_number_keeps_its_negative_values(self) -> None:
+        concept = automatic((variable(1, MARITAL),), {('a_marstt', 1): (1.0, 7.0, -7.0)})
+        self.assertEqual(concept.kind, Kind.NUMBER)
+        self.assertEqual(concept.bindings[0].sources[0].missing, frozenset({-9, -8, -5, -3}))
+
+    def test_an_unlabelled_positive_value_is_found_behind_many_negative_ones(self) -> None:
+        codes = {1: 'Yes', 2: 'No'}
+        raw = FakeRawVariables((variable(1, codes),), {('a_marstt', 1): (-9.0, -8.0, -7.0, 1.0, 2.0, 5.0)})
+        self.assertEqual(facade(raw).get_concept('adult.a_marstt').kind, Kind.NUMBER)
+
     def test_a_column_labelling_only_missing_codes_is_a_number_without_reading_values(self) -> None:
         raw = FakeRawVariables(
             (variable(1, {-3: 'Missing'}, 'Income', 'a_inc'), variable(2, {}, 'Income', 'a_inc')), {}
@@ -132,6 +153,23 @@ class GenerationTests(unittest.TestCase):
             "Code 4: 'Divorced/Seperated' (waves 1, 3), 'Divorced or separated' (wave 2).",
         )
         self.assertEqual(dict(concept.bindings[0].sources[0].codes), {1: '1', 4: '4'})
+
+    def test_labels_differing_only_in_case_or_spacing_are_not_drift(self) -> None:
+        concept = automatic(
+            (
+                variable(1, {1: 'Married', 4: 'Never  married'}),
+                variable(2, {1: 'MARRIED ', 4: 'never married'}),
+                variable(3, {1: 'married', 4: 'Never married'}),
+            ),
+            {('a_marstt', 1): (1.0,), ('a_marstt', 2): (4.0,), ('a_marstt', 3): (4.0,)},
+        )
+        self.assertEqual(concept.note, 'Not harmonised: labels may differ across waves.')
+        self.assertEqual(concept.states, (State('1', 'married'), State('4', 'Never married')))
+        drifting = automatic(
+            (variable(1, {1: 'Married'}), variable(2, {1: 'married'}), variable(3, {1: 'Wed'})),
+            {('a_marstt', 1): (1.0,), ('a_marstt', 2): (1.0,), ('a_marstt', 3): (1.0,)},
+        )
+        self.assertIn("Code 1: 'married' (waves 1, 2), 'Wed' (wave 3).", drifting.note)
 
 
 class ResolutionTests(unittest.TestCase):
@@ -198,12 +236,17 @@ class RealDictionaryTests(unittest.TestCase):
         self.assertEqual((concept.kind, concept.entity), (Kind.NUMBER, Entity.HOUSEHOLD))
         self.assertEqual(self.concepts.bound_waves('household_derived.hhincome'), (1, 2, 3, 4))
 
-    def test_gender_is_a_number_because_wave_4_holds_unlabelled_codes(self) -> None:
+    def test_gender_is_a_category_whose_unlabelled_wave_4_code_is_missing(self) -> None:
         concept = self.concepts.get_concept('individual_derived.best_gen')
-        self.assertEqual(concept.kind, Kind.NUMBER)
-        labels = self.concepts.source_variable(4, concept.bindings[3].sources[0])
+        self.assertEqual(concept.kind, Kind.CATEGORY)
+        source = concept.bindings[3].sources[0]
+        labels = self.concepts.source_variable(4, source)
         assert labels is not None
         self.assertNotIn(-9, labels.codes)
+        self.assertIn(-9, source.missing)
+        stray = [value for value in self.concepts.values('individual_derived.best_gen', 4) if value.value == -9]
+        self.assertEqual(len(stray), 15)
+        self.assertEqual({value.missing_reason for value in stray}, {MissingReason.MISSING_CODE})
         held = self.connection.execute(
             'SELECT count(*) FROM individual_derived WHERE wave = 4 AND best_gen = -9'
         ).fetchone()

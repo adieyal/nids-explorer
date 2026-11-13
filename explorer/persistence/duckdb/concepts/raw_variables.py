@@ -35,7 +35,7 @@ class DuckDbRawVariables:
             with self._connection.cursor() as cursor:
                 rows = cursor.execute(
                     f'SELECT DISTINCT CAST({quoted} AS DOUBLE) FROM "{table}" '
-                    f'WHERE wave = ? AND {quoted} IS NOT NULL LIMIT ?',
+                    f'WHERE wave = ? AND {quoted} IS NOT NULL ORDER BY 1 DESC LIMIT ?',
                     [wave, limit],
                 ).fetchall()
             self._observed[key] = tuple(float(value) for (value,) in rows)

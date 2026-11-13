@@ -6,7 +6,7 @@ from .cohorts import CohortObservation, EmploymentState, STATE_LABELS
 from .data import (Dataset, Employment, Field, Filters, Gender, HouseholdWave, Member, Module,
                    Observation, Outcome, Person, Sort, Summary, Transition, Variable,
                    MODULE_LABELS, PERSON_MODULES, HOUSEHOLD_MODULES, Relationship)
-from .modules.concepts import Concept, ConceptsFacade, State
+from .modules.concepts import Concept, ConceptNotFound, ConceptsFacade, State
 from .modules.distributions import NumericPosition
 from .modules.domains import CategoryBar, ConceptCard, Domain, DomainEntry, DomainsFacade
 from .modules.rules import Issue
@@ -92,8 +92,13 @@ def concept_detail(concept: Concept, waves: tuple[int, ...]) -> ConceptDetail:
 
 def domain_indicators(domain: DomainEntry, concepts: ConceptsFacade) -> dict[str, IndicatorMetadata]:
     """The indicator entries of a domain's cards, keyed like `indicator_values`; for user domains these are not in
-    the catalogue."""
-    return {f'{domain.id}:{index}': indicator_metadata(concepts.get_concept(key)) for index, key in enumerate(domain.concepts)}
+    the catalogue. A concept that no longer exists is titled by its key; its card says it is gone."""
+    def entry(key: str) -> IndicatorMetadata:
+        try:
+            return indicator_metadata(concepts.get_concept(key))
+        except ConceptNotFound:
+            return IndicatorMetadata(key, (), 'removed', '', None, None, '')
+    return {f'{domain.id}:{index}': entry(key) for index, key in enumerate(domain.concepts)}
 
 
 @dataclass(frozen=True)
