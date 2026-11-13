@@ -42,7 +42,7 @@ Phases 3 and 4 interleave with the performance and design audits (`docs/audits/p
    - P3-F1, P3-F2, P3-G and P3-H;
    - P4-6 and P4-7, then P4-8, then P4-9;
    - P3-E (legacy removal) last.
-5. **Phases 5–7:** each design is drafted, reviewed and recorded before it is built.
+5. **Phases 5–7:** each design is drafted, reviewed and recorded before it is built. Phase 6's kinship and network PRs (P6-1 to P6-3) don't depend on phase 5 and can run alongside it.
 
 ---
 
@@ -192,7 +192,18 @@ define moved(a, b) = resident_overlap(household@a, household@b) < 0.5
 cohort divorced_and_moved = recently_divorced where moved(a, b)
 ```
 
-**Open questions:** Definition of "moved" (overlap threshold, head change, roster-only cases). How to treat multiple household associations in one wave. Query cost for graph functions on the full sample.
+**Decided (2026-11-13):** the full design is in `docs/design/phase6.md`, with ADRs 0016–0019. The `define` example above is dropped: `define` stays reserved and unbuilt.
+
+- **Relational rules:** relative-qualified readings (`mother.employment_status@2 = employed`, missing reason `no_relative`), `moved(a, b)` and `resident_overlap(household@a, household@b)`, additive on phase 5's tree. `@previous` (concept definitions only) lets a flag concept describe a change since the previous wave. Kleene throughout: no resident household makes `moved` UNKNOWN (ADR 0016).
+- **`lives_with` is replaced by relation concepts** `mother_coresidence`, `father_coresidence` and `partner_coresidence` (co-resident, in another household, absent, deceased, no partner), so co-residence also works in charts and trajectories (ADR 0018).
+- **"Moved":** the person's household at *b* doesn't continue their household at *a*, where continuation is a mutual best match by shared residents. No threshold; head changes (35% of continuing households) and non-resident roster rows don't count. 8,605 moves between adjacent waves; 70.7% precision against wave 4 self-reported moves, which also shows that whole-household relocations can't be seen (ADR 0017).
+- **Multiple households in one wave:** nobody is resident in two households in one wave, so `household@w` is the resident household.
+- **Life events:** nine curated flag concepts (birth, death, marriage, separation, moved household, job gained, job lost, school entry, school exit) and a `life_events` domain; read-only, copyable to `my.` concepts. A person event strip, a cohort events table (`GET /distribution/states`) and chips. No `events` module (ADR 0018). A new `currently_enrolled` concept needs `skip_null` for wave 4's split question.
+- **Household continuity network:** a household's whole connected component across four waves (largest 21 households), with continuation links, splits and merges, in `households` (ADR 0019).
+- **Kinship:** a new `kinship` module with relatives per wave (the "Parents and partner" panel, `GET /people/<pid>/relatives`) and the household family graph moved from `family.py` and `layout.py`, which are deleted (ADR 0019).
+- **Household cohorts: deferred again.** A household-wave has no identity across waves, so trajectories and compare have no meaning for them; relation concepts, events and `moved` cover household questions from the person side (ADR 0019).
+- **Query cost:** continuation links for all wave pairs 41 ms; a `moved` rule 57–59 ms; a relative's reading 7 ms. No materialised table and no database rebuild.
+- **PRs** (eight): P6-1 kinship, P6-2 network backend and P6-3 their frontend start now, in parallel with phase 5's build. After phase 5 merges, P6-4 contracts alone; then P6-5 language (both codecs), P6-6 DuckDB SQL, P6-7 concepts, events and state counts, and P6-8 events frontend in parallel.
 
 ## Phase 7 — Analysis extras
 
