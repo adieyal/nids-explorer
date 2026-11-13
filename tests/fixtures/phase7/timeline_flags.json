@@ -1,0 +1,107 @@
+{
+  "concepts": {},
+  "detail": null,
+  "domain": "finances",
+  "flags": [
+    {
+      "cells": [
+        "grade_1",
+        "no_schooling",
+        "no_schooling",
+        "no_schooling"
+      ],
+      "concept": "highest_education",
+      "key": "education_regressed",
+      "pairs": [
+        [
+          1,
+          2
+        ],
+        [
+          1,
+          3
+        ],
+        [
+          1,
+          4
+        ]
+      ]
+    }
+  ],
+  "pid": 314585,
+  "rows": [
+    {
+      "cells": [
+        "interviewed",
+        "interviewed",
+        "interviewed",
+        "interviewed"
+      ],
+      "concept": "interview_outcome"
+    },
+    {
+      "cells": [
+        51.0,
+        54.0,
+        55.0,
+        58.0
+      ],
+      "concept": "age"
+    },
+    {
+      "cells": [
+        1030.5833740234375,
+        690.0,
+        1500.0,
+        1670.0
+      ],
+      "concept": "household_income"
+    },
+    {
+      "cells": [
+        503.58343505859375,
+        805.0,
+        1348.0,
+        1585.0
+      ],
+      "concept": "household_spending"
+    },
+    {
+      "cells": [
+        {
+          "missing": "not_collected"
+        },
+        {
+          "missing": "not_collected"
+        },
+        {
+          "missing": "not_collected"
+        },
+        17000.0
+      ],
+      "concept": "net_worth"
+    }
+  ],
+  "waves": [
+    {
+      "hhid": 101012,
+      "status": "observed",
+      "wave": 1
+    },
+    {
+      "hhid": 210000,
+      "status": "observed",
+      "wave": 2
+    },
+    {
+      "hhid": 310179,
+      "status": "observed",
+      "wave": 3
+    },
+    {
+      "hhid": 407986,
+      "status": "observed",
+      "wave": 4
+    }
+  ]
+}

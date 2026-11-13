@@ -1,0 +1,76 @@
+{
+  "concept": "marital_status",
+  "kind": "category",
+  "unit": "people",
+  "total": 27256596,
+  "n": 16030,
+  "weighting": {
+    "kind": "cs",
+    "concept": "household_weight",
+    "wave": 2,
+    "unit": "person",
+    "covered": 30285,
+    "uncovered": 4931,
+    "population": 48506524
+  },
+  "missing": {
+    "missing_code": 5594597,
+    "no_record": 15655331
+  },
+  "missing_n": {
+    "missing_code": 3753,
+    "no_record": 10502
+  },
+  "bars": [
+    {
+      "key": "married",
+      "label": "Married",
+      "count": 7258734,
+      "n": 3885,
+      "percent": 26.631109768806052,
+      "filters": [
+        "marital_status:married"
+      ]
+    },
+    {
+      "key": "living_with_partner",
+      "label": "Living with partner",
+      "count": 1933864,
+      "n": 1129,
+      "percent": 7.095031602625655,
+      "filters": [
+        "marital_status:living_with_partner"
+      ]
+    },
+    {
+      "key": "widowed",
+      "label": "Widowed",
+      "count": 1925617,
+      "n": 1247,
+      "percent": 7.0647758069276145,
+      "filters": [
+        "marital_status:widowed"
+      ]
+    },
+    {
+      "key": "divorced_separated",
+      "label": "Divorced or separated",
+      "count": 567800,
+      "n": 334,
+      "percent": 2.0831654840538416,
+      "filters": [
+        "marital_status:divorced_separated"
+      ]
+    },
+    {
+      "key": "never_married",
+      "label": "Never married",
+      "count": 15570580,
+      "n": 9435,
+      "percent": 57.125917337586834,
+      "filters": [
+        "marital_status:never_married"
+      ]
+    }
+  ]
+}

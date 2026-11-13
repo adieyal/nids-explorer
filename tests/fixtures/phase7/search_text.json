@@ -1,0 +1,120 @@
+{
+  "q": "inc",
+  "groups": [
+    {
+      "kind": "cohort",
+      "more": false,
+      "items": [
+        {
+          "id": "3f2a9c0d5e6b4a718c9d0e1f2a3b4c5d",
+          "name": "Low income households",
+          "kind": "dynamic",
+          "wave": 2
+        },
+        {
+          "id": "8e1d2c3b4a5f46e7a8b9c0d1e2f3a4b5",
+          "name": "Income top decile, wave 1",
+          "kind": "snapshot",
+          "wave": 1
+        }
+      ]
+    },
+    {
+      "kind": "view",
+      "more": false,
+      "items": [
+        {
+          "id": "9b1e04a7c2d3e4f5a6b7c8d9e0f1a2b3",
+          "name": "Income by wave",
+          "page": "overview",
+          "params": [
+            [
+              "chart",
+              "household_income"
+            ],
+            [
+              "wave",
+              "2"
+            ]
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "concept",
+      "more": false,
+      "items": [
+        {
+          "key": "household_income",
+          "title": "Monthly household income",
+          "kind": "money",
+          "entity": "household",
+          "waves": [
+            1,
+            2,
+            3,
+            4
+          ]
+        }
+      ]
+    },
+    {
+      "kind": "variable",
+      "more": true,
+      "items": [
+        {
+          "module": "individual_derived",
+          "column": "bonu",
+          "label": "Income from other bonuses from main job",
+          "waves": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "module": "individual_derived",
+          "column": "cheq",
+          "label": "Income from 13th cheque",
+          "waves": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "module": "individual_derived",
+          "column": "prof",
+          "label": "Income from profit share",
+          "waves": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "module": "individual_derived",
+          "column": "othe_flg",
+          "label": "Income from other sources data flag",
+          "waves": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "module": "individual_derived",
+          "column": "plot_flg",
+          "label": "Income from subsistence agriculture on a plot data flag",
+          "waves": [
+            2
+          ]
+        }
+      ]
+    }
+  ]
+}

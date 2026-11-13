@@ -1,0 +1,20 @@
+{
+  "flags": [
+    {
+      "checked": 25774,
+      "flagged": 3514,
+      "key": "education_regressed"
+    },
+    {
+      "checked": 25464,
+      "flagged": 14,
+      "key": "reported_gender_changed"
+    },
+    {
+      "checked": 25442,
+      "flagged": 55,
+      "key": "birth_year_shifted"
+    }
+  ],
+  "size": 31141
+}
