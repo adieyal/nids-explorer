@@ -100,6 +100,9 @@ class Binding:
 
 @dataclass(frozen=True)
 class Concept:
+    """`buckets`, for a number or money concept, are the ascending lower edges of the buckets its charts use:
+    `(0, 15, 65)` means [0, 15), [15, 65) and [65, ∞). Empty means charts choose their own buckets."""
+
     key: str
     title: str
     entity: Entity
@@ -108,6 +111,7 @@ class Concept:
     note: str
     states: tuple[State, ...]
     bindings: tuple[Binding, ...]
+    buckets: tuple[float, ...] = ()
 
 
 @dataclass(frozen=True)

@@ -18,7 +18,7 @@ from explorer.modules.concepts import (
     SurveyModule,
 )
 
-CONCEPT_KEYS = frozenset({'key', 'title', 'entity', 'kind', 'unit', 'note', 'states', 'binding'})
+CONCEPT_KEYS = frozenset({'key', 'title', 'entity', 'kind', 'unit', 'note', 'states', 'binding', 'buckets'})
 BINDING_KEYS = frozenset({'waves', 'source', 'min', 'max'})
 SOURCE_KEYS = frozenset({'module', 'column', 'group', 'missing', 'codes', 'dropped'})
 STATE_KEYS = frozenset({'key', 'label'})
@@ -69,6 +69,7 @@ def _concept(raw: object) -> Concept:
         note=_optional_text(entry, 'note', where),
         states=states,
         bindings=bindings,
+        buckets=tuple(_edge(edge, f'{where} buckets') for edge in _list(entry.get('buckets', []), f'{where} buckets')),
     )
 
 
@@ -163,6 +164,12 @@ def _number(entry: Mapping[str, object], name: str, where: str) -> float | None:
     value = entry[name]
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ConceptDefinitionError(f'{where}: {name} must be a number')
+    return float(value)
+
+
+def _edge(value: object, where: str) -> float:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        raise ConceptDefinitionError(f'{where}: {value!r} is not a number')
     return float(value)
 
 

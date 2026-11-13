@@ -4,8 +4,9 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Protocol
 
-from explorer.modules.concepts import Concept, ConceptValue, ValuePlan
+from explorer.modules.concepts import Concept, ConceptValue, Entity, ValuePlan
 
+from ..domain.charts import Reading
 from ..domain.coverage import Outcome
 
 
@@ -34,6 +35,20 @@ class ValueCounts(Protocol):
     def outcomes(self, plan: ValuePlan) -> Mapping[Outcome, int]:
         """How many rows of the concept relation for everyone have each `(state, missing_reason)`; `plan` must have a
         source."""
+        ...
+
+    def tally(
+        self, plans: tuple[ValuePlan, ...], wave: int, persons: frozenset[int] | None, unit: Entity
+    ) -> Mapping[tuple[Reading, ...], int]:
+        """How many units hold each combination of readings, one per plan in order, of plans for `wave`.
+
+        The people are those with a `person_wave` record in `wave`, restricted to `persons` unless None. A person unit
+        is one of them; a household unit is a distinct household they are linked to in `person_wave` in `wave` (people
+        linked to none are not counted), and every plan must then be a household plan. A household plan is read for
+        the unit's household. A reading holds the state of a category or the value of a number or money, else its
+        missing reason: `NO_RECORD` when the unit has no row in the plan's concept relation, or `NOT_COLLECTED` when
+        the plan has no sources.
+        """
         ...
 
 

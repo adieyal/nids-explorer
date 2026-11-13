@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 from explorer.modules.concepts import Kind, ValuePlan
+from explorer.modules.rules import And
 
+from ..domain import charts
 from ..domain.coverage import WaveCoverage, wave_coverage
 from ..domain.statistics import SamplePosition, category_shares, numeric_position, same_percent
 from .ports import ConceptPlans, GroupCounts, ValueCounts
@@ -30,3 +32,33 @@ def coverage(concepts: ConceptPlans, counter: ValueCounts, key: str) -> tuple[Wa
     return tuple(
         wave_coverage(concept, wave, counter.outcomes(concepts.plan(key, wave))) for wave in concepts.bound_waves(key)
     )
+
+
+def distribution(
+    concepts: ConceptPlans,
+    counter: ValueCounts,
+    key: str,
+    wave: int,
+    persons: frozenset[int] | None,
+    current: And | None,
+) -> charts.Distribution:
+    concept = concepts.get_concept(key)
+    unit = charts.chart_unit(concept)
+    counts = counter.tally((concepts.plan(key, wave),), wave, persons, unit)
+    return charts.distribution(concept, unit, {readings[0]: count for readings, count in counts.items()}, current)
+
+
+def crosstab(
+    concepts: ConceptPlans,
+    counter: ValueCounts,
+    key: str,
+    by: str,
+    wave: int,
+    persons: frozenset[int] | None,
+    current: And | None,
+) -> charts.Crosstab:
+    concept, other = concepts.get_concept(key), concepts.get_concept(by)
+    unit = charts.chart_unit(concept, other)
+    counts = counter.tally((concepts.plan(key, wave), concepts.plan(by, wave)), wave, persons, unit)
+    pairs = {(readings[0], readings[1]): count for readings, count in counts.items()}
+    return charts.crosstab(concept, other, unit, pairs, current)

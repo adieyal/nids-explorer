@@ -6,9 +6,9 @@ from collections.abc import Mapping
 
 import duckdb
 
-from explorer.modules.concepts import MissingReason, ValuePlan
-from explorer.modules.distributions import Counts, GroupCounts, Outcome
-from explorer.persistence.duckdb.concepts.values import concept_value, relation
+from explorer.modules.concepts import Entity, Kind, MissingReason, ValuePlan
+from explorer.modules.distributions import Counts, GroupCounts, Outcome, Reading
+from explorer.persistence.duckdb.concepts.values import Parameter, concept_value, relation
 
 
 class DuckDbValueCounts:
@@ -58,3 +58,58 @@ class DuckDbValueCounts:
             ): int(count)
             for state, reason, count in rows
         }
+
+    def tally(
+        self, plans: tuple[ValuePlan, ...], wave: int, persons: frozenset[int] | None, unit: Entity
+    ) -> Mapping[tuple[Reading, ...], int]:
+        parameters: dict[str, Parameter] = {'wave': wave}
+        scope = ''
+        if persons is not None:
+            parameters['persons'] = sorted(persons)
+            scope = ' AND pid IN (SELECT unnest($persons::BIGINT[]))'
+        units = (
+            f'SELECT pid AS id, hhid FROM person_wave WHERE wave = $wave{scope}'
+            if unit is Entity.PERSON
+            else f'SELECT DISTINCT hhid AS id, hhid FROM person_wave WHERE wave = $wave AND hhid IS NOT NULL{scope}'
+        )
+        joins: list[str] = []
+        columns: list[str] = []
+        for index, plan in enumerate(plans):
+            if plan.wave != wave:
+                raise ValueError(f'{plan.concept} is planned for wave {plan.wave}, not {wave}')
+            if unit is Entity.HOUSEHOLD and plan.entity is Entity.PERSON:
+                raise ValueError(f'{plan.concept} is a person concept, which households cannot be counted by')
+            reading = 'state' if plan.kind is Kind.CATEGORY else 'value'
+            if not plan.sources:
+                parameters[f'absent{index}'] = MissingReason.NOT_COLLECTED.value
+                columns.append(f'$absent{index}, NULL')
+                continue
+            parameters[f'absent{index}'] = MissingReason.NO_RECORD.value
+            values = relation(plan, persons, prefix=f'p{index}_')
+            parameters.update(values.parameters)
+            key = 'u.id' if plan.entity is Entity.PERSON else 'u.hhid'
+            joins.append(f' LEFT JOIN ({values.sql}) v{index} ON v{index}.id = {key}')
+            columns.append(
+                f'CASE WHEN v{index}.id IS NULL THEN $absent{index} ELSE v{index}.missing_reason END, '
+                f'CASE WHEN v{index}.missing_reason IS NULL THEN v{index}.{reading} END'
+            )
+        with self._connection.cursor() as cursor:
+            rows = cursor.execute(
+                f'SELECT {", ".join(columns)}, count(*) FROM ({units}) u{"".join(joins)} GROUP BY ALL',
+                parameters,
+            ).fetchall()
+        counts: dict[tuple[Reading, ...], int] = {}
+        for row in rows:
+            readings = tuple(_reading(plan, row[2 * index], row[2 * index + 1]) for index, plan in enumerate(plans))
+            counts[readings] = counts.get(readings, 0) + int(row[-1])
+        return counts
+
+
+def _reading(plan: ValuePlan, reason: object, observed: object) -> Reading:
+    if reason is not None:
+        return Reading(missing=MissingReason(str(reason)))
+    if plan.kind is Kind.CATEGORY:
+        return Reading(state=str(observed))
+    if not isinstance(observed, (int, float)):
+        raise TypeError(f'unexpected {plan.concept} value {observed!r}')
+    return Reading(value=float(observed))
