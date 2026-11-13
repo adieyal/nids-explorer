@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { ChartGrid, type ChartResult } from "@/features/charts";
 import { FilterChips, selectionQuery, type FilterConcept } from "@/features/filters";
 import { RailSummary, ShellSidebar } from "@/features/shell";
+import { ViewMenu, type SavedView } from "@/features/views";
 import { href, type Issue, type View } from "@/lib/api";
 import { readScope } from "@/lib/scope";
 import {
@@ -19,7 +20,8 @@ import styles from "./overview.module.css";
 import { Pagination, QueryForm } from "./ui";
 // The overview, rendered on the server. `search` is the page URL's query,
 // `concepts` the curated concepts (for the filter chips) and `charts` the
-// server's charts, which stream in after the view. When the API rejects the
+// server's charts, which stream in after the view, and `views` the saved
+// views its menu applies. When the API rejects the
 // URL's filters, `problem` replaces the view; the filter chips stay mounted in
 // the same place, so an open filter editor survives to correct them.
 export function Overview({
@@ -28,12 +30,14 @@ export function Overview({
   concepts,
   search,
   charts,
+  views,
 }: {
   view: View<"overview"> | null;
   problem: { message: string; issues: string[]; filterIssues: Issue[] } | null;
   concepts: FilterConcept[];
   search: URLSearchParams;
   charts: Promise<Record<string, ChartResult>>;
+  views: SavedView[];
 }) {
   const wave = view?.data.filters.wave ?? Number(search.get("wave") ?? 4);
   return (
@@ -62,6 +66,7 @@ export function Overview({
           concepts={concepts}
           search={search}
           charts={charts}
+          views={views}
         />
       ) : (
         <ErrorState
@@ -73,16 +78,43 @@ export function Overview({
     </>
   );
 }
+function Summary({
+  counts,
+  label,
+}: {
+  counts: View<"overview">["data"]["summary"];
+  label?: string;
+}) {
+  return (
+    <dl className={styles.summary} aria-label={label}>
+      {(
+        [
+          ["people", counts.total],
+          ["interviewed", counts.interviewed],
+          ["resident", counts.resident_people],
+          ["households", counts.households],
+        ] as const
+      ).map(([name, value]) => (
+        <div key={name}>
+          <dt>{name}</dt>
+          <dd>{formatNumber(value)}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
 function OverviewBody({
   view,
   concepts,
   search,
   charts,
+  views,
 }: {
   view: View<"overview">;
   concepts: FilterConcept[];
   search: URLSearchParams;
   charts: Promise<Record<string, ChartResult>>;
+  views: SavedView[];
 }) {
   const { data } = view,
     { filters, summary } = data,
@@ -124,25 +156,30 @@ function OverviewBody({
               hrefFor={waveHref}
               counts={counts}
             />
-            {/* The selection's counts on one line, so charts start high. */}
-            <dl className={styles.summary}>
-              {(
-                [
-                  ["people", summary.total],
-                  ["interviewed", summary.interviewed],
-                  ["resident", summary.resident_people],
-                  ["households", summary.households],
-                ] as const
-              ).map(([label, value]) => (
-                <div key={label}>
-                  <dt>{label}</dt>
-                  <dd>{formatNumber(value)}</dd>
-                </div>
-              ))}
-            </dl>
+            {/* The selection's counts on one line, so charts start high.
+                Compared (vs=), one line per side, A first. */}
+            {view.compare ? (
+              <div className={styles.summaries}>
+                {(
+                  [
+                    [view.compare.a?.name ?? "Entire dataset", summary],
+                    [view.compare.b.name, view.compare.b_side.summary],
+                  ] as const
+                ).map(([name, counts], index) => (
+                  // vs= may name the cohort in scope: the names can repeat.
+                  <div key={index} className={styles.sideSummary}>
+                    <span className={styles.sideName}>{name}</span>
+                    <Summary counts={counts} label={name} />
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <Summary counts={summary} />
+            )}
           </>
         }
       />
+      <ViewMenu views={views} wave={filters.wave} />
       <Suspense fallback={<Skeleton shape="chart" />}>
         <ChartGrid
           concepts={concepts}

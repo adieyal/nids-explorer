@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { missingReasonSchema } from "@/lib/api";
+import { compareSchema, missingReasonSchema } from "@/lib/api";
 import { findConcept } from "@/features/concepts";
 import { BackendError, backendJson } from "@/lib/backend";
 import { chartTexts, dataText, parseChart, type ChartSpec } from "./params";
@@ -16,6 +16,10 @@ const unit = z.enum(["people", "households"]);
 // Missing values by reason; reasons that do not occur are left out.
 const missing = z.partialRecord(missingReasonSchema, count);
 
+// With `vs=`, side B on side A's bars or buckets (docs/design/phase4.md §5.3):
+// one count and percentage per bar, in the same order.
+const barsSide = { total: count, counts: z.array(count), percents: z.array(percent), missing };
+
 const categorySchema = z.object({
   concept: z.string(),
   kind: z.literal("category"),
@@ -25,6 +29,7 @@ const categorySchema = z.object({
     z.object({ key: z.string(), label: z.string(), count, percent, filters }),
   ),
   missing,
+  compare: compareSchema(z.object(barsSide)).optional(),
 });
 
 const numberSchema = z.object({
@@ -47,6 +52,10 @@ const numberSchema = z.object({
   median: z.number().nullable(),
   // The lower and upper quartile; null without observed values.
   quartiles: z.tuple([z.number(), z.number()]).nullable(),
+  // Side B has a median but no quartiles.
+  compare: compareSchema(
+    z.object({ ...barsSide, median: z.number().nullable() }),
+  ).optional(),
 });
 
 const distributionSchema = z.discriminatedUnion("kind", [
@@ -68,6 +77,16 @@ const crosstabSchema = z.object({
   column_totals: z.array(count),
   total: count,
   missing: count,
+  // Side B's cells on the shared rows and columns.
+  compare: compareSchema(
+    z.object({
+      total: count,
+      cells: z.array(z.array(z.object({ count, row_percent: percent }))),
+      row_totals: z.array(count),
+      column_totals: z.array(count),
+      missing: count,
+    }),
+  ).optional(),
 });
 
 export type Distribution = z.infer<typeof distributionSchema>;

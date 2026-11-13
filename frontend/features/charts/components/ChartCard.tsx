@@ -3,7 +3,12 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState, type MouseEvent } from "react";
 import { ConceptPicker, withFilters, type FilterConcept } from "@/features/filters";
 import { useNavigate } from "@/features/shell";
-import { href, MISSING_REASON_LABELS, missingReasonSchema } from "@/lib/api";
+import {
+  href,
+  MISSING_REASON_LABELS,
+  missingReasonSchema,
+  type CohortRef,
+} from "@/lib/api";
 import { Button, Skeleton } from "@/ui";
 import {
   BarList,
@@ -107,6 +112,9 @@ export function ChartCard({
     if (chosen) onChange(basisText(chosen));
     else navigate(target, { scroll: false });
   }
+  // A compared single-wave chart shows two sides, so it takes the whole row.
+  const chart = loaded && "chart" in loaded ? loaded.chart : null,
+    wide = Boolean(spec?.by) || (chart?.kind === "distribution" && Boolean(chart.data.compare));
   const heading = !spec
     ? text
     : spec.by
@@ -116,7 +124,7 @@ export function ChartCard({
         : title(spec.concept);
   return (
     <article
-      className={spec?.by ? `${styles.card} ${styles.wide}` : styles.card}
+      className={wide ? `${styles.card} ${styles.wide}` : styles.card}
       aria-label={`Chart: ${heading}`}
       aria-busy={Boolean(spec) && !loaded}
       onClick={click}
@@ -218,12 +226,44 @@ function valueText(chart: { kind: string }, value: number) {
 const groupDigits = (label: string) =>
   label.replace(/(\d),(?=\d{3}\b)/g, "$1\u00a0");
 
+// The two sides of a compared chart, A first: the cohort in scope (or the
+// entire dataset) and the `vs=` cohort.
+const sideNames = (compare: { a: CohortRef | null; b: CohortRef }) => [
+  compare.a?.name ?? "Entire dataset",
+  compare.b.name,
+];
+
+// One side's numbers on a distribution's bars, in bar order.
+type Side = {
+  total: number;
+  missing: Distribution["missing"];
+  counts: number[];
+  percents: (number | null)[];
+  median: number | null;
+};
+
+function sides(chart: Distribution): { name: string | null; side: Side }[] {
+  const valued = chart.kind === "category" ? chart.bars : chart.buckets,
+    a: Side = {
+      total: chart.total,
+      missing: chart.missing,
+      counts: valued.map((row) => row.count),
+      percents: valued.map((row) => row.percent),
+      median: chart.kind === "category" ? null : chart.median,
+    };
+  if (!chart.compare) return [{ name: null, side: a }];
+  const [nameA, nameB] = sideNames(chart.compare),
+    b = chart.compare.b_side;
+  return [
+    { name: nameA, side: a },
+    { name: nameB, side: { ...b, median: "median" in b ? b.median : null } },
+  ];
+}
+
+// A distribution's bars; compared, one bar list per side on the shared bars.
+// A bar's drill-down narrows both sides, since the link keeps `vs=`.
 function Bars({ chart, name }: { chart: Distribution; name: string }) {
   const search = useSearchParams(),
-    missingTotal = Object.values(chart.missing).reduce(
-      (sum, count) => sum + (count ?? 0),
-      0,
-    ),
     valued =
       chart.kind === "category"
         ? chart.bars
@@ -232,45 +272,61 @@ function Bars({ chart, name }: { chart: Distribution; name: string }) {
             key: bucket.label,
             label: groupDigits(bucket.label),
           })),
-    rows: BarRow[] = [
-      ...valued.map((row) => ({
-        key: row.key,
-        label: row.label,
-        count: row.count,
-        share: (row.percent ?? 0) / 100,
-        href: href("/", withFilters(search, row.filters)),
-      })),
-      // Missing values by reason, below the rule, as shares of everyone.
-      ...missingReasonSchema.options.flatMap((reason) => {
-        const count = chart.missing[reason];
-        if (!count) return [];
-        const label = MISSING_REASON_LABELS[reason];
-        return [
-          {
-            key: `missing-${reason}`,
-            label: label.charAt(0).toUpperCase() + label.slice(1),
-            count,
-            share: count / (chart.total + missingTotal),
-            missing: reason === "no_record" ? ("no_record" as const) : ("code" as const),
-          },
-        ];
-      }),
-    ];
+    rows = (side: Side): BarRow[] => {
+      const missingTotal = Object.values(side.missing).reduce(
+        (sum, count) => sum + (count ?? 0),
+        0,
+      );
+      return [
+        ...valued.map((row, index) => ({
+          key: row.key,
+          label: row.label,
+          count: side.counts[index] ?? 0,
+          share: (side.percents[index] ?? 0) / 100,
+          href: href("/", withFilters(search, row.filters)),
+        })),
+        // Missing values by reason, below the rule, as shares of everyone.
+        ...missingReasonSchema.options.flatMap((reason) => {
+          const count = side.missing[reason];
+          if (!count) return [];
+          const label = MISSING_REASON_LABELS[reason];
+          return [
+            {
+              key: `missing-${reason}`,
+              label: label.charAt(0).toUpperCase() + label.slice(1),
+              count,
+              share: count / (side.total + missingTotal),
+              missing: reason === "no_record" ? ("no_record" as const) : ("code" as const),
+            },
+          ];
+        }),
+      ];
+    },
+    shown = sides(chart);
   return (
-    <>
-      <p className={styles.note}>
-        {unitLabel(chart)}
-        {chart.kind !== "category" && chart.median !== null && (
-          <> · median {valueText(chart, chart.median)}</>
-        )}
-      </p>
-      <BarList rows={rows} total={chart.total} caption={name} />
-    </>
+    <div className={chart.compare ? styles.sides : undefined}>
+      {shown.map(({ name: sideName, side }, index) => (
+        <section key={index} aria-label={sideName ?? undefined}>
+          {sideName && <h4 className={styles.sideName}>{sideName}</h4>}
+          <p className={styles.note}>
+            {unitLabel(chart)}
+            {side.median !== null && <> · median {valueText(chart, side.median)}</>}
+          </p>
+          <BarList
+            rows={rows(side)}
+            total={side.total}
+            caption={sideName ? `${name}: ${sideName}` : name}
+            colour={index ? 2 : "accent"}
+          />
+        </section>
+      ))}
+    </div>
   );
 }
 
 // The concept in each wave: 100 % stacked bars of its states, or the median
-// and interquartile range of a number on a shared axis.
+// and interquartile range of a number on a shared axis. Compared, each wave
+// has a row per side, A then B.
 // `order` is the concept's state keys in catalogue order, when it is curated.
 function AcrossWaves({
   charts,
@@ -281,6 +337,12 @@ function AcrossWaves({
 }) {
   const first = charts[0];
   if (!first) return null;
+  const names = first.compare ? sideNames(first.compare) : null,
+    sideLegend = names && (
+      <p className={styles.note}>
+        A: {names[0]} · B: {names[1]}
+      </p>
+    );
   if (first.kind === "category") {
     const states: StackedState[] = [];
     for (const chart of charts)
@@ -298,37 +360,71 @@ function AcrossWaves({
     // the eighth, "Other".
     const folded = states.length > 8,
       shown = folded ? states.slice(0, 7) : states,
-      legend = [
+      legendStates = [
         ...shown.map((state, index) => ({ ...state, slot: (index + 1) as StackedState["slot"] })),
         ...(folded ? [{ key: "other", label: "Other", slot: 8 as const }] : []),
       ],
-      keyOf = (key: string) => (shown.some((state) => state.key === key) ? key : "other");
+      keyOf = (key: string) => (shown.some((state) => state.key === key) ? key : "other"),
+      // One side's segments: `counts` per bar, in bar order.
+      segmentsOf = (bars: { key: string; label: string }[], counts: number[]) => {
+        const segments = new Map<string, { key: string; label: string; count: number }>();
+        bars.forEach((bar, index) => {
+          const key = keyOf(bar.key),
+            known = segments.get(key);
+          segments.set(key, {
+            key,
+            label: key === "other" ? "Other" : bar.label,
+            count: (known?.count ?? 0) + (counts[index] ?? 0),
+          });
+        });
+        return [...segments.values()];
+      };
     return (
       <>
         <p className={styles.note}>
           Share of {unitLabel(first).toLowerCase()} with a value in each wave
         </p>
+        {sideLegend}
         <StackedBars
-          states={legend}
-          rows={charts.map((chart, index) => {
-            const segments = new Map<string, { key: string; label: string; count: number }>();
-            if (chart.kind === "category")
-              for (const bar of chart.bars) {
-                const key = keyOf(bar.key),
-                  known = segments.get(key);
-                segments.set(key, {
-                  key,
-                  label: key === "other" ? "Other" : bar.label,
-                  count: (known?.count ?? 0) + bar.count,
-                });
-              }
-            return { label: `W${index + 1}`, segments: [...segments.values()] };
+          states={legendStates}
+          rows={charts.flatMap((chart, index) => {
+            if (chart.kind !== "category") return [];
+            const wave = `W${index + 1}`,
+              a = {
+                label: chart.compare ? `${wave} A` : wave,
+                segments: segmentsOf(chart.bars, chart.bars.map((bar) => bar.count)),
+              };
+            return chart.compare
+              ? [a, { label: `${wave} B`, segments: segmentsOf(chart.bars, chart.compare.b_side.counts) }]
+              : [a];
           })}
         />
       </>
     );
   }
-  return <MedianRanges charts={charts} />;
+  return (
+    <>
+      {sideLegend}
+      <MedianRanges
+        first={first}
+        rows={charts.flatMap((chart, index) => {
+          if (chart.kind === "category") return [];
+          const wave = index + 1,
+            a = {
+              label: chart.compare ? `W${wave} A` : `W${wave}`,
+              wave,
+              quartiles: chart.quartiles,
+              median: chart.median,
+              total: chart.total,
+            };
+          // Side B has no quartiles: its median alone.
+          return chart.compare
+            ? [a, { label: `W${wave} B`, wave, quartiles: null, ...chart.compare.b_side }]
+            : [a];
+        })}
+      />
+    </>
+  );
 }
 
 // Rounds the axis outwards to a step of 1, 2 or 5 times a power of ten.
@@ -339,11 +435,20 @@ function niceStep(span: number) {
   return (unit <= 1 ? 1 : unit <= 2 ? 2 : unit <= 5 ? 5 : 10) * power;
 }
 
-function MedianRanges({ charts }: { charts: Distribution[] }) {
-  const first = charts[0]!,
-    numbers = charts.flatMap((chart) =>
-      chart.kind !== "category" && chart.quartiles ? chart.quartiles : [],
-    ),
+// One row of the median ranges: a wave, or one side of it when compared.
+type RangeRow = {
+  label: string;
+  wave: number;
+  quartiles: [number, number] | null;
+  median: number | null;
+  total: number;
+};
+
+function MedianRanges({ first, rows }: { first: Distribution; rows: RangeRow[] }) {
+  const numbers = rows.flatMap((row) => [
+      ...(row.quartiles ?? []),
+      ...(row.median === null ? [] : [row.median]),
+    ]),
     lowest = Math.min(...numbers),
     highest = Math.max(...numbers),
     step = niceStep(highest - lowest),
@@ -374,43 +479,44 @@ function MedianRanges({ charts }: { charts: Distribution[] }) {
             Median, IQR
           </span>
         </div>
-        {charts.map((chart, index) => {
-          const quartiles = chart.kind !== "category" ? chart.quartiles : null,
-            middle = chart.kind !== "category" ? chart.median : null;
-          return (
-            <div role="row" key={index} className={styles.rangeRow}>
-              <span role="rowheader">W{index + 1}</span>
-              <span role="cell" className={styles.track} aria-hidden="true">
-                {quartiles && middle !== null ? (
-                  <>
-                    <span
-                      className={styles.iqr}
-                      style={{
-                        left: `${at(quartiles[0])}%`,
-                        width: `${Math.max(at(quartiles[1]) - at(quartiles[0]), 0.5)}%`,
-                        background: `var(--wave-${index + 1})`,
-                      }}
-                    />
-                    <span className={styles.median} style={{ left: `${at(middle)}%` }} />
-                  </>
-                ) : null}
-              </span>
-              <span role="cell" className={styles.rangeValue}>
-                {quartiles && middle !== null ? (
-                  <>
-                    {valueText(chart, middle)}
-                    <small>
-                      {valueText(chart, quartiles[0])}–{valueText(chart, quartiles[1])}
-                      {" · "}n {formatNumber(chart.total)}
-                    </small>
-                  </>
-                ) : (
-                  "No values"
-                )}
-              </span>
-            </div>
-          );
-        })}
+        {rows.map(({ label, wave, quartiles, median, total }) => (
+          <div role="row" key={label} className={styles.rangeRow}>
+            <span role="rowheader">{label}</span>
+            <span role="cell" className={styles.track} aria-hidden="true">
+              {quartiles && median !== null && (
+                <span
+                  className={styles.iqr}
+                  style={{
+                    left: `${at(quartiles[0])}%`,
+                    width: `${Math.max(at(quartiles[1]) - at(quartiles[0]), 0.5)}%`,
+                    background: `var(--wave-${wave})`,
+                  }}
+                />
+              )}
+              {median !== null && (
+                <span className={styles.median} style={{ left: `${at(median)}%` }} />
+              )}
+            </span>
+            <span role="cell" className={styles.rangeValue}>
+              {median !== null ? (
+                <>
+                  {valueText(first, median)}
+                  <small>
+                    {quartiles && (
+                      <>
+                        {valueText(first, quartiles[0])}–{valueText(first, quartiles[1])}
+                        {" · "}
+                      </>
+                    )}
+                    n {formatNumber(total)}
+                  </small>
+                </>
+              ) : (
+                "No values"
+              )}
+            </span>
+          </div>
+        ))}
       </div>
     </figure>
   );
@@ -429,25 +535,35 @@ function Table({
   basis: Basis;
   basisHref: (b: Basis) => string;
 }) {
-  const search = useSearchParams();
+  const search = useSearchParams(),
+    names = chart.compare ? sideNames(chart.compare) : [null],
+    // Compared, side B's cells on the same rows and columns; a cell's
+    // drill-down narrows both sides.
+    shown = [chart, ...(chart.compare ? [chart.compare.b_side] : [])];
   return (
-    <>
-      <p className={styles.note}>
-        {formatNumber(chart.total)} {chart.unit} with both values ·{" "}
-        {formatNumber(chart.missing)} missing either
-      </p>
-      <Heatmap
-        rowLabel={rowsTitle}
-        colLabel={columnsTitle}
-        rows={chart.rows.map((row) => row.label)}
-        cols={chart.columns.map((column) => column.label)}
-        cells={chart.cells.map((row) => row.map((cell) => cell.count))}
-        basis={basis}
-        basisHref={basisHref}
-        cellHref={(r, c) =>
-          href("/", withFilters(search, chart.cells[r]?.[c]?.filters ?? []))
-        }
-      />
-    </>
+    // Heatmaps need the card's width, so compared ones stack.
+    <div className={chart.compare ? `${styles.sides} ${styles.stacked}` : undefined}>
+      {shown.map((side, index) => (
+        <section key={index} aria-label={names[index] ?? undefined}>
+          {names[index] && <h4 className={styles.sideName}>{names[index]}</h4>}
+          <p className={styles.note}>
+            {formatNumber(side.total)} {chart.unit} with both values ·{" "}
+            {formatNumber(side.missing)} missing either
+          </p>
+          <Heatmap
+            rowLabel={rowsTitle}
+            colLabel={columnsTitle}
+            rows={chart.rows.map((row) => row.label)}
+            cols={chart.columns.map((column) => column.label)}
+            cells={side.cells.map((row) => row.map((cell) => cell.count))}
+            basis={basis}
+            basisHref={basisHref}
+            cellHref={(r, c) =>
+              href("/", withFilters(search, chart.cells[r]?.[c]?.filters ?? []))
+            }
+          />
+        </section>
+      ))}
+    </div>
   );
 }

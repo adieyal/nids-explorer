@@ -30,7 +30,7 @@ import {
   type LoadedTrajectory,
   type PeoplePage as People,
 } from "@/features/trajectories";
-import { href } from "@/lib/api";
+import { href, type CohortRef } from "@/lib/api";
 import { searchOf, viewError } from "@/lib/page";
 import { readCatalogue } from "@/lib/protocol";
 import { readScope, scopeQuery, withScope } from "@/lib/scope";
@@ -216,25 +216,35 @@ export default async function CohortPage({ searchParams }: Props) {
         </ul>
       ) : null}
       <Tabs label="Trajectory view" items={viewTabs} />
-      <Panel>
-        {failed(trajectory) ? (
-          <ErrorState title="Could not follow this concept" {...trajectory} />
-        ) : trajectory.data.size === 0 ? (
-          <EmptyState
-            title="No people match this baseline selection"
-            body="Broaden the filters on the overview, or choose another baseline wave."
-          />
-        ) : (
-          <TrajectoryView
-            trajectory={trajectory}
-            labels={labels}
-            search={search}
-            query={query}
-            hrefFor={hrefFor}
-            selected={params.at}
-          />
-        )}
-      </Panel>
+      {!failed(trajectory) && trajectory.versus ? (
+        <Compared
+          trajectory={trajectory}
+          versus={trajectory.versus}
+          labels={labels}
+          search={search}
+          selected={params.at}
+        />
+      ) : (
+        <Panel>
+          {failed(trajectory) ? (
+            <ErrorState title="Could not follow this concept" {...trajectory} />
+          ) : trajectory.data.size === 0 ? (
+            <EmptyState
+              title="No people match this baseline selection"
+              body="Broaden the filters on the overview, or choose another baseline wave."
+            />
+          ) : (
+            <TrajectoryView
+              trajectory={trajectory}
+              labels={labels}
+              search={search}
+              query={query}
+              hrefFor={hrefFor}
+              selected={params.at}
+            />
+          )}
+        </Panel>
+      )}
       {people && data ? (
         failed(people) ? (
           <ErrorState title="Could not list these people" {...people} />
@@ -268,8 +278,70 @@ export default async function CohortPage({ searchParams }: Props) {
   );
 }
 
+// Compared (vs=): side A and side B on one state space, side by side where
+// they fit. Selecting people on side B opens that selection with B in scope
+// and A compared, since the people list follows the cohort in scope; the view
+// controls (basis, wave pair, view) stay on this URL and change both sides.
+function Compared({
+  trajectory,
+  versus,
+  labels,
+  search,
+  selected,
+}: {
+  trajectory: LoadedTrajectory;
+  versus: { a: CohortRef | null; b: CohortRef; data: { size: number } };
+  labels: Record<string, string>;
+  search: URLSearchParams;
+  selected: At[];
+}) {
+  const scope = readScope(search),
+    swapped = withScope(search, { cohort: versus.b.id, vs: scope.cohort }),
+    sides = [
+      {
+        name: versus.a?.name ?? "Entire dataset",
+        size: trajectory.data.size,
+        search,
+        compared: false,
+        selected,
+      },
+      { name: versus.b.name, size: versus.data.size, search: swapped, compared: true, selected: [] },
+    ];
+  return (
+    <div className={styles.sides}>
+      {sides.map((side, index) => (
+        <Panel key={index}>
+          <h2 className={styles.sideName}>
+            {side.name}
+            <span>{formatNumber(side.size)} people</span>
+          </h2>
+          {side.size === 0 ? (
+            <EmptyState
+              title="No one on this side matches"
+              body="Nobody in this cohort has a record in the baseline wave that matches the filters."
+            />
+          ) : (
+            <TrajectoryView
+              trajectory={trajectory}
+              compared={side.compared}
+              labels={labels}
+              search={search}
+              query={side.search.toString()}
+              hrefFor={(at) => trajectoryHref(side.search, { at })}
+              selected={side.selected}
+            />
+          )}
+        </Panel>
+      ))}
+    </div>
+  );
+}
+
+// One side of the trajectory in its view: side A's, or side B's when
+// `compared`.
 function TrajectoryView({
   trajectory,
+  compared = false,
   labels,
   search,
   query,
@@ -277,6 +349,7 @@ function TrajectoryView({
   selected,
 }: {
   trajectory: LoadedTrajectory;
+  compared?: boolean;
   labels: Record<string, string>;
   search: URLSearchParams;
   query: string;
@@ -287,7 +360,7 @@ function TrajectoryView({
     case "sankey":
       return (
         <SankeyDiagram
-          data={trajectory.data}
+          data={compared && trajectory.versus ? trajectory.versus.data : trajectory.data}
           labels={labels}
           hrefFor={hrefFor}
           selected={selected}
@@ -297,7 +370,7 @@ function TrajectoryView({
       const params = readTrajectoryParams(search);
       return (
         <TransitionMatrix
-          data={trajectory.data}
+          data={compared && trajectory.versus ? trajectory.versus.data : trajectory.data}
           labels={labels}
           basis={params.pct}
           hrefFor={hrefFor}
@@ -309,7 +382,7 @@ function TrajectoryView({
     case "dots":
       return (
         <IndividualsView
-          data={trajectory.data}
+          data={compared && trajectory.versus ? trajectory.versus.data : trajectory.data}
           labels={labels}
           query={query}
           hrefFor={hrefFor}

@@ -75,6 +75,28 @@ export const issueSchema = z.object({
   message: z.string(),
 });
 export type Issue = z.infer<typeof issueSchema>;
+// A saved cohort as the API names it (docs/design/phase4.md §7.1).
+export const cohortRefSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  kind: z.enum(["dynamic", "snapshot"]),
+  version: z.number().int().positive(),
+});
+export type CohortRef = z.infer<typeof cohortRefSchema>;
+// The compare envelope (docs/design/phase4.md §5.2): with `vs=`, a comparable
+// response adds side B's population-dependent fields, `b_side`, on side A's
+// axis. `a` is null for the entire dataset.
+export function compareSchema<T extends z.ZodType>(side: T) {
+  return z.object({ a: cohortRefSchema.nullable(), b: cohortRefSchema, b_side: side });
+}
+const summarySchema = z.object({
+  total: z.number(),
+  interviewed: z.number(),
+  households: z.number(),
+  resident_people: z.number(),
+});
+// The overview's: side B's summary cards. A top-level key beside `data`.
+export const overviewCompareSchema = compareSchema(z.object({ summary: summarySchema }));
 // The filters the backend applied, as canonical `f=` texts, and its warnings.
 const predicateSchema = z.object({
   filters: z.array(z.string()),
@@ -283,16 +305,12 @@ export const pageSchema = z.discriminatedUnion("page", [
   z.object({
     page: z.literal("overview"),
     meta: metaSchema,
+    compare: overviewCompareSchema.optional(),
     data: z.object({
       ...base,
       predicate: predicateSchema,
       sort: z.enum(["pid", "age", "income"]),
-      summary: z.object({
-        total: z.number(),
-        interviewed: z.number(),
-        households: z.number(),
-        resident_people: z.number(),
-      }),
+      summary: summarySchema,
       people: z.array(personSchema),
       page: z.number(),
       pages: z.number(),

@@ -115,6 +115,7 @@ export const wirePageSchema = z.discriminatedUnion("page", [
   z.object({
     ...envelope,
     page: z.literal("overview"),
+    compare: pageSchema.options[0].shape.compare,
     data: overviewData.omit({ coverage: true, outcome_labels: true }),
   }),
   z.object({

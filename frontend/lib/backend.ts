@@ -1,19 +1,11 @@
 import { z } from "zod";
-import { issueSchema, type Issue } from "./api";
+import { cohortRefSchema, issueSchema, type CohortRef, type Issue } from "./api";
 
 // Server-side access to the Python API. Server Components call Python
 // directly, not through the /api rewrite the browser uses.
 const BACKEND_URL = process.env.NIDS_BACKEND_URL ?? "http://127.0.0.1:8767";
 
-// A cohort as an error names it: its id alone when it does not exist (404),
-// else its reference (docs/design/phase4.md §7.1).
-export const cohortRefSchema = z.object({
-  id: z.string(),
-  name: z.string(),
-  kind: z.enum(["dynamic", "snapshot"]),
-  version: z.number().int().positive(),
-});
-export type CohortRef = z.infer<typeof cohortRefSchema>;
+export { cohortRefSchema, type CohortRef } from "./api";
 
 // The error envelope (§7). `code`, `issues` and `cohort` are optional; older
 // routes answer invalid filters with the issues beside `error` instead.
@@ -23,6 +15,8 @@ const errorSchema = z.object({
     message: z.string(),
     code: z.string().optional(),
     issues: z.array(issueSchema).optional(),
+    // A cohort as an error names it: its id alone when it does not exist
+    // (404), else its reference.
     cohort: z.union([z.string(), cohortRefSchema]).optional(),
   }),
   issues: z.array(issueSchema).optional(),

@@ -1,5 +1,11 @@
 import { z } from "zod";
-import { issueSchema, missingReasonSchema, waveSchema } from "@/lib/api";
+import {
+  compareSchema,
+  issueSchema,
+  missingReasonSchema,
+  waveSchema,
+  type CohortRef,
+} from "@/lib/api";
 import { BackendError, backendJson } from "@/lib/backend";
 import {
   backendQuery,
@@ -87,13 +93,46 @@ export type TrajectoryPeople = z.infer<typeof peopleSchema>;
 // What every view shares: the cohort, the state space and the wave counts.
 export type TrajectoryBase = Omit<SankeyTrajectory, "flows">;
 
+// With `vs=`, the compared cohort's trajectory on the same state space: side
+// A's axis (concept, binning, baseline, states, filters, warnings) with side
+// B's size, wave counts and view block (docs/design/phase4.md §5.3).
+export type Versus<T> = { a: CohortRef | null; b: CohortRef; data: T };
+
 export type LoadedTrajectory =
-  | { view: "sankey"; data: SankeyTrajectory }
-  | { view: "matrix"; data: MatrixTrajectory }
-  | { view: "dots"; data: DotsTrajectory };
+  | { view: "sankey"; data: SankeyTrajectory; versus: Versus<SankeyTrajectory> | null }
+  | { view: "matrix"; data: MatrixTrajectory; versus: Versus<MatrixTrajectory> | null }
+  | { view: "dots"; data: DotsTrajectory; versus: Versus<DotsTrajectory> | null };
+
+// A view's schema with the compare envelope: side B's size, waves and `block`.
+function compared<S extends z.ZodRawShape, B extends z.ZodRawShape>(
+  schema: z.ZodObject<S>,
+  block: B,
+) {
+  return schema.extend({
+    compare: compareSchema(z.object({ size: header.size, waves: header.waves, ...block })).optional(),
+  });
+}
+const comparedSankey = compared(sankeySchema, { flows: sankeySchema.shape.flows });
+const comparedMatrix = compared(matrixSchema, { matrix: matrixSchema.shape.matrix });
+const comparedDots = compared(dotsSchema, { dots: dotsSchema.shape.dots });
+
+// Side A's trajectory, and side B's on A's axis when compared.
+type Envelope = { a: CohortRef | null; b: CohortRef; b_side: object };
+function split<T extends { compare?: Envelope }>(
+  value: T,
+): {
+  data: Omit<T, "compare">;
+  versus: Versus<Omit<T, "compare"> & NonNullable<T["compare"]>["b_side"]> | null;
+} {
+  const { compare, ...data } = value;
+  return {
+    data,
+    versus: compare ? { a: compare.a, b: compare.b, data: { ...data, ...compare.b_side } } : null,
+  };
+}
 
 // The trajectory for the cohort page URL `search` (whose query carries the
-// cohort scope) in `view`.
+// cohort scope and the compared cohort) in `view`.
 export async function loadTrajectory(
   search: URLSearchParams,
   view: TrajectoryView,
@@ -109,11 +148,11 @@ export async function loadTrajectory(
     init = { cache: "no-store" } as const;
   switch (view) {
     case "sankey":
-      return { view, data: await backendJson(path, sankeySchema, init) };
+      return { view, ...split(await backendJson(path, comparedSankey, init)) };
     case "matrix":
-      return { view, data: await backendJson(path, matrixSchema, init) };
+      return { view, ...split(await backendJson(path, comparedMatrix, init)) };
     case "dots":
-      return { view, data: await backendJson(path, dotsSchema, init) };
+      return { view, ...split(await backendJson(path, comparedDots, init)) };
   }
 }
 
