@@ -261,8 +261,8 @@ class ParseErrorTest(unittest.TestCase):
         self.assertEqual(str(caught.exception), f'filter {text!r}: {message}')
 
     def test_no_colon(self) -> None:
-        self.assert_error('age', 'age', "expected '<concept>:<condition>'")
-        self.assert_error('', '', "expected '<concept>:<condition>'")
+        self.assert_error('age', 'age', 'expected a condition, found a reading')
+        self.assert_error('', '', 'the rule is empty')
 
     def test_bad_concept_key(self) -> None:
         self.assert_error('Age:13..19', 'Age', "'Age' is not a concept key")
@@ -270,7 +270,8 @@ class ParseErrorTest(unittest.TestCase):
         self.assert_error('net-worth:..0', 'net-worth', "'net-worth' is not a concept key")
 
     def test_bad_wave(self) -> None:
-        self.assert_error('age:13..19@x', 'x', "'x' is not a wave number")
+        self.assert_error('age:13..19@x', 'x', "wave variable 'x' is not bound by exists or every")
+        self.assert_error('age:13..19@and', 'and', "'and' is not a wave number")
         self.assert_error('age:13..19@', '', "'' is not a wave number")
         self.assert_error('age:13..19@2@3', '2@3', "'2@3' is not a wave number")
         self.assert_error('age:13..19@-1', '-1', "'-1' is not a wave number")
@@ -292,7 +293,7 @@ class ParseErrorTest(unittest.TestCase):
 
     def test_bad_list_key(self) -> None:
         self.assert_error('x:Employed', 'Employed', "'Employed' is not a state key")
-        self.assert_error('x:a b', 'a b', "'a b' is not a state key")
+        self.assert_error('x:a b', 'b', "expected 'and', 'or' or the end of the rule, found 'b'")
         self.assert_error('x:missing(No_record)', 'No_record', "'No_record' is not a missing reason key")
 
     def test_exclusive_upper_without_a_bound(self) -> None:
@@ -303,7 +304,7 @@ class ParseErrorTest(unittest.TestCase):
         self.assert_error('x:..', '..', "'..' needs at least one bound")
 
     def test_a_condition_error_inside_an_expression_names_the_whole_value(self) -> None:
-        self.assert_error('a:a|age:13..19@x', 'x', "'x' is not a wave number")
+        self.assert_error('a:a|age:13..19@x', 'x', "wave variable 'x' is not bound by exists or every")
         self.assert_error('!(a:a;Age:1..)', 'Age', "'Age' is not a concept key")
 
     def test_structural_errors(self) -> None:
@@ -316,7 +317,7 @@ class ParseErrorTest(unittest.TestCase):
         self.assert_error('a:a)', ')', "')' has no matching '('")
         self.assert_error('(a:a)(b:a)', '(', "'(' follows a complete condition")
         self.assert_error('gender:a(b', '(', "'(' follows a complete condition")
-        self.assert_error('(a:a)b:a;c:a', 'b:a', "'b:a' follows a closed group")
+        self.assert_error('(a:a)b:a;c:a', 'b:a', "expected 'and', 'or' or the end of the rule, found 'b:a'")
 
     def test_bad_number(self) -> None:
         self.assert_error('x:a..5', 'a', "'a' is not a number")

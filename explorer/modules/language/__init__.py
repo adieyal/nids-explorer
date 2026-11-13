@@ -1,6 +1,6 @@
 """Language: the syntax tree of rules and derived concept definitions, their text styles and documents (pure)."""
 
-from .domain.compact import FilterSyntaxError, format_expression, format_filters, format_number, parse_filters
+from .domain.compact import RESERVED, format_number
 from .domain.definitions import (
     Bin,
     Bins,
@@ -13,6 +13,9 @@ from .domain.definitions import (
     definition_to_document,
 )
 from .domain.documents import PredicateDocumentError, from_document, to_document
+from .domain.formatting import format_compact, format_definition, format_filters, format_readable
+from .domain.parser import ParsedDefinition, ParsedRule, parse_definition, parse_filters, parse_rule
+from .domain.spans import FilterSyntaxError, Path, RuleSyntaxError, Span
 from .domain.tree import (
     WAVES,
     Aggregate,
@@ -54,6 +57,7 @@ from .domain.tree import (
 from .facade import LanguageFacade
 
 __all__ = [
+    'RESERVED',
     'WAVES',
     'Aggregate',
     'And',
@@ -84,12 +88,17 @@ __all__ = [
     'Operator',
     'Or',
     'Order',
+    'ParsedDefinition',
+    'ParsedRule',
+    'Path',
     'Predicate',
     'PredicateDocumentError',
     'Quantifier',
     'Reading',
     'Recode',
     'Relation',
+    'RuleSyntaxError',
+    'Span',
     'Value',
     'ViewWave',
     'WaveOrder',
@@ -100,11 +109,15 @@ __all__ = [
     'conditions',
     'definition_from_document',
     'definition_to_document',
-    'format_expression',
+    'format_compact',
+    'format_definition',
     'format_filters',
     'format_number',
+    'format_readable',
     'from_document',
+    'parse_definition',
     'parse_filters',
+    'parse_rule',
     'readings',
     'to_document',
     'wave_number',

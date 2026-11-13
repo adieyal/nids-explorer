@@ -2552,8 +2552,8 @@
   },
   {
    "text": "age = and",
-   "start": 6,
-   "end": 9,
+   "start": 4,
+   "end": 5,
    "message": "a value is missing after '='"
   },
   {

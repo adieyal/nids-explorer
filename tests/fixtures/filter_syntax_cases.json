@@ -1,5 +1,5 @@
 {
-  "description": "URL filter syntax cases shared by explorer/modules/rules/domain/syntax.py (tests/test_rules_syntax_shared.py) and frontend/features/filters/syntax.ts (syntax.test.ts). Valid cases give the canonical text and the parsed structure; invalid cases give the offending fragment. Compound cases give one f= value (docs/design/phase4.md §1.2), its canonical f= values and the JSON document of the parsed expression; compound_invalid cases give the offending fragment.",
+  "description": "URL filter syntax cases shared by explorer/modules/language (tests/test_rules_syntax_shared.py) and frontend/features/filters/syntax.ts (syntax.test.ts). Valid cases give the canonical text and the parsed structure; invalid cases give the offending fragment. Compound cases give one f= value (docs/design/phase4.md §1.2), its canonical f= values and the JSON document of the parsed expression; compound_invalid cases give the offending fragment. invalid_rule_parser cases moved out of invalid because whitespace now ends a condition atom, which moves their fragment (docs/design/phase5.md §1.1); the TypeScript codec runs them from phase 5 P5-2.",
   "valid": [
     {
       "text": "employment_status:unemployed_strict,unemployed_discouraged",
@@ -169,11 +169,9 @@
     { "text": "age:5..19..30", "fragment": "19..30" },
     { "text": "age:<5..", "fragment": "<5" },
     { "text": "age:5..<<9", "fragment": "<9" },
-    { "text": "age:13 ..19", "fragment": "13 " },
     { "text": "employment_status:employed,,inactive", "fragment": "employed,,inactive" },
     { "text": "employment_status:employed,", "fragment": "employed," },
     { "text": "employment_status:Employed", "fragment": "Employed" },
-    { "text": "employment_status:employed inactive", "fragment": "employed inactive" },
     { "text": "gender:a:b", "fragment": "a:b" }
   ],
   "compound": [
@@ -274,5 +272,9 @@
     { "text": "gender:Female|age:13..19", "fragment": "Female" },
     { "text": "(gender:female|age:13..19@w2)", "fragment": "w2" },
     { "text": "(m:missing(no_record)", "fragment": "(m:missing(no_record)" }
+  ],
+  "invalid_rule_parser": [
+    { "text": "age:13 ..19", "fragment": "..19", "old_fragment": "13 " },
+    { "text": "employment_status:employed inactive", "fragment": "inactive", "old_fragment": "employed inactive" }
   ]
 }
