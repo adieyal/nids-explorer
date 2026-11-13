@@ -1,9 +1,10 @@
 """Contract: the DuckDB predicate compiler selects exactly the people the reference evaluator finds TRUE.
 
-Predicates are generated deterministically over every node kind, open, inclusive and exclusive bounds, view and fixed
-waves (including a wave a concept does not collect), missing reasons, and person and household concepts. For a fixed
-sample of each view wave's population, the evaluator is fed the same concept values the SQL reads: the concept
-relation from `ConceptsFacade.values`, with household concepts read through the person's `person_wave` household.
+Predicates are generated deterministically over every node kind (AND, and nested trees of AND, OR and NOT), open,
+inclusive and exclusive bounds, view and fixed waves (including a wave a concept does not collect), missing reasons, and
+person and household concepts; the shared fixture's compound predicates run too. For a fixed sample of each view wave's
+population, the evaluator is fed the same concept values the SQL reads: the concept relation from
+`ConceptsFacade.values`, with household concepts read through the person's `person_wave` household.
 """
 
 from __future__ import annotations
@@ -11,6 +12,8 @@ from __future__ import annotations
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import dataclass
+import json
+from pathlib import Path
 import random
 import unittest
 
@@ -23,6 +26,8 @@ from explorer.modules.rules import (
     InStates,
     IsMissing,
     Missing,
+    Not,
+    Or,
     Predicate,
     Truth,
     Value,
@@ -32,7 +37,9 @@ from explorer.modules.rules import (
 )
 
 SEED = 20261113
+COMPOUND_SEED = 20261114
 PREDICATES_PER_WAVE = 45
+COMPOUND_PREDICATES_PER_WAVE = 30
 SAMPLE_EVERY = 37
 CONCEPTS = (
     'gender',
@@ -48,6 +55,7 @@ CONCEPTS = (
     'household_residents',
 )
 REASONS = tuple(reason.value for reason in MissingReason)
+CASES = json.loads((Path(__file__).parent / 'fixtures' / 'filter_syntax_cases.json').read_text())
 
 type Leaf = InStates | InRange | IsMissing
 
@@ -150,28 +158,43 @@ class PredicateCompilerContractTests(unittest.TestCase):
             return leaves[0]
         return And(leaves)
 
+    def compound(self, generator: random.Random, depth: int = 0) -> Predicate:
+        """A tree of AND, OR and NOT over conditions, at most three levels deep."""
+        choice = generator.random() if depth < 3 else 1.0
+        if choice < 0.25:
+            return Not(self.compound(generator, depth + 1))
+        if choice < 0.65:
+            children = tuple(self.compound(generator, depth + 1) for _ in range(generator.randint(2, 3)))
+            return Or(children) if generator.random() < 0.6 else And(children)
+        return self.leaf(generator)
+
+    def check(self, predicate: Predicate, view_wave: int) -> dict[int, Truth]:
+        """Assert that SQL selects the sample's TRUE people, and return each sampled person's truth."""
+        sample = self.samples[view_wave]
+        self.assertEqual(self.rules.validate(predicate).errors, ())
+        selected = self.rules.matching_people(predicate, view_wave)
+        self.assertEqual(list(selected), sorted(set(selected)))
+        self.assertLessEqual(set(selected), self.populations[view_wave])
+        truths = {
+            pid: self.rules.evaluate(predicate, view_wave, self.values(predicate, view_wave, pid)) for pid in sample
+        }
+        expected = {pid for pid, truth in truths.items() if truth is Truth.TRUE}
+        with self.subTest(view_wave=view_wave, predicate=predicate):
+            self.assertEqual(set(selected) & sample, expected)
+        return truths
+
+    def values(self, predicate: Predicate, view_wave: int, pid: int) -> dict[tuple[str, int], Value]:
+        return {(key, wave): self.value(key, wave, view_wave, pid) for key, wave in _readings(predicate, view_wave)}
+
     def test_sql_selection_equals_the_reference_evaluator(self) -> None:
         generator = random.Random(SEED)
         seen: Counter[str] = Counter()
         for view_wave in range(1, 5):
-            sample = self.samples[view_wave]
             for _ in range(PREDICATES_PER_WAVE):
                 predicate = self.predicate(generator)
-                self.assertEqual(self.rules.validate(predicate).errors, ())
-                selected = self.rules.matching_people(predicate, view_wave)
-                self.assertEqual(list(selected), sorted(set(selected)))
-                self.assertLessEqual(set(selected), self.populations[view_wave])
-                truths = {}
-                for pid in sample:
-                    values = {
-                        (key, wave): self.value(key, wave, view_wave, pid)
-                        for key, wave in _readings(predicate, view_wave)
-                    }
-                    truths[pid] = self.rules.evaluate(predicate, view_wave, values)
-                expected = {pid for pid, truth in truths.items() if truth is Truth.TRUE}
-                with self.subTest(view_wave=view_wave, predicate=predicate):
-                    self.assertEqual(set(selected) & sample, expected)
-                _count_coverage(seen, predicate, truths, bool(expected), self.specs)
+                truths = self.check(predicate, view_wave)
+                selected = any(truth is Truth.TRUE for truth in truths.values())
+                _count_coverage(seen, predicate, truths, selected, self.specs)
         for feature in (
             'and',
             'single condition',
@@ -198,6 +221,45 @@ class PredicateCompilerContractTests(unittest.TestCase):
             with self.subTest(feature=feature):
                 self.assertGreater(seen[feature], 0)
 
+    def test_compound_sql_selection_equals_the_reference_evaluator(self) -> None:
+        generator = random.Random(COMPOUND_SEED)
+        seen: Counter[str] = Counter()
+        for view_wave in range(1, 5):
+            for _ in range(COMPOUND_PREDICATES_PER_WAVE):
+                predicate = self.compound(generator)
+                truths = self.check(predicate, view_wave)
+                for truth in set(truths.values()):
+                    seen[f'truth {truth.value}'] += 1
+                for node in _nodes(predicate):
+                    if isinstance(node, Or | Not):
+                        kind = 'or' if isinstance(node, Or) else 'not'
+                        seen[kind] += 1
+                        for pid in self.samples[view_wave]:
+                            child = self.rules.evaluate(node, view_wave, self.values(node, view_wave, pid))
+                            seen[f'{kind} {child.value}'] += 1
+                    if isinstance(node, IsMissing):
+                        seen['missing'] += 1
+        for feature in ('or true', 'or false', 'or unknown', 'not true', 'not false', 'not unknown', 'missing'):
+            with self.subTest(feature=feature):
+                self.assertGreater(seen[feature], 0)
+        for truth in Truth:
+            with self.subTest(truth=truth):
+                self.assertGreater(seen[f'truth {truth.value}'], 0)
+
+    def test_fixture_compound_predicates_select_as_the_reference_evaluator(self) -> None:
+        for case in CASES['compound']:
+            parsed = self.rules.parse_filters([case['text']])
+            assert parsed is not None
+            for view_wave in range(1, 5):
+                self.check(parsed, view_wave)
+
+    def test_no_predicate_selects_everyone_in_the_wave(self) -> None:
+        for view_wave in range(1, 5):
+            with self.subTest(view_wave=view_wave):
+                self.assertEqual(
+                    self.rules.matching_people(None, view_wave), tuple(sorted(self.populations[view_wave]))
+                )
+
     def test_household_conditions_read_the_persons_household_in_that_wave(self) -> None:
         predicate = And((InRange('household_residents', 1, 1, True, FixedWave(1)),))
         selected = set(self.rules.matching_people(predicate, 2))
@@ -222,15 +284,22 @@ class PredicateCompilerContractTests(unittest.TestCase):
 
 
 def _readings(predicate: Predicate, view_wave: int) -> set[tuple[str, int]]:
-    if isinstance(predicate, And):
-        return {reading for child in predicate.children for reading in _readings(child, view_wave)}
-    return {(predicate.concept, wave_number(predicate.at, view_wave))}
+    return {(leaf.concept, wave_number(leaf.at, view_wave)) for leaf in _leaves(predicate)}
+
+
+def _nodes(predicate: Predicate) -> tuple[Predicate, ...]:
+    """The predicate and every node under it."""
+    match predicate:
+        case And(children) | Or(children):
+            return (predicate, *(node for child in children for node in _nodes(child)))
+        case Not(child):
+            return (predicate, *_nodes(child))
+        case _:
+            return (predicate,)
 
 
 def _leaves(predicate: Predicate) -> tuple[Leaf, ...]:
-    if isinstance(predicate, And):
-        return tuple(leaf for child in predicate.children for leaf in _leaves(child))
-    return (predicate,)
+    return tuple(node for node in _nodes(predicate) if isinstance(node, InStates | InRange | IsMissing))
 
 
 def _count_coverage(

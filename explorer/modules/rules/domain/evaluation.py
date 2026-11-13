@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import assert_never
 
-from .predicates import And, InRange, InStates, IsMissing, Predicate, wave_number
+from .predicates import And, InRange, InStates, IsMissing, Not, Or, Predicate, wave_number
 
 
 class Truth(StrEnum):
@@ -38,6 +38,21 @@ def evaluate(predicate: Predicate, view_wave: int, values: Mapping[tuple[str, in
             if Truth.UNKNOWN in results:
                 return Truth.UNKNOWN
             return Truth.TRUE
+        case Or(children):
+            results = [evaluate(child, view_wave, values) for child in children]
+            if Truth.TRUE in results:
+                return Truth.TRUE
+            if Truth.UNKNOWN in results:
+                return Truth.UNKNOWN
+            return Truth.FALSE
+        case Not(child):
+            match evaluate(child, view_wave, values):
+                case Truth.TRUE:
+                    return Truth.FALSE
+                case Truth.FALSE:
+                    return Truth.TRUE
+                case Truth.UNKNOWN:
+                    return Truth.UNKNOWN
         case InStates(concept, states, at):
             value = values[(concept, wave_number(at, view_wave))]
             if isinstance(value, Missing):

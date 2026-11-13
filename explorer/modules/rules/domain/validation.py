@@ -6,8 +6,23 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import assert_never
 
-from .predicates import WAVES, And, FixedWave, InRange, InStates, IsMissing, Predicate, ViewWave, WaveRef
+from .predicates import (
+    WAVES,
+    And,
+    FixedWave,
+    InRange,
+    InStates,
+    IsMissing,
+    Not,
+    Or,
+    Predicate,
+    ViewWave,
+    WaveRef,
+    conditions,
+)
 from .syntax import format_number
+
+MAX_CONDITIONS = 64
 
 
 @dataclass(frozen=True)
@@ -47,6 +62,15 @@ def validate(
                 for child in children:
                     visit(child)
                 return
+            case Or(children):
+                if not children:
+                    errors.append(Issue(None, 'an OR needs at least one condition'))
+                for child in children:
+                    visit(child)
+                return
+            case Not(child):
+                visit(child)
+                return
             case InStates(key, states, at):
                 terms = _terms(key, at, concepts, errors, warnings)
                 if terms is None:
@@ -76,6 +100,8 @@ def validate(
             case _:
                 assert_never(node)
 
+    if sum(1 for _ in conditions(predicate)) > MAX_CONDITIONS:
+        errors.append(Issue(None, f'a rule may hold at most {MAX_CONDITIONS} conditions'))
     visit(predicate)
     return ValidationReport(tuple(errors), tuple(warnings))
 

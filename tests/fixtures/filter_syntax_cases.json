@@ -1,5 +1,5 @@
 {
-  "description": "URL filter syntax cases shared by explorer/modules/rules/domain/syntax.py (tests/test_rules_syntax_shared.py) and frontend/features/filters/syntax.ts (syntax.test.ts). Valid cases give the canonical text and the parsed structure; invalid cases give the offending fragment.",
+  "description": "URL filter syntax cases shared by explorer/modules/rules/domain/syntax.py (tests/test_rules_syntax_shared.py) and frontend/features/filters/syntax.ts (syntax.test.ts). Valid cases give the canonical text and the parsed structure; invalid cases give the offending fragment. Compound cases give one f= value (docs/design/phase4.md §1.2), its canonical f= values and the JSON document of the parsed expression; compound_invalid cases give the offending fragment.",
   "valid": [
     {
       "text": "employment_status:unemployed_strict,unemployed_discouraged",
@@ -175,5 +175,104 @@
     { "text": "employment_status:Employed", "fragment": "Employed" },
     { "text": "employment_status:employed inactive", "fragment": "employed inactive" },
     { "text": "gender:a:b", "fragment": "a:b" }
+  ],
+  "compound": [
+    {
+      "text": "employment_status:employed|age:..<18",
+      "canonical": ["employment_status:employed|age:..<18"],
+      "predicate": { "kind": "or", "children": [{ "kind": "in", "concept": "employment_status", "states": ["employed"], "at": "view" }, { "kind": "range", "concept": "age", "minimum": null, "maximum": 18, "upperInclusive": false, "at": "view" }] }
+    },
+    {
+      "text": "!marital_status:married",
+      "canonical": ["!marital_status:married"],
+      "predicate": { "kind": "not", "child": { "kind": "in", "concept": "marital_status", "states": ["married"], "at": "view" } }
+    },
+    {
+      "text": "!marital_status:married@1",
+      "canonical": ["!marital_status:married@1"],
+      "predicate": { "kind": "not", "child": { "kind": "in", "concept": "marital_status", "states": ["married"], "at": 1 } }
+    },
+    {
+      "text": "gender:female;age:13..19",
+      "canonical": ["gender:female", "age:13..19"],
+      "predicate": { "kind": "and", "children": [{ "kind": "in", "concept": "gender", "states": ["female"], "at": "view" }, { "kind": "range", "concept": "age", "minimum": 13, "maximum": 19, "upperInclusive": true, "at": "view" }] }
+    },
+    {
+      "text": "(gender:female;age:13..19)|employment_status:employed",
+      "canonical": ["(gender:female;age:13..19)|employment_status:employed"],
+      "predicate": { "kind": "or", "children": [{ "kind": "and", "children": [{ "kind": "in", "concept": "gender", "states": ["female"], "at": "view" }, { "kind": "range", "concept": "age", "minimum": 13, "maximum": 19, "upperInclusive": true, "at": "view" }] }, { "kind": "in", "concept": "employment_status", "states": ["employed"], "at": "view" }] }
+    },
+    {
+      "text": "gender:female;age:13..19|employment_status:employed",
+      "canonical": ["(gender:female;age:13..19)|employment_status:employed"],
+      "predicate": { "kind": "or", "children": [{ "kind": "and", "children": [{ "kind": "in", "concept": "gender", "states": ["female"], "at": "view" }, { "kind": "range", "concept": "age", "minimum": 13, "maximum": 19, "upperInclusive": true, "at": "view" }] }, { "kind": "in", "concept": "employment_status", "states": ["employed"], "at": "view" }] }
+    },
+    {
+      "text": "employment_status:employed|gender:female;age:13..19",
+      "canonical": ["employment_status:employed|(gender:female;age:13..19)"],
+      "predicate": { "kind": "or", "children": [{ "kind": "in", "concept": "employment_status", "states": ["employed"], "at": "view" }, { "kind": "and", "children": [{ "kind": "in", "concept": "gender", "states": ["female"], "at": "view" }, { "kind": "range", "concept": "age", "minimum": 13, "maximum": 19, "upperInclusive": true, "at": "view" }] }] }
+    },
+    {
+      "text": "(gender:female)",
+      "canonical": ["gender:female"],
+      "predicate": { "kind": "in", "concept": "gender", "states": ["female"], "at": "view" }
+    },
+    {
+      "text": "((gender:female|gender:male))|race:african",
+      "canonical": ["gender:female|gender:male|race:african"],
+      "predicate": { "kind": "or", "children": [{ "kind": "in", "concept": "gender", "states": ["female"], "at": "view" }, { "kind": "in", "concept": "gender", "states": ["male"], "at": "view" }, { "kind": "in", "concept": "race", "states": ["african"], "at": "view" }] }
+    },
+    {
+      "text": "!(employment_status:employed|employment_status:unemployed_strict)",
+      "canonical": ["!(employment_status:employed|employment_status:unemployed_strict)"],
+      "predicate": { "kind": "not", "child": { "kind": "or", "children": [{ "kind": "in", "concept": "employment_status", "states": ["employed"], "at": "view" }, { "kind": "in", "concept": "employment_status", "states": ["unemployed_strict"], "at": "view" }] } }
+    },
+    {
+      "text": "!(gender:female;age:13..19)",
+      "canonical": ["!(gender:female;age:13..19)"],
+      "predicate": { "kind": "not", "child": { "kind": "and", "children": [{ "kind": "in", "concept": "gender", "states": ["female"], "at": "view" }, { "kind": "range", "concept": "age", "minimum": 13, "maximum": 19, "upperInclusive": true, "at": "view" }] } }
+    },
+    {
+      "text": "!!gender:female",
+      "canonical": ["!!gender:female"],
+      "predicate": { "kind": "not", "child": { "kind": "not", "child": { "kind": "in", "concept": "gender", "states": ["female"], "at": "view" } } }
+    },
+    {
+      "text": "marital_status:missing(no_record)|marital_status:married",
+      "canonical": ["marital_status:missing(no_record)|marital_status:married"],
+      "predicate": { "kind": "or", "children": [{ "kind": "missing", "concept": "marital_status", "reasons": ["no_record"], "at": "view" }, { "kind": "in", "concept": "marital_status", "states": ["married"], "at": "view" }] }
+    },
+    {
+      "text": "!household_income:missing@2",
+      "canonical": ["!household_income:missing@2"],
+      "predicate": { "kind": "not", "child": { "kind": "missing", "concept": "household_income", "reasons": [], "at": 2 } }
+    },
+    {
+      "text": "(gender:female|gender:male);(age:..17|age:65..)",
+      "canonical": ["gender:female|gender:male", "age:..17|age:65.."],
+      "predicate": { "kind": "and", "children": [{ "kind": "or", "children": [{ "kind": "in", "concept": "gender", "states": ["female"], "at": "view" }, { "kind": "in", "concept": "gender", "states": ["male"], "at": "view" }] }, { "kind": "or", "children": [{ "kind": "range", "concept": "age", "minimum": null, "maximum": 17, "upperInclusive": true, "at": "view" }, { "kind": "range", "concept": "age", "minimum": 65, "maximum": null, "upperInclusive": true, "at": "view" }] }] }
+    },
+    {
+      "text": "(adult.a_marstt:1,2|adult.a_marstt:missing(missing_code));age:20..<30@3",
+      "canonical": ["adult.a_marstt:1,2|adult.a_marstt:missing(missing_code)", "age:20..<30@3"],
+      "predicate": { "kind": "and", "children": [{ "kind": "or", "children": [{ "kind": "in", "concept": "adult.a_marstt", "states": ["1", "2"], "at": "view" }, { "kind": "missing", "concept": "adult.a_marstt", "reasons": ["missing_code"], "at": "view" }] }, { "kind": "range", "concept": "age", "minimum": 20, "maximum": 30, "upperInclusive": false, "at": 3 }] }
+    }
+  ],
+  "compound_invalid": [
+    { "text": "gender:female|", "fragment": "|" },
+    { "text": "|gender:female", "fragment": "|" },
+    { "text": "gender:female||age:13..19", "fragment": "|" },
+    { "text": "gender:female;", "fragment": ";" },
+    { "text": ";gender:female", "fragment": ";" },
+    { "text": "!", "fragment": "!" },
+    { "text": "()", "fragment": "()" },
+    { "text": "(gender:female", "fragment": "(gender:female" },
+    { "text": "!(gender:female", "fragment": "(gender:female" },
+    { "text": "gender:female)", "fragment": ")" },
+    { "text": "gender:female(age:13..19)", "fragment": "(" },
+    { "text": "(gender:female|)", "fragment": "|" },
+    { "text": "gender:Female|age:13..19", "fragment": "Female" },
+    { "text": "(gender:female|age:13..19@w2)", "fragment": "w2" },
+    { "text": "(m:missing(no_record)", "fragment": "(m:missing(no_record)" }
   ]
 }

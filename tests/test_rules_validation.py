@@ -11,6 +11,8 @@ from explorer.modules.rules import (
     InStates,
     IsMissing,
     Issue,
+    Not,
+    Or,
     Predicate,
     RulesFacade,
     ValidationReport,
@@ -122,6 +124,48 @@ class ValidationErrorTest(unittest.TestCase):
         self.assert_only_error(
             And((InStates('employment_status', ('employed',), VIEW), And(()))),
             Issue(None, 'an AND needs at least one condition'),
+        )
+
+    def test_empty_or(self) -> None:
+        self.assert_only_error(Or(()), Issue(None, 'an OR needs at least one condition'))
+        self.assert_only_error(
+            Not(Or((InStates('employment_status', ('employed',), VIEW), Or(())))),
+            Issue(None, 'an OR needs at least one condition'),
+        )
+
+    def test_at_most_64_conditions(self) -> None:
+        condition = InStates('employment_status', ('employed',), VIEW)
+        self.assertEqual(validate(Or(tuple(condition for _ in range(64)))), ValidationReport((), ()))
+        self.assert_only_error(
+            And((Or(tuple(condition for _ in range(32))), Not(Or(tuple(condition for _ in range(33)))))),
+            Issue(None, 'a rule may hold at most 64 conditions'),
+        )
+
+    def test_issues_inside_or_and_not_are_reported(self) -> None:
+        report = validate(
+            Or(
+                (
+                    Not(InStates('employment_status', ('retired',), FixedWave(1))),
+                    And((Not(Not(InRange('age', 1, 2, True, VIEW))), InStates('weekly_work_hours', ('a',), VIEW))),
+                    Not(IsMissing('weekly_work_hours', (), FixedWave(4))),
+                )
+            )
+        )
+        self.assertEqual(
+            report.errors,
+            (
+                Issue('employment_status', "employment_status has no state 'retired'"),
+                Issue('age', "no concept is called 'age'"),
+                Issue('weekly_work_hours', 'weekly_work_hours is not a category concept; filter it by range'),
+            ),
+        )
+        self.assertEqual(
+            report.warnings,
+            (
+                Issue(
+                    'weekly_work_hours', 'weekly_work_hours is not collected in wave 4, so every value there is missing'
+                ),
+            ),
         )
 
     def test_unknown_missing_reason(self) -> None:

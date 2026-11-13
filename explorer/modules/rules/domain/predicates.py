@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import assert_never
 
@@ -24,6 +25,16 @@ type WaveRef = ViewWave | FixedWave
 @dataclass(frozen=True)
 class And:
     children: tuple[Predicate, ...]
+
+
+@dataclass(frozen=True)
+class Or:
+    children: tuple[Predicate, ...]
+
+
+@dataclass(frozen=True)
+class Not:
+    child: Predicate
 
 
 @dataclass(frozen=True)
@@ -55,7 +66,8 @@ class IsMissing:
     at: WaveRef
 
 
-type Predicate = And | InStates | InRange | IsMissing
+type Condition = InStates | InRange | IsMissing
+type Predicate = And | Or | Not | Condition
 
 
 def wave_number(at: WaveRef, view_wave: int) -> int:
@@ -69,8 +81,20 @@ def wave_number(at: WaveRef, view_wave: int) -> int:
             assert_never(at)
 
 
+def conditions(predicate: Predicate) -> Iterator[Condition]:
+    """Every condition in the predicate, depth first, repeats included."""
+    match predicate:
+        case And(children) | Or(children):
+            for child in children:
+                yield from conditions(child)
+        case Not(child):
+            yield from conditions(child)
+        case InStates() | InRange() | IsMissing():
+            yield predicate
+        case _:
+            assert_never(predicate)
+
+
 def readings(predicate: Predicate, view_wave: int) -> frozenset[tuple[str, int]]:
     """Every `(concept, wave)` the predicate reads when `view_wave` is viewed."""
-    if isinstance(predicate, And):
-        return frozenset(reading for child in predicate.children for reading in readings(child, view_wave))
-    return frozenset({(predicate.concept, wave_number(predicate.at, view_wave))})
+    return frozenset((condition.concept, wave_number(condition.at, view_wave)) for condition in conditions(predicate))

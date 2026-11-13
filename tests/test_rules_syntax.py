@@ -10,6 +10,9 @@ from explorer.modules.rules import (
     InRange,
     InStates,
     IsMissing,
+    Not,
+    Or,
+    Predicate,
     RulesFacade,
     ViewWave,
 )
@@ -149,9 +152,104 @@ class RoundTripTest(unittest.TestCase):
                 assert parsed is not None
                 self.assertEqual(RULES.format_filters(parsed), (canonical,))
 
-    def test_nested_and_has_no_filter_form(self) -> None:
-        with self.assertRaises(ValueError):
-            RULES.format_filters(And((And((InStates('x', ('a',), VIEW),)),)))
+    def test_nested_and_is_spliced_into_one_filter_per_child(self) -> None:
+        a, b, c = (InStates(key, ('a',), VIEW) for key in 'abc')
+        self.assertEqual(RULES.format_filters(And((And((a,)),))), ('a:a',))
+        self.assertEqual(RULES.format_filters(And((a, And((b, And((c,))))))), ('a:a', 'b:a', 'c:a'))
+
+    def test_empty_compounds_have_no_filter_form(self) -> None:
+        a = InStates('a', ('a',), VIEW)
+        for predicate in (And((a, Or(()))), And((Not(And(())),))):
+            with self.subTest(predicate=predicate), self.assertRaises(ValueError):
+                RULES.format_filters(predicate)
+
+
+A, B, C, D = (InStates(key, ('a',), VIEW) for key in 'abcd')
+
+
+def parse_expression(text: str) -> Predicate:
+    """The predicate of one `f=` value: `parse_filters` splices a top-level AND, so a lone child is the value."""
+    parsed = RULES.parse_filters([text])
+    assert parsed is not None
+    return parsed.children[0] if len(parsed.children) == 1 else parsed
+
+
+class CompoundTest(unittest.TestCase):
+    def test_precedence(self) -> None:
+        cases: dict[str, Predicate] = {
+            'a:a|b:a;c:a': Or((A, And((B, C)))),
+            'a:a;b:a|c:a': Or((And((A, B)), C)),
+            '!a:a;b:a': And((Not(A), B)),
+            '!a:a|b:a': Or((Not(A), B)),
+            'a:a;(b:a|c:a);d:a': And((A, Or((B, C)), D)),
+            '!(a:a|b:a);c:a': And((Not(Or((A, B))), C)),
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(parse_expression(text), expected)
+
+    def test_normalisation(self) -> None:
+        cases: dict[str, Predicate] = {
+            '((a:a))': A,
+            '(a:a;b:a);c:a': And((A, B, C)),
+            'a:a;(b:a;(c:a;d:a))': And((A, B, C, D)),
+            '(a:a|b:a)|(c:a|d:a)': Or((A, B, C, D)),
+            '((a:a|b:a);c:a)|d:a': Or((And((Or((A, B)), C)), D)),
+            '!!a:a': Not(Not(A)),
+            '!(!a:a)': Not(Not(A)),
+            '(!a:a)': Not(A),
+        }
+        for text, expected in cases.items():
+            with self.subTest(text=text):
+                self.assertEqual(parse_expression(text), expected)
+
+    def test_top_level_ands_are_spliced_across_filters(self) -> None:
+        parsed = RULES.parse_filters(['a:a;b:a', '(c:a)', 'd:a|a:a'])
+        self.assertEqual(parsed, And((A, B, C, Or((D, A)))))
+
+    def test_compound_text_round_trips(self) -> None:
+        texts = [
+            'a:a|b:a',
+            '(a:a;b:a)|c:a',
+            'a:a|(b:a;c:a)|d:a',
+            '!a:a',
+            '!!a:a',
+            '!(a:a|b:a)',
+            '!(a:a;b:a)',
+            '!(!(a:a|b:a)|(c:a;d:a))',
+            'x:missing(no_record)|x:missing@2',
+            '!x:missing(no_record,missing_code)@3',
+        ]
+        for text in texts:
+            with self.subTest(text=text):
+                parsed = RULES.parse_filters([text])
+                assert parsed is not None
+                self.assertEqual(RULES.format_filters(parsed), (text,))
+
+    def test_formatted_predicates_parse_back_equal(self) -> None:
+        predicates: list[And] = [
+            And((Or((And((A, B)), Not(C))), D)),
+            And((Not(Or((A, Not(And((B, C)))))),)),
+            And((Or((A, Or((B, C)))),)),
+        ]
+        for predicate in predicates:
+            with self.subTest(predicate=predicate):
+                reparsed = RULES.parse_filters(RULES.format_filters(predicate))
+                assert reparsed is not None
+                self.assertEqual(RULES.format_filters(reparsed), RULES.format_filters(predicate))
+        self.assertEqual(RULES.parse_filters(RULES.format_filters(predicates[0])), predicates[0])
+        self.assertEqual(RULES.parse_filters(RULES.format_filters(predicates[1])), predicates[1])
+
+    def test_nesting_at_most_16_deep(self) -> None:
+        for depth in range(17):
+            groups = '!' * (depth // 2) + '(' * (depth - depth // 2)
+            text = groups + 'a:a' + ')' * (depth - depth // 2)
+            with self.subTest(text=text):
+                self.assertIsNotNone(RULES.parse_filters([text]))
+        for text, fragment in (('(' * 17 + 'a:a' + ')' * 17, '('), ('!' * 17 + 'a:a', '!'), ('!' * 16 + '(a:a)', '(')):
+            with self.subTest(text=text), self.assertRaises(FilterSyntaxError) as caught:
+                RULES.parse_filters([text])
+            self.assertEqual(caught.exception.fragment, fragment)
 
 
 class ParseErrorTest(unittest.TestCase):
@@ -203,6 +301,22 @@ class ParseErrorTest(unittest.TestCase):
 
     def test_range_without_bounds(self) -> None:
         self.assert_error('x:..', '..', "'..' needs at least one bound")
+
+    def test_a_condition_error_inside_an_expression_names_the_whole_value(self) -> None:
+        self.assert_error('a:a|age:13..19@x', 'x', "'x' is not a wave number")
+        self.assert_error('!(a:a;Age:1..)', 'Age', "'Age' is not a concept key")
+
+    def test_structural_errors(self) -> None:
+        self.assert_error('a:a|', '|', "a condition is missing after '|'")
+        self.assert_error(';a:a', ';', "a condition is missing before ';'")
+        self.assert_error('()', '()', 'the group is empty')
+        self.assert_error('((a:a)', '((a:a)', "'((a:a)' has no closing ')'")
+        self.assert_error('(', '(', "'(' has no closing ')'")
+        self.assert_error(')a:a', ')', "')' has no matching '('")
+        self.assert_error('a:a)', ')', "')' has no matching '('")
+        self.assert_error('(a:a)(b:a)', '(', "'(' follows a complete condition")
+        self.assert_error('gender:a(b', '(', "'(' follows a complete condition")
+        self.assert_error('(a:a)b:a;c:a', 'b:a', "'b:a' follows a closed group")
 
     def test_bad_number(self) -> None:
         self.assert_error('x:a..5', 'a', "'a' is not a number")

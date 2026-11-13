@@ -1,7 +1,8 @@
 """Filter syntax cases shared with the frontend codec (frontend/features/filters/syntax.ts).
 
 tests/fixtures/filter_syntax_cases.json is the contract between the two parsers: each valid case's parsed
-structure and canonical text, and each invalid case's offending fragment, must match on both sides.
+structure and canonical text, and each invalid case's offending fragment, must match on both sides. Compound cases
+also check the JSON document codec, whose shape the fixture's structures are.
 """
 
 import json
@@ -17,6 +18,7 @@ from explorer.modules.rules import (
     InRange,
     InStates,
     IsMissing,
+    Predicate,
     RulesFacade,
     ViewWave,
 )
@@ -82,6 +84,19 @@ def structure(predicate: InStates | InRange | IsMissing) -> Structure:
             assert_never(predicate)
 
 
+def parse_expression(text: str) -> Predicate:
+    """The predicate of one `f=` value: `parse_filters` splices a top-level AND, so a lone child is the value."""
+    parsed = RULES.parse_filters([text])
+    assert parsed is not None
+    return parsed.children[0] if len(parsed.children) == 1 else parsed
+
+
+def canonical(texts: list[str]) -> list[str]:
+    parsed = RULES.parse_filters(texts)
+    assert parsed is not None
+    return list(RULES.format_filters(parsed))
+
+
 class SharedSyntaxCasesTest(unittest.TestCase):
     def test_valid_cases_parse_to_the_expected_structure(self) -> None:
         for case in CASES['valid']:
@@ -104,6 +119,38 @@ class SharedSyntaxCasesTest(unittest.TestCase):
                 with self.assertRaises(FilterSyntaxError) as raised:
                     parse_filter(case['text'])
                 self.assertEqual(raised.exception.fragment, case['fragment'])
+
+    def test_compound_cases_parse_to_the_expected_document(self) -> None:
+        for case in CASES['compound']:
+            with self.subTest(text=case['text']):
+                self.assertEqual(json.loads(RULES.to_document(parse_expression(case['text']))), case['predicate'])
+
+    def test_compound_cases_format_canonically(self) -> None:
+        for case in CASES['compound']:
+            with self.subTest(text=case['text']):
+                self.assertEqual(canonical([case['text']]), case['canonical'])
+
+    def test_compound_canonical_texts_are_stable(self) -> None:
+        for case in CASES['compound']:
+            with self.subTest(text=case['text']):
+                self.assertEqual(canonical(case['canonical']), case['canonical'])
+
+    def test_compound_invalid_cases_name_the_offending_fragment(self) -> None:
+        for case in CASES['compound_invalid']:
+            with self.subTest(text=case['text']):
+                with self.assertRaises(FilterSyntaxError) as raised:
+                    RULES.parse_filters([case['text']])
+                self.assertEqual(raised.exception.text, case['text'])
+                self.assertEqual(raised.exception.fragment, case['fragment'])
+
+    def test_every_fixture_structure_is_a_predicate_document(self) -> None:
+        documents = [(case['text'], case['filter']) for case in CASES['valid']]
+        documents += [(case['text'], case['predicate']) for case in CASES['compound']]
+        for text, document in documents:
+            with self.subTest(text=text):
+                predicate = parse_expression(text)
+                self.assertEqual(RULES.from_document(json.dumps(document)), predicate)
+                self.assertEqual(RULES.from_document(RULES.to_document(predicate)), predicate)
 
 
 if __name__ == '__main__':
