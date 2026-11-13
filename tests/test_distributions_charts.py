@@ -116,7 +116,7 @@ class BucketTests(unittest.TestCase):
         self.assertEqual(default_edges({7.0: 3}, True), (7.0,))
         self.assertEqual(default_edges({}, True), ())
         empty = distribution(HOURS, Entity.PERSON, {missing(MissingReason.NO_RECORD): 4}, None)
-        self.assertEqual((empty.bars, empty.total, empty.median), ((), 0, None))
+        self.assertEqual((empty.bars, empty.total, empty.median, empty.quartiles), ((), 0, None, None))
 
 
 class CountingTests(unittest.TestCase):
@@ -139,6 +139,12 @@ class CountingTests(unittest.TestCase):
     def test_number_charts_have_the_median_of_the_raw_values(self) -> None:
         chart = distribution(AGE, Entity.PERSON, {number(10): 1, number(20): 1, number(70): 2}, None)
         self.assertEqual(chart.median, 45.0)
+
+    def test_number_charts_have_interpolated_quartiles(self) -> None:
+        chart = distribution(AGE, Entity.PERSON, {number(10): 1, number(20): 1, number(70): 2}, None)
+        self.assertEqual(chart.quartiles, (17.5, 70.0))
+        self.assertIsNone(distribution(AGE, Entity.PERSON, {}, None).quartiles)
+        self.assertIsNone(distribution(GENDER, Entity.PERSON, {state('male'): 2}, None).quartiles)
 
     def test_empty_selection_has_no_percentages(self) -> None:
         chart = distribution(AGE, Entity.PERSON, {}, None)
@@ -278,7 +284,7 @@ class DistributionApiTests(unittest.TestCase):
 
     def test_number_response(self) -> None:
         chart = self.chart('wave=4&concept=household_income')
-        self.assertEqual(set(chart), {'concept', 'kind', 'unit', 'total', 'buckets', 'missing', 'median'})
+        self.assertEqual(set(chart), {'concept', 'kind', 'unit', 'total', 'buckets', 'missing', 'median', 'quartiles'})
         self.assertEqual((chart['kind'], chart['unit']), ('money', 'households'))
         self.assertEqual(
             chart['buckets'][0],
@@ -289,6 +295,9 @@ class DistributionApiTests(unittest.TestCase):
             (chart['buckets'][-1]['maximum'], chart['buckets'][-1]['filters']), (None, ['household_income:20000..'])
         )
         self.assertGreater(chart['median'], 0)
+        lower, upper = chart['quartiles']
+        self.assertLessEqual(lower, chart['median'])
+        self.assertLessEqual(chart['median'], upper)
         hours = self.chart('wave=3&concept=weekly_work_hours')
         self.assertEqual(hours['buckets'][-1]['label'][-1], '+')
         self.assertEqual(hours['total'], sum(bucket['count'] for bucket in hours['buckets']))

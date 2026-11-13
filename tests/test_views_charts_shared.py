@@ -14,7 +14,7 @@ class SharedChartCases(unittest.TestCase):
         for case in CASES['valid']:
             with self.subTest(text=case['text']):
                 spec = parse_chart(case['text'])
-                self.assertEqual(spec, ChartSpec(case['concept'], case['by']))
+                self.assertEqual(spec, ChartSpec(case['concept'], case['by'], case['waves'], case['pct']))
                 assert spec is not None
                 self.assertEqual(format_chart(spec), case['text'])
 

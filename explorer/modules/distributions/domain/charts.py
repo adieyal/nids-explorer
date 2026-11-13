@@ -14,7 +14,7 @@ import math
 from explorer.modules.concepts import Concept, Entity, Kind, MissingReason
 from explorer.modules.rules import And, InRange, InStates, ViewWave
 
-from .statistics import median
+from .statistics import median, quantile
 
 DEFAULT_BUCKETS = 8
 
@@ -54,7 +54,8 @@ class Bar:
 @dataclass(frozen=True)
 class Distribution:
     """`total` counts the units with an observed value, the base of every percentage; `missing` counts the rest by
-    reason, in `MissingReason` order, omitting reasons that do not occur. `median` is None for a category."""
+    reason, in `MissingReason` order, omitting reasons that do not occur. `median` and `quartiles` (the lower and upper
+    quartile) are None for a category and for no observed values."""
 
     concept: Concept
     unit: Entity
@@ -62,6 +63,7 @@ class Distribution:
     bars: tuple[Bar, ...]
     missing: Mapping[MissingReason, int]
     median: float | None
+    quartiles: tuple[float, float] | None
 
 
 @dataclass(frozen=True)
@@ -228,8 +230,11 @@ def distribution(concept: Concept, unit: Entity, counts: Mapping[Reading, int], 
         )
         for index in _shown(categories, tally)
     )
-    middle = None if concept.kind is Kind.CATEGORY else median(values)
-    return Distribution(concept, unit, total, bars, _missing(counts), middle)
+    numeric = concept.kind is not Kind.CATEGORY and bool(values)
+    middle = median(values) if numeric else None
+    lower, upper = (quantile(values, 0.25), quantile(values, 0.75)) if numeric else (None, None)
+    quartiles = (lower, upper) if lower is not None and upper is not None else None
+    return Distribution(concept, unit, total, bars, _missing(counts), middle, quartiles)
 
 
 def crosstab(

@@ -1,7 +1,7 @@
 """Distribution statistics, the sample-position and coverage use cases with fake ports, and the DuckDB adapter."""
 
 from collections.abc import Mapping
-from statistics import median
+from statistics import median, quantiles
 import unittest
 
 from explorer.composition import build_concepts, connect
@@ -29,6 +29,7 @@ from explorer.modules.distributions import (
     SamplePosition,
     WaveCoverage,
 )
+from explorer.modules.distributions.domain.statistics import quantile
 from explorer.persistence.duckdb.distributions.counts import DuckDbValueCounts
 
 ADULT = Source(SurveyModule.ADULT, 'a_hldes', 'adult', frozenset({-9}), FrozenMap({1: 'good', 2: 'poor'}), FrozenMap())
@@ -117,6 +118,18 @@ class NumericPositionTests(unittest.TestCase):
         for values in ([1.0], [1.0, 2.0], [5.0, 1.0, 1.0, 9.0], [2.5, 2.5, 7.0], [-3.0, 4.0, 4.0, 4.0, 10.0, 11.0]):
             with self.subTest(values):
                 self.assertEqual(self.numeric(values, None).median, median(values))
+
+    def test_quantiles_match_the_statistics_module(self) -> None:
+        for values in ([1.0], [1.0, 2.0], [5.0, 1.0, 1.0, 9.0], [2.5, 2.5, 7.0], [-3.0, 4.0, 4.0, 4.0, 10.0, 11.0]):
+            counts: dict[float, int] = {}
+            for value in values:
+                counts[value] = counts.get(value, 0) + 1
+            with self.subTest(values):
+                self.assertEqual(quantile(counts, 0.5), median(values))
+                if len(values) > 1:
+                    expected = quantiles(values, n=4, method='inclusive')
+                    self.assertAlmostEqual(quantile(counts, 0.25), expected[0])
+                    self.assertAlmostEqual(quantile(counts, 0.75), expected[2])
 
     def test_current_value_outside_the_group_still_has_a_position(self) -> None:
         result = self.numeric([10, 20], 15)

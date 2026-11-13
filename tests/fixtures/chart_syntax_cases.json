@@ -1,11 +1,17 @@
 {
   "valid": [
-    {"text": "age", "concept": "age", "by": null},
-    {"text": "employment_status:by=gender", "concept": "employment_status", "by": "gender"},
-    {"text": "adult.a_marstt", "concept": "adult.a_marstt", "by": null},
-    {"text": "household_income:by=adult.a_marstt", "concept": "household_income", "by": "adult.a_marstt"},
-    {"text": "age:by=a=b", "concept": "age", "by": "a=b"},
-    {"text": "age:by=by=", "concept": "age", "by": "by="}
+    {"text": "age", "concept": "age", "by": null, "waves": false, "pct": null},
+    {"text": "employment_status:by=gender", "concept": "employment_status", "by": "gender", "waves": false, "pct": null},
+    {"text": "adult.a_marstt", "concept": "adult.a_marstt", "by": null, "waves": false, "pct": null},
+    {"text": "household_income:by=adult.a_marstt", "concept": "household_income", "by": "adult.a_marstt", "waves": false, "pct": null},
+    {"text": "age:by=a=b", "concept": "age", "by": "a=b", "waves": false, "pct": null},
+    {"text": "age:by=by=", "concept": "age", "by": "by=", "waves": false, "pct": null},
+    {"text": "marital_status:waves", "concept": "marital_status", "by": null, "waves": true, "pct": null},
+    {"text": "adult.a_marstt:waves", "concept": "adult.a_marstt", "by": null, "waves": true, "pct": null},
+    {"text": "employment_status:by=gender:pct=row", "concept": "employment_status", "by": "gender", "waves": false, "pct": "row"},
+    {"text": "employment_status:by=age:pct=col", "concept": "employment_status", "by": "age", "waves": false, "pct": "col"},
+    {"text": "employment_status:by=age:pct=total", "concept": "employment_status", "by": "age", "waves": false, "pct": "total"},
+    {"text": "age:by=pct=col", "concept": "age", "by": "pct=col", "waves": false, "pct": null}
   ],
   "invalid": [
     "",
@@ -18,6 +24,16 @@
     "age:split=gender",
     "age::by=gender",
     "age:by=gender:",
-    "a:by=b:by=c"
+    "a:by=b:by=c",
+    ":waves",
+    "age:waves:by=gender",
+    "age:by=gender:waves",
+    "age:waves:pct=col",
+    "age:waves:waves",
+    "age:pct=col",
+    "age:by=gender:pct=",
+    "age:by=gender:pct=column",
+    "age:by=gender:pct=col:pct=row",
+    "age:pct=col:by=gender"
   ]
 }

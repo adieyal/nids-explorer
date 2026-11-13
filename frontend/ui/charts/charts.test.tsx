@@ -54,6 +54,14 @@ describe("BarList", () => {
     expect(widths(html(<BarList rows={rows} total={24255} />))).toEqual([100, 50, 25]);
   });
 
+  it("scales valued bars to the largest valued row; missing rows clamp at full width", () => {
+    const big = [
+      ...rows.slice(0, 2),
+      { key: "m", label: "No record", count: 30000, share: 0, missing: "no_record" as const },
+    ];
+    expect(widths(html(<BarList rows={big} total={24255} />))).toEqual([100, 50, 100]);
+  });
+
   it("puts missing rows below a rule and writes the one-line caption", () => {
     const out = html(<BarList rows={rows} total={24255} />);
     expect(out.indexOf('data-missing="no_record"')).toBeGreaterThan(out.indexOf("Employed"));

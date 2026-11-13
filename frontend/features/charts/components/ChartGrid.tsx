@@ -3,10 +3,16 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { use, useState } from "react";
 import { ConceptPicker, type FilterConcept } from "@/features/filters";
 import { href } from "@/lib/api";
+import { Button } from "@/ui";
 import type { ChartResult } from "../api";
-import { chartTexts, withCharts } from "../params";
+import { chartTexts, dataText, parseChart, withCharts } from "../params";
 import { ChartCard } from "./ChartCard";
 import styles from "./Charts.module.css";
+
+const dataOf = (text: string) => {
+  const chart = parseChart(text);
+  return chart ? dataText(chart) : text;
+};
 
 // The overview's charts, as the URL's `c=` parameters list them, over the
 // displayed view's wave and canonical `filters`. `charts` resolves to the
@@ -42,13 +48,9 @@ export function ChartGrid({
     <section className={styles.charts} aria-labelledby="charts-heading">
       <div className={styles.heading}>
         <h2 id="charts-heading">Charts</h2>
-        <button
-          type="button"
-          className="secondary"
-          onClick={() => setAdding(true)}
-        >
+        <Button size="sm" onClick={() => setAdding(true)}>
           Add chart
-        </button>
+        </Button>
       </div>
       {adding && (
         <div className={styles.adding}>
@@ -68,11 +70,11 @@ export function ChartGrid({
       <div className={styles.grid}>
         {texts.map((text, index) => (
           <ChartCard
-            // A chart's identity is its place and parameter: editing one
-            // remounts only that card.
-            key={`${index}:${text}`}
+            // A chart's identity is its place and data: editing one remounts
+            // only that card, and a new percentage basis remounts none.
+            key={`${index}:${dataOf(text)}`}
             text={text}
-            initial={initial[text]}
+            initial={initial[dataOf(text)]}
             concepts={concepts}
             selection={selection.toString()}
             onChange={(next) =>

@@ -1,7 +1,8 @@
 import { z } from "zod";
 import { missingReasonSchema } from "@/lib/api";
+import { findConcept } from "@/features/concepts";
 import { BackendError, backendJson } from "@/lib/backend";
-import { chartTexts, parseChart, type ChartSpec } from "./params";
+import { chartTexts, dataText, parseChart, type ChartSpec } from "./params";
 
 // `/distribution`: one concept's bars or buckets over the selection, or a
 // crosstab against a second concept. Charts are fetched on the server with the
@@ -44,6 +45,8 @@ const numberSchema = z.object({
   ),
   missing,
   median: z.number().nullable(),
+  // The lower and upper quartile; null without observed values.
+  quartiles: z.tuple([z.number(), z.number()]).nullable(),
 });
 
 const distributionSchema = z.discriminatedUnion("kind", [
@@ -71,26 +74,62 @@ export type Distribution = z.infer<typeof distributionSchema>;
 export type Crosstab = z.infer<typeof crosstabSchema>;
 export type ChartData =
   | { kind: "distribution"; data: Distribution }
-  | { kind: "crosstab"; data: Crosstab };
-// A chart, or why it could not be loaded.
-export type ChartResult = { chart: ChartData } | { error: string };
+  | { kind: "crosstab"; data: Crosstab }
+  // One distribution per wave, W1 to W4.
+  | { kind: "waves"; data: Distribution[] };
+// A chart with the titles of its concepts by key, or why it could not be
+// loaded.
+export type ChartResult =
+  | { chart: ChartData; titles: Record<string, string> }
+  | { error: string };
 
-// The chart over `selection` (its `wave` and filter parameters).
+const WAVES = [1, 2, 3, 4] as const;
+const titleSchema = z.object({ title: z.string() });
+
+// A concept's title: the curated catalogue's, else the backend's definition
+// of an automatic concept (a raw column), else its key.
+async function conceptTitle(key: string): Promise<string> {
+  const curated = await findConcept(key);
+  if (curated) return curated.title;
+  try {
+    const path = `/concepts/${encodeURIComponent(key)}`;
+    return (await backendJson(path, titleSchema)).title;
+  } catch (error) {
+    if (error instanceof BackendError) return key;
+    throw error;
+  }
+}
+
+// The chart over `selection` (its `wave` and filter parameters). An
+// across-wave chart is four distributions, one per wave, over the same
+// filters: each wave's own selection.
 async function fetchChart(
   selection: URLSearchParams,
   chart: ChartSpec,
   cookie: string,
 ): Promise<ChartData> {
-  const query = new URLSearchParams(selection);
-  query.set("concept", chart.concept);
-  if (chart.by) query.set("by", chart.by);
-  const path = `/distribution?${query.toString()}`,
-    init = { cache: "no-store" } as const;
+  const init = { cache: "no-store" } as const;
+  const path = (wave?: number) => {
+    const query = new URLSearchParams(selection);
+    query.set("concept", chart.concept);
+    if (chart.by) query.set("by", chart.by);
+    if (wave) query.set("wave", String(wave));
+    return `/distribution?${query.toString()}`;
+  };
+  if (chart.waves)
+    return {
+      kind: "waves",
+      data: await Promise.all(
+        WAVES.map((wave) =>
+          backendJson(path(wave), distributionSchema, init, cookie),
+        ),
+      ),
+    };
   return chart.by
-    ? { kind: "crosstab", data: await backendJson(path, crosstabSchema, init, cookie) }
+    ? { kind: "crosstab", data: await backendJson(path(), crosstabSchema, init, cookie) }
     : {
         kind: "distribution",
-        data: await backendJson(path, distributionSchema, init, cookie),
+        data: await backendJson(path(), distributionSchema, init, cookie),
       };
 }
 
@@ -103,8 +142,16 @@ export async function loadChart(
 ): Promise<ChartResult> {
   const chart = parseChart(text);
   if (!chart) return { error: `“${text}” is not a chart.` };
+  const keys = [chart.concept, ...(chart.by ? [chart.by] : [])];
   try {
-    return { chart: await fetchChart(selection, chart, cookie) };
+    const [data, ...titles] = await Promise.all([
+      fetchChart(selection, chart, cookie),
+      ...keys.map(conceptTitle),
+    ]);
+    return {
+      chart: data,
+      titles: Object.fromEntries(keys.map((key, index) => [key, titles[index]])),
+    };
   } catch (error) {
     if (error instanceof BackendError) return { error: error.message };
     throw error;
@@ -112,7 +159,8 @@ export async function loadChart(
 }
 
 // Every chart the overview URL `search` lists, fetched in parallel over the
-// URL's selection (its wave and filters), keyed by `c=` text.
+// URL's selection (its wave and filters), keyed by the chart's data text
+// (dataText: charts that differ only in their percentage basis share data).
 export async function loadCharts(
   search: URLSearchParams,
   cookie: string,
@@ -120,7 +168,14 @@ export async function loadCharts(
   const selection = new URLSearchParams(search);
   for (const name of ["c", "add", "page", "sort", "concept", "by"])
     selection.delete(name);
-  const texts = [...new Set(chartTexts(search))].filter(parseChart);
+  const texts = [
+    ...new Set(
+      chartTexts(search).flatMap((text) => {
+        const chart = parseChart(text);
+        return chart ? [dataText(chart)] : [];
+      }),
+    ),
+  ];
   const results = await Promise.all(
     texts.map((text) => loadChart(selection, text, cookie)),
   );
