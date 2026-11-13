@@ -29,7 +29,13 @@ include_external_packages = true
 [[tool.importlinter.contracts]]
 name = "modules import no adapters, delivery, composition or infrastructure"
 type = "forbidden"
-source_modules = ["explorer.modules.concepts", "explorer.modules.distributions", "explorer.modules.domains"]
+source_modules = [
+    "explorer.modules.concepts",
+    "explorer.modules.distributions",
+    "explorer.modules.domains",
+    "explorer.modules.trajectories",
+    "explorer.modules.households",
+]
 forbidden_modules = [
     "explorer.persistence",
     "explorer.api",
@@ -97,6 +103,26 @@ protected_modules = [
     "explorer.modules.domains.facade",
 ]
 allowed_importers = ["explorer.modules.domains"]
+
+[[tool.importlinter.contracts]]
+name = "trajectories internals are imported only through the module root"
+type = "protected"
+protected_modules = [
+    "explorer.modules.trajectories.application",
+    "explorer.modules.trajectories.domain",
+    "explorer.modules.trajectories.facade",
+]
+allowed_importers = ["explorer.modules.trajectories"]
+
+[[tool.importlinter.contracts]]
+name = "households internals are imported only through the module root"
+type = "protected"
+protected_modules = [
+    "explorer.modules.households.application",
+    "explorer.modules.households.domain",
+    "explorer.modules.households.facade",
+]
+allowed_importers = ["explorer.modules.households"]
 
 [[tool.importlinter.contracts]]
 name = "modules keep facade above application above domain"

@@ -1,0 +1,292 @@
+{
+  "frames": [
+    {
+      "wave": 1,
+      "hhid": 101011,
+      "shared": 3,
+      "family": {
+        "nodes": [0, 1, 2],
+        "links": [0, 1],
+        "readings": [],
+        "notes": []
+      },
+      "layout": 0
+    },
+    {
+      "wave": 2,
+      "hhid": 201455,
+      "shared": null,
+      "family": {
+        "nodes": [3, 4, 5, 6],
+        "links": [2, 1, 3],
+        "readings": [],
+        "notes": []
+      },
+      "layout": 1
+    },
+    {
+      "wave": 3,
+      "hhid": null
+    },
+    {
+      "wave": 4,
+      "hhid": null
+    }
+  ],
+  "family_tables": {
+    "nodes": [
+      {
+        "pid": 30101,
+        "age": 34,
+        "gender": "Female",
+        "residency": "Resident",
+        "head_role": "Head",
+        "marital_status": "Married",
+        "in_roster": true,
+        "in_selection": false,
+        "indexed": false
+      },
+      {
+        "pid": 30102,
+        "age": 36,
+        "gender": "Male",
+        "residency": "Resident",
+        "head_role": "Spouse",
+        "marital_status": "Married",
+        "in_roster": true,
+        "in_selection": false,
+        "indexed": false
+      },
+      {
+        "pid": 30103,
+        "age": 9,
+        "gender": "Female",
+        "residency": "Resident",
+        "head_role": "Child",
+        "marital_status": "Never married",
+        "in_roster": true,
+        "in_selection": false,
+        "indexed": false
+      },
+      {
+        "pid": 30101,
+        "age": 36,
+        "gender": "Female",
+        "residency": "Resident",
+        "head_role": "Head",
+        "marital_status": "Married",
+        "in_roster": true,
+        "in_selection": false,
+        "indexed": false
+      },
+      {
+        "pid": 30102,
+        "age": 38,
+        "gender": "Male",
+        "residency": "Resident",
+        "head_role": "Spouse",
+        "marital_status": "Married",
+        "in_roster": true,
+        "in_selection": false,
+        "indexed": false
+      },
+      {
+        "pid": 30103,
+        "age": 11,
+        "gender": "Female",
+        "residency": "Resident",
+        "head_role": "Child",
+        "marital_status": "Never married",
+        "in_roster": true,
+        "in_selection": false,
+        "indexed": false
+      },
+      {
+        "pid": 30104,
+        "age": 0,
+        "gender": "Male",
+        "residency": "Resident",
+        "head_role": "Child",
+        "marital_status": "Never married",
+        "in_roster": true,
+        "in_selection": false,
+        "indexed": false
+      }
+    ],
+    "readings": [
+      {
+        "person": 30103,
+        "variable_id": "1:link:mother_pid",
+        "value": "30101",
+        "relationship": {
+          "pid": 30101,
+          "label": "Mother",
+          "indexed": false
+        }
+      },
+      {
+        "person": 30103,
+        "variable_id": "2:link:mother_pid",
+        "value": "30101",
+        "relationship": {
+          "pid": 30101,
+          "label": "Mother",
+          "indexed": false
+        }
+      },
+      {
+        "person": 30104,
+        "variable_id": "2:link:mother_pid",
+        "value": "30101",
+        "relationship": {
+          "pid": 30101,
+          "label": "Mother",
+          "indexed": false
+        }
+      }
+    ],
+    "links": [
+      {
+        "source": 30101,
+        "target": 30103,
+        "kind": "mother",
+        "label": "Mother",
+        "evidence": [0],
+        "generations": null
+      },
+      {
+        "source": 30101,
+        "target": 30102,
+        "kind": "married",
+        "label": "Married",
+        "evidence": [],
+        "generations": null
+      },
+      {
+        "source": 30101,
+        "target": 30103,
+        "kind": "mother",
+        "label": "Mother",
+        "evidence": [1],
+        "generations": null
+      },
+      {
+        "source": 30101,
+        "target": 30104,
+        "kind": "mother",
+        "label": "Mother",
+        "evidence": [2],
+        "generations": null
+      }
+    ]
+  },
+  "layouts": [
+    {
+      "width": 380,
+      "height": 160,
+      "transform": "translate(0 0)",
+      "nodes": [
+        {
+          "pid": 30101,
+          "x": 20,
+          "y": 20,
+          "width": 100,
+          "height": 44
+        },
+        {
+          "pid": 30102,
+          "x": 140,
+          "y": 20,
+          "width": 100,
+          "height": 44
+        },
+        {
+          "pid": 30103,
+          "x": 260,
+          "y": 80,
+          "width": 100,
+          "height": 44
+        }
+      ],
+      "links": [
+        {
+          "kind": "mother",
+          "source": 30101,
+          "target": 30103,
+          "path": "M 70 64 L 310 80",
+          "label_x": null,
+          "label_y": null
+        },
+        {
+          "kind": "married",
+          "source": 30101,
+          "target": 30102,
+          "path": "M 70 64 L 190 80",
+          "label_x": null,
+          "label_y": null
+        }
+      ]
+    },
+    {
+      "width": 500,
+      "height": 160,
+      "transform": "translate(0 0)",
+      "nodes": [
+        {
+          "pid": 30101,
+          "x": 20,
+          "y": 20,
+          "width": 100,
+          "height": 44
+        },
+        {
+          "pid": 30102,
+          "x": 140,
+          "y": 20,
+          "width": 100,
+          "height": 44
+        },
+        {
+          "pid": 30103,
+          "x": 260,
+          "y": 80,
+          "width": 100,
+          "height": 44
+        },
+        {
+          "pid": 30104,
+          "x": 380,
+          "y": 80,
+          "width": 100,
+          "height": 44
+        }
+      ],
+      "links": [
+        {
+          "kind": "mother",
+          "source": 30101,
+          "target": 30103,
+          "path": "M 70 64 L 310 80",
+          "label_x": null,
+          "label_y": null
+        },
+        {
+          "kind": "married",
+          "source": 30101,
+          "target": 30102,
+          "path": "M 70 64 L 190 80",
+          "label_x": null,
+          "label_y": null
+        },
+        {
+          "kind": "mother",
+          "source": 30101,
+          "target": 30104,
+          "path": "M 70 64 L 430 80",
+          "label_x": null,
+          "label_y": null
+        }
+      ]
+    }
+  ]
+}
