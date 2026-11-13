@@ -95,7 +95,8 @@ export function ChartCard({
       </header>
       {splitting && spec && (
         <ConceptPicker
-          concepts={concepts.filter((concept) => concept.key !== spec.concept)}
+          concepts={concepts}
+          accepts={(concept) => concept.key !== spec.concept}
           onPick={(key) => {
             setSplitting(false);
             onChange(formatChart({ ...spec, by: key }));

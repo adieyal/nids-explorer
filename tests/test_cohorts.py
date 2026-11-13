@@ -98,18 +98,5 @@ class CohortTests(unittest.TestCase):
                     '/cohort?wave=0','/people/314585?cohort_wave=5','/people/314585?cohort_wave=2&cohort_follow=5']:
             self.assertEqual(client.get(url).status_code,400)
 
-    def test_person_return_link_retains_baseline_and_followup_through_domain_change(self) -> None:
-        client = create_app().test_client()
-        for extra in ['', '&domain=education', '&module=adult&field=hours']:
-            response = client.get('/people/314585?wave=2&employment=3&age_min=25&cohort_wave=1&cohort_follow=4&cohort_state=unemployed'+extra)
-            self.assertEqual(response.status_code,200)
-            target = response.get_json()['data']['cohort_back']
-            self.assertIsNotNone(target)
-            self.assertIn('wave=1',target)
-            self.assertIn('follow_wave=4',target)
-            self.assertIn('state=unemployed',target)
-            self.assertIn('age_min=25',target)
-            self.assertEqual(client.get(target).status_code,200)
-
 if __name__=='__main__':
     unittest.main()

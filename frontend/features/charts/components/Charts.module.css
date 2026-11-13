@@ -20,6 +20,8 @@
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 18px;
+  /* A later card fills the cells a full-width crosstab would leave empty. */
+  grid-auto-flow: dense;
 }
 
 .card {

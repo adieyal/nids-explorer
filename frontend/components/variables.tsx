@@ -1,5 +1,6 @@
 "use client";
 import Link from "next/link";
+import { DEFAULT_CHARTS, withCharts } from "@/features/charts";
 import { automaticKey, ConceptDistribution } from "@/features/concepts";
 import { AddToDomain } from "@/features/domains";
 import { addFilterQuery } from "@/features/filters";
@@ -108,6 +109,17 @@ export default function Variables({ view }: { view: View<"variables"> }) {
                       })}
                     >
                       Filter by
+                    </Link>
+                    <Link
+                      prefetch={false}
+                      className="button secondary"
+                      href={href(
+                        "/",
+                        withCharts(new URLSearchParams(), [...DEFAULT_CHARTS, key]),
+                        { wave: variable.wave },
+                      )}
+                    >
+                      Chart
                     </Link>
                     <AddToDomain conceptKey={key} />
                   </div>

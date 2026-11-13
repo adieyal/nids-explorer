@@ -23,13 +23,16 @@ type Results = { text: string; found: PickedConcept[] };
 
 // Chooses a concept: lists `concepts` (the curated ones) until a search is
 // typed, then searches every concept, curated first; automatic concepts are
-// marked as not harmonised. Grouped by entity.
+// marked as not harmonised. Grouped by entity. `accepts`, when given, limits
+// both the list and the search results to the concepts it accepts.
 export function ConceptPicker({
   concepts,
+  accepts = () => true,
   onPick,
   onCancel,
 }: {
   concepts: FilterConcept[];
+  accepts?: (concept: PickedConcept) => boolean;
   onPick: (key: string, concept: PickedConcept) => void;
   onCancel: () => void;
 }) {
@@ -62,11 +65,13 @@ export function ConceptPicker({
 
   const browsing = !words,
     searching = !browsing && results?.text !== words && !error,
-    matches: PickedConcept[] = browsing
-      ? concepts
-          .map((concept) => ({ ...concept, provenance: "curated" as const }))
-          .sort((a, b) => a.title.localeCompare(b.title))
-      : (results?.found ?? []);
+    matches: PickedConcept[] = (
+      browsing
+        ? concepts
+            .map((concept) => ({ ...concept, provenance: "curated" as const }))
+            .sort((a, b) => a.title.localeCompare(b.title))
+        : (results?.found ?? [])
+    ).filter(accepts);
   return (
     <div className={styles.picker}>
       <input
@@ -94,7 +99,7 @@ export function ConceptPicker({
       {!browsing && !searching && !error && !matches.length && (
         <p className={styles.hint}>No concept matches “{words}”.</p>
       )}
-      {!browsing && !searching && matches.length === SEARCH_LIMIT && (
+      {!browsing && !searching && results?.found.length === SEARCH_LIMIT && (
         <p className={styles.hint}>
           Showing the first {SEARCH_LIMIT} matches; type more to narrow them.
         </p>

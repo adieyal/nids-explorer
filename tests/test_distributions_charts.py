@@ -98,6 +98,12 @@ class BucketTests(unittest.TestCase):
         )
         self.assertEqual(sum(bar.count for bar in chart.bars), 103)
 
+    def test_whole_values_start_at_the_smallest_observed_value(self) -> None:
+        scale = {float(value): 10 for value in range(1, 11)}
+        self.assertEqual(default_edges(scale, True), (1.0, 3.0, 5.0, 7.0, 9.0))
+        chart = distribution(HOURS, Entity.PERSON, {number(float(value)): 1 for value in range(1, 11)}, None)
+        self.assertEqual([bar.category.label for bar in chart.bars], ['1–2', '3–4', '5–6', '7–8', '9+'])
+
     def test_default_buckets_of_small_fractional_ranges(self) -> None:
         counts = {round(0.1 * step, 1): 1 for step in range(11)}
         edges = default_edges(counts, False)
