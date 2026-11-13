@@ -90,13 +90,13 @@ More examples are in `docs/queries.sql`: all of a person's roster households, ev
 
 ## Main tables
 
-| Table/view | Grain | Purpose |
+| Table | Grain | Purpose |
 |---|---|---|
 | `persons` | one row per `pid` | Index of everyone with source evidence |
-| `person_wave` | one row per `(wave,pid)` | Link-file household and outcomes plus individual-derived variables |
-| `person_profile` | same as `person_wave` | Adds wave-specific gender, population-group, education and employment labels |
+| `person_wave` | one row per `(wave,pid)` | Link-file household and outcomes plus individual-derived variables; `is_resident` is true when the wave's roster lists the person as a resident |
+| `person_profile` | same as `person_wave` | Adds wave-specific gender, population-group, education and employment labels. A table sorted by `(pid,wave)`, built from the label joins |
 | `household_membership` | one row per `(wave,hhid,pid)` | Every roster entry, including non-residents and deceased statuses |
-| `membership_profile` | same as membership | Adds residency, relationship-to-head and gender labels |
+| `membership_profile` | same as membership | Adds residency, relationship-to-head and gender labels. A table sorted by `(wave,hhid,pid)` |
 | `household_wave` | one row per `(wave,hhid)` | Household questionnaire plus derived income, size and weights |
 | `household_transitions` | one resident-overlap edge between adjacent waves | Shared resident count and shares of origin and destination |
 | `adult`, `child`, `proxy`, `admin`, `individual_derived` | one row per `(wave,pid)` | Full questionnaire modules; join on both keys |
@@ -117,6 +117,8 @@ uv run python scripts/build_dataset.py
 uv run python scripts/export_refine.py
 uv run python scripts/validate_dataset.py
 ```
+
+To build a database beside the live one, check it, then swap it in with a rename, add `--database data/derived/nids.next.duckdb --no-exports`. The Parquet, CSV and `validation.json` files are then left untouched.
 
 `verify_downloads.py` verifies file sizes and Dropbox's SHA-256-of-4-MiB-block-hashes. `build_dataset.py` rebuilds only derived artifacts and validates identity and membership keys. `validate_dataset.py` runs all documented SQL examples, decodes labels over every profile row, and checks person/household navigation. The download helper accepts fresh temporary Dropbox links as a JSON command argument; old links are single-use and are not saved.
 
