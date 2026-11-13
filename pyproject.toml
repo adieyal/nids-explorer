@@ -8,3 +8,35 @@ dependencies = [
     "pandas>=3.1.1",
     "pyreadstat>=1.3.7",
 ]
+
+[dependency-groups]
+dev = [
+    "import-linter>=2.16",
+]
+
+[tool.importlinter]
+root_package = "explorer"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "concepts imports no adapters, delivery, composition or infrastructure"
+type = "forbidden"
+source_modules = ["explorer.modules.concepts"]
+forbidden_modules = [
+    "explorer.persistence",
+    "explorer.api",
+    "explorer.composition",
+    "flask",
+    "duckdb",
+    "sqlite3",
+]
+
+[[tool.importlinter.contracts]]
+name = "concepts internals are imported only through the module root"
+type = "protected"
+protected_modules = [
+    "explorer.modules.concepts.application",
+    "explorer.modules.concepts.domain",
+    "explorer.modules.concepts.facade",
+]
+allowed_importers = ["explorer.modules.concepts"]
