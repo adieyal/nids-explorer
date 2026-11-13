@@ -15,7 +15,7 @@ export type BarRow = {
 };
 
 // One categorical or binned distribution as horizontal bars. Bars are scaled
-// to the largest row, not to 100 %. Missing rows sit below a rule as hatched
+// to the largest valued row, not to 100 %. Missing rows sit below a rule as hatched
 // (no record) or solid (missing code) neutral bars. The list has table roles, so
 // it is its own table view. `total` is the number of people with a value: the
 // base of each share.
@@ -36,7 +36,9 @@ export function BarList({
   const valued = rows.filter((row) => !row.missing),
     missing = rows.filter((row) => row.missing),
     missingCount = missing.reduce((sum, row) => sum + row.count, 0),
-    largest = Math.max(0, ...rows.map((row) => row.count)),
+    // Valued bars scale to the largest valued row, so a large missing count
+    // never shrinks them; missing rows share the scale, clamped at full width.
+    largest = Math.max(0, ...valued.map((row) => row.count)),
     shown = valued.slice(0, maxRows),
     hidden = valued.slice(maxRows);
   // The count track is sized to the longest count.
@@ -58,13 +60,18 @@ export function BarList({
   const table = (list: BarRow[], name?: string) => (
     <div role="table" aria-label={name} className={styles.table}>
       {list.map((row) => {
-        const width = largest > 0 ? (row.count / largest) * 100 : 0,
+        const width = largest > 0 ? Math.min(100, (row.count / largest) * 100) : 0,
           exact = `${row.label}: ${formatNumber(row.count)} (${formatPercent(row.share)})`;
         return (
           <div role="row" key={row.key} className={styles.row} title={exact}>
             <span role="rowheader" className={styles.label}>
               {row.href ? (
-                <Link href={row.href} className={styles.link}>
+                <Link
+                  href={row.href}
+                  className={styles.link}
+                  // Each row is a distinct filtered view.
+                  prefetch={false}
+                >
                   {row.label}
                 </Link>
               ) : (

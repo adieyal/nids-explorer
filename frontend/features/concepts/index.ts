@@ -6,3 +6,4 @@ export { ConceptCatalogue } from "./components/ConceptCatalogue";
 export { ConceptCoverage } from "./components/ConceptCoverage";
 export { ConceptDetail } from "./components/ConceptDetail";
 export { ConceptDistribution } from "./components/ConceptDistribution";
+export { ENTITY_LABELS, KIND_LABELS } from "./labels";

@@ -1,5 +1,7 @@
 import { headers } from "next/headers";
 import Cohort from "@/components/cohort";
+import { listConcepts } from "@/features/concepts";
+import { filterConcepts } from "@/features/filters";
 import { loadPage, searchOf, viewError } from "@/lib/page";
 import { ErrorState } from "@/ui";
 
@@ -8,12 +10,15 @@ type Props = {
 };
 
 export default async function CohortPage({ searchParams }: Props) {
-  const view = await loadPage(
-    "cohort",
-    "/cohort",
-    searchOf(await searchParams),
-    (await headers()).get("cookie") ?? "",
-  ).catch(viewError);
+  const [view, concepts] = await Promise.all([
+    loadPage(
+      "cohort",
+      "/cohort",
+      searchOf(await searchParams),
+      (await headers()).get("cookie") ?? "",
+    ).catch(viewError),
+    listConcepts(),
+  ]);
   if (!("page" in view))
     return (
       <ErrorState
@@ -22,5 +27,5 @@ export default async function CohortPage({ searchParams }: Props) {
         breadcrumbs={[{ label: "Overview", href: "/" }]}
       />
     );
-  return <Cohort view={view} />;
+  return <Cohort view={view} concepts={filterConcepts(concepts)} />;
 }

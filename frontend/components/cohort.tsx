@@ -1,7 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { selectionQuery } from "@/features/filters";
+import {
+  FilterSummary,
+  selectionQuery,
+  type FilterConcept,
+} from "@/features/filters";
+import { RailSummary, ShellSidebar } from "@/features/shell";
 import { href, type View } from "@/lib/api";
 import {
   Heading,
@@ -12,13 +17,24 @@ import {
   SaveCohort,
 } from "./ui";
 import TrajectoryChart from "./trajectories";
-export default function Cohort({ view }: { view: View<"cohort"> }) {
+export default function Cohort({
+  view,
+  concepts,
+}: {
+  view: View<"cohort">;
+  concepts: FilterConcept[];
+}) {
   const search = useSearchParams(),
     { data, meta } = view,
     { filters, history, selected } = data,
     params = selectionQuery(filters.wave, search);
   return (
     <>
+      <ShellSidebar>
+        <RailSummary wave={filters.wave} people={history.size} />
+        <FilterSummary concepts={concepts} texts={data.predicate.filters} />
+        <Link href={href("/", params)}>Edit filters on the overview</Link>
+      </ShellSidebar>
       <div className="breadcrumbs">
         <Link prefetch={false} href={href("/", params)}>
           Edit baseline cohort filters

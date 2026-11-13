@@ -7,6 +7,9 @@ import type { CSSProperties, FormEvent, MouseEvent, ReactNode } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { useNavigate } from "@/features/shell";
+import { Button, Checkbox, Field as FormField, Sheet, TextInput } from "@/ui";
+import { formatNumber } from "@/ui/format";
+import styles from "./ui.module.css";
 import {
   filterQuery,
   href,
@@ -291,21 +294,16 @@ export function SourceFields({
         <p className="empty">No record in this source module for this wave.</p>
       ) : (
         <div className="table-wrap">
-          <label className="check">
-            <input
-              type="checkbox"
-              checked={hideEmpty}
-              onChange={(event) => setHideEmpty(event.target.checked)}
-            />
-            Hide fields with no recorded value
-          </label>
-          {hiding && hidden > 0 && (
-            <p className="muted">
-              {hidden.toLocaleString("en-ZA")} of{" "}
-              {fields.length.toLocaleString("en-ZA")} fields with no recorded
-              value hidden.
-            </p>
-          )}
+          <Checkbox
+            label="Hide fields with no recorded value"
+            checked={hideEmpty}
+            onChange={(event) => setHideEmpty(event.target.checked)}
+            description={
+              hiding && hidden > 0
+                ? `${formatNumber(hidden)} of ${formatNumber(fields.length)} fields hidden.`
+                : undefined
+            }
+          />
           <table>
             <thead>
               <tr>
@@ -358,13 +356,9 @@ export function SourceFields({
 // `params` carries the selection's `f=` filters, sent with the legacy filters.
 // Saving sets the new cohort's cookie and returns its page, which renders
 // again with the shell, so the shell lists the new cohort.
-export function SaveCohort({
-  filters,
-  params,
-}: {
-  filters: Filters;
-  params: URLSearchParams;
-}) {
+// Saves the selection's person IDs and baseline definition under a name, then
+// reloads with the new cohort active.
+function useSaveCohort(filters: Filters, params: URLSearchParams) {
   const navigate = useNavigate();
   const [error, setError] = useState(""),
     [saving, setSaving] = useState(false);
@@ -386,6 +380,18 @@ export function SaveCohort({
       setSaving(false);
     }
   }
+  return { submit, error, saving };
+}
+const SAVE_NOTE =
+  "Saves the actual person IDs and baseline definition. Later filters do not change membership.";
+export function SaveCohort({
+  filters,
+  params,
+}: {
+  filters: Filters;
+  params: URLSearchParams;
+}) {
+  const { submit, error, saving } = useSaveCohort(filters, params);
   return (
     <details className="save-cohort">
       <summary>Save this selection as a named cohort</summary>
@@ -397,10 +403,43 @@ export function SaveCohort({
         <button disabled={saving}>{saving ? "Saving…" : "Save cohort"}</button>
       </form>
       {error && <p role="alert">{error}</p>}
-      <p className="muted">
-        Saves the actual person IDs and baseline definition. Later filters do
-        not change membership.
-      </p>
+      <p className="muted">{SAVE_NOTE}</p>
     </details>
+  );
+}
+// "Save cohort" as a page action: the name form opens in a side sheet.
+export function SaveCohortButton({
+  filters,
+  params,
+  people,
+}: {
+  filters: Filters;
+  params: URLSearchParams;
+  people: number;
+}) {
+  const { submit, error, saving } = useSaveCohort(filters, params),
+    [open, setOpen] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Save cohort</Button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Save cohort">
+        <form className={styles.saveForm} onSubmit={submit}>
+          <p>
+            Saves the {formatNumber(people)} people selected in wave{" "}
+            {filters.wave}, by person ID. Later filters do not change who is
+            in it.
+          </p>
+          <FormField label="Cohort name">
+            <TextInput name="name" required maxLength={80} />
+          </FormField>
+          {error && <p role="alert">{error}</p>}
+          <div>
+            <Button type="submit" variant="primary" pending={saving}>
+              Save cohort
+            </Button>
+          </div>
+        </form>
+      </Sheet>
+    </>
   );
 }

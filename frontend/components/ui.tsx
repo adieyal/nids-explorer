@@ -3,10 +3,12 @@
 import { formatMoney, number } from "@/ui/format";
 import type { ReactNode } from "react";
 import { QueryLink } from "./controls";
+import styles from "./ui.module.css";
 export {
   QueryForm,
   QueryLink,
   SaveCohort,
+  SaveCohortButton,
   SearchInput,
   SourceFields,
 } from "./controls";
@@ -62,20 +64,22 @@ export function Pagination({
   total: number;
 }) {
   return (
-    <nav className="pagination" aria-label="Result pages">
-      {page > 1 && (
-        <QueryLink changes={{ page: page - 1 }} className="button secondary">
-          Previous
-        </QueryLink>
-      )}
+    <nav className={styles.pagination} aria-label="Result pages">
       <span>
-        Page {page} of {pages} · {number(total)} records
+        Page {page} of {number(pages)} · {number(total)} records
       </span>
-      {page < pages && (
-        <QueryLink changes={{ page: page + 1 }} className="button secondary">
-          Next
-        </QueryLink>
-      )}
+      <span className={styles.pageLinks}>
+        {page > 1 && (
+          <QueryLink changes={{ page: page - 1 }} className={styles.pageLink}>
+            Previous
+          </QueryLink>
+        )}
+        {page < pages && (
+          <QueryLink changes={{ page: page + 1 }} className={styles.pageLink}>
+            Next
+          </QueryLink>
+        )}
+      </span>
     </nav>
   );
 }

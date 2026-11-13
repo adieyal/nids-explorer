@@ -10,17 +10,16 @@
   top: var(--space-2);
 }
 
-/* Top bar */
+/* Top bar: one 48 px row at every width. */
 .topbar {
-  --topbar-height: 56px;
   position: sticky;
   top: 0;
   z-index: 30;
   display: flex;
   align-items: center;
   gap: var(--space-5);
-  min-height: var(--topbar-height);
-  padding: var(--space-2) var(--space-5);
+  height: 48px;
+  padding: 0 var(--space-5);
   background: var(--surface);
   border-bottom: 1px solid var(--line);
 }
@@ -30,87 +29,159 @@
   gap: var(--space-2);
   flex-shrink: 0;
   color: var(--ink);
-  font-size: var(--text-lg);
-  font-weight: 700;
-  line-height: 1.1;
+  font-size: var(--text-md);
+  font-weight: var(--weight-semibold);
   text-decoration: none;
 }
-.brand small {
-  display: block;
-  margin-top: 2px;
-  color: var(--muted);
-  font-size: 0.62rem;
-  font-weight: 400;
-  letter-spacing: 0.5px;
+.brand:hover {
+  color: var(--ink);
 }
+/* The mark is the wave ruler in miniature: one bar per wave, in the wave
+   ramp, so time reads left to right. */
 .brandMark {
-  display: grid;
-  place-items: center;
-  width: 28px;
-  height: 32px;
-  border-radius: 4px;
-  background: var(--accent);
-  color: var(--surface);
-  font-family: var(--font-display);
-  font-size: 1.35rem;
-  font-weight: 400;
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 20px;
+}
+.brandMark i {
+  width: 4px;
+  border-radius: 1px;
+}
+.brandMark i:nth-child(1) {
+  height: 8px;
+  background: var(--wave-1);
+}
+.brandMark i:nth-child(2) {
+  height: 12px;
+  background: var(--wave-2);
+}
+.brandMark i:nth-child(3) {
+  height: 16px;
+  background: var(--wave-3);
+}
+.brandMark i:nth-child(4) {
+  height: 20px;
+  background: var(--wave-4);
 }
 .nav {
   display: flex;
-  gap: var(--space-5);
+  align-self: stretch;
   min-width: 0;
 }
+.group {
+  position: relative;
+  display: flex;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0 var(--space-4);
+  list-style: none;
+}
+.group:first-child {
+  padding-left: 0;
+}
+/* Groups are separated by a rule across the middle of the bar. */
+.group + .group::before {
+  content: "";
+  position: absolute;
+  top: 16px;
+  bottom: 16px;
+  left: 0;
+  border-left: 1px solid var(--line);
+}
+.group li {
+  display: flex;
+}
 .nav a {
-  padding: 6px 0;
-  color: var(--muted);
+  display: flex;
+  align-items: center;
+  color: var(--ink-2);
   font-size: var(--text-md);
+  font-weight: var(--weight-medium);
   text-decoration: none;
   white-space: nowrap;
+  border-block: 2px solid transparent;
 }
-.nav [aria-current] {
+.nav a:hover {
+  color: var(--ink);
+}
+.nav a[aria-current] {
   color: var(--accent);
-  box-shadow: 0 2px 0 var(--accent);
+  border-bottom-color: var(--accent);
 }
 .search {
-  flex: 0 1 380px;
+  flex: 0 1 320px;
   min-width: 0;
   margin-left: auto;
 }
-.badge {
-  flex-shrink: 0;
-  color: var(--muted);
-  font-size: 0.66rem;
-  letter-spacing: 0.7px;
-  text-transform: uppercase;
-}
-.drawerToggle,
-.drawerClose {
-  min-height: 34px;
-  padding: 5px 12px;
-  font-size: var(--text-sm);
-}
-.drawerToggle {
+.compact {
   display: none;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+.iconButton,
+.iconButton:hover {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 36px;
+  min-height: 36px;
+  justify-content: center;
+  padding: 0 var(--space-2);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--ink-2);
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+.iconButton:hover,
+.iconButton[aria-expanded="true"] {
+  background: var(--surface-sunken);
+  color: var(--ink);
+}
+.count {
+  display: inline-grid;
+  place-items: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+  color: var(--surface);
+  font-size: var(--text-xs);
 }
 
-/* Sidebar and content */
+/* Rail and content */
 .body {
+  display: block;
+}
+.body[data-rail="true"] {
   display: grid;
-  grid-template-columns: 272px minmax(0, 1fr);
+  grid-template-columns: 264px minmax(0, 1fr);
   align-items: start;
 }
-/* 56px is the top bar's single-row height (min-height above). */
+/* 48px is the top bar's height. */
 .sidebar {
   position: sticky;
-  top: 56px;
+  top: 48px;
   display: flex;
   flex-direction: column;
-  gap: var(--space-5);
-  max-height: calc(100vh - 56px);
+  gap: var(--space-4);
+  height: calc(100vh - 48px);
   overflow-y: auto;
-  padding: var(--space-5) var(--space-4) var(--space-6) var(--space-5);
+  padding: var(--space-5) var(--space-4) var(--space-6);
   border-right: 1px solid var(--line);
-  min-height: calc(100vh - 56px);
+  background: var(--surface);
+}
+.slot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+.slot:empty {
+  display: none;
 }
 .drawerHead {
   display: none;
@@ -118,45 +189,120 @@
 .content {
   min-width: 0;
 }
+.main {
+  max-width: 1248px;
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-5) var(--space-7);
+  outline: 0;
+}
 /* While a navigation renders, the old view stays visible but dimmed. */
 .main[data-pending="true"] {
-  opacity: 0.6;
+  opacity: 0.55;
   transition: opacity 0.15s ease 0.15s;
 }
-@media (prefers-reduced-motion: reduce) {
-  .main[data-pending="true"] {
-    transition: none;
-  }
+.footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-5);
+  max-width: 1248px;
+  margin: 0 auto;
+  padding: var(--space-5);
+  border-top: 1px solid var(--line);
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
 }
 
-@media (max-width: 1200px) {
-  .badge {
-    display: none;
+/* The rail's cohort summary, filled by the page (RailSummary). */
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--line);
+}
+.summaryCount {
+  color: var(--ink);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-semibold);
+  line-height: var(--leading-xl);
+}
+.summaryMeta {
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+@media (max-width: 1100px) {
+  .group {
+    gap: var(--space-3);
+    padding: 0 var(--space-3);
+  }
+  .search {
+    flex-basis: 240px;
   }
 }
 @media (max-width: 900px) {
   .topbar {
-    /* Relative, not static: the progress bar is positioned in it. */
-    position: relative;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-4);
-    padding: var(--space-2) var(--space-4);
+    gap: var(--space-2);
+    padding: 0 var(--space-2) 0 var(--space-4);
   }
+  .compact {
+    display: flex;
+  }
+  /* The menu and the lookup open as full-width panels under the bar. */
+  .nav,
   .search {
-    order: 1;
-    flex: 1 1 260px;
+    position: absolute;
+    top: 100%;
+    right: 0;
+    left: 0;
+    display: none;
+    margin: 0;
+    padding: var(--space-3) var(--space-4) var(--space-4);
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    box-shadow: var(--shadow-overlay);
   }
-  .drawerToggle {
-    display: inline-flex;
-    order: 2;
+  .nav[data-open="true"] {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
   }
-  .nav {
-    order: 3;
-    flex-basis: 100%;
-    gap: var(--space-4);
-    overflow-x: auto;
+  .search[data-open="true"] {
+    display: block;
   }
-  .body {
+  .group,
+  .group:first-child {
+    flex-direction: column;
+    gap: 0;
+    padding: 0;
+  }
+  .group + .group {
+    padding-top: var(--space-3);
+    border-top: 1px solid var(--line);
+  }
+  /* The group's name labels it in the menu. */
+  .group::before,
+  .group + .group::before {
+    content: attr(aria-label);
+    position: static;
+    border: 0;
+    padding-bottom: var(--space-1);
+    color: var(--ink-3);
+    font-size: var(--text-xs);
+  }
+  .nav a {
+    min-height: 40px;
+    border: 0;
+  }
+  .nav a[aria-current] {
+    box-shadow: inset 3px 0 0 var(--accent);
+    padding-left: var(--space-3);
+  }
+  .body[data-rail="true"] {
     display: block;
   }
   .sidebar {
@@ -166,11 +312,8 @@
     left: 0;
     z-index: 50;
     width: min(340px, 88vw);
-    max-height: none;
-    min-height: 0;
-    background: var(--bg);
-    border-right: 1px solid var(--line);
-    box-shadow: 0 0 28px var(--shadow);
+    height: auto;
+    box-shadow: var(--shadow-overlay);
     transform: translateX(-100%);
     /* Hidden only after the slide-out ends; visible at once on open, so focus
        can move into the drawer immediately. */
@@ -191,6 +334,7 @@
     gap: var(--space-3);
   }
   .drawerHead h2 {
+    margin: 0;
     font-size: var(--text-lg);
   }
   .backdrop {
@@ -200,20 +344,16 @@
     background: #182b2740;
   }
 }
-@media (max-width: 650px) {
-  .brand small {
-    display: none;
+@media (max-width: 600px) {
+  .main {
+    padding: var(--space-4) var(--space-4) var(--space-6);
   }
-  .drawerToggle {
-    order: 1;
-    margin-left: auto;
-  }
-  .search {
-    order: 2;
-    flex-basis: 100%;
+  .footer {
+    padding: var(--space-4);
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .main[data-pending="true"],
   .sidebar,
   .sidebar[data-open="true"] {
     transition: none;

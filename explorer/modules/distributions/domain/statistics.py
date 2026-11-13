@@ -73,6 +73,24 @@ def median(counts: Mapping[float, int]) -> float | None:
     return found[0] if len(found) == 1 else (found[0] + found[1]) / 2
 
 
+def quantile(counts: Mapping[float, int], share: float) -> float | None:
+    """The value `share` (0..1) of the way through the sorted values the counts expand to, interpolating linearly
+    between neighbours; `quantile(counts, 0.5)` is the median."""
+    count = sum(counts.values())
+    if not count:
+        return None
+    position = (count - 1) * share
+    lower = int(position)
+    wanted = (lower, min(lower + 1, count - 1))
+    found: list[float] = []
+    seen = 0
+    for value in sorted(counts):
+        seen += counts[value]
+        while len(found) < len(wanted) and wanted[len(found)] < seen:
+            found.append(value)
+    return found[0] + (position - lower) * (found[1] - found[0])
+
+
 def category_shares(counts: Mapping[float, int], current: float | None) -> tuple[CategoryShare, ...]:
     """The most frequent categories, the current one if it is not among them, and the rest.
 

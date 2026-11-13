@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatDecimal,
   formatMoney,
   formatNumber,
   formatPercent,
@@ -48,6 +49,12 @@ describe("ui/format", () => {
     expect(formatRange(null, 18, { exclusiveUpper: true })).toBe("< 18");
     expect(formatRange(1000, 25000)).toBe(`1${NBSP}000–25${NBSP}000`);
     expect(() => formatRange(null, null)).toThrow();
+  });
+
+  it("keeps fractions with a decimal point", () => {
+    expect(formatDecimal(1500.25)).toBe(`1${NBSP}500.25`);
+    expect(formatDecimal(13)).toBe("13");
+    expect(formatDecimal(0.123456789)).toBe("0.123457");
   });
 
   it("keeps number() for legacy callers", () => {

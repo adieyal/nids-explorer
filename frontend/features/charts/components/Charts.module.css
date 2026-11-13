@@ -1,6 +1,6 @@
-/* The overview's chart grid: bar charts and crosstabs of chosen concepts. */
+/* The overview's chart grid: distributions, across-wave charts and crosstabs. */
 .charts {
-  margin-bottom: 44px;
+  margin: 0;
 }
 .heading {
   display: flex;
@@ -11,6 +11,8 @@
 }
 .heading h2 {
   margin: 0;
+  font-size: var(--text-xl);
+  line-height: var(--leading-xl);
 }
 .adding {
   max-width: 420px;
@@ -18,21 +20,30 @@
 }
 .grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 18px;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  align-items: start;
+  gap: var(--space-4);
   /* A later card fills the cells a full-width crosstab would leave empty. */
   grid-auto-flow: dense;
 }
 
 .card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
   min-width: 0;
-  padding: var(--space-5);
+  padding: var(--space-4);
   border: 1px solid var(--line);
-  border-radius: var(--radius);
+  border-radius: var(--radius-md);
   background: var(--surface);
 }
+@media (min-width: 1280px) {
+  .card {
+    padding: var(--space-5);
+  }
+}
 .card[aria-busy="true"] {
-  opacity: 0.6;
+  opacity: 0.55;
 }
 /* A crosstab takes the whole row. */
 .wide {
@@ -46,139 +57,98 @@
 }
 .cardHeader h3 {
   margin: 0;
-  font-size: 1.1rem;
-}
-.split {
-  margin: var(--space-1) 0 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
+  font-size: var(--text-lg);
+  line-height: var(--leading-lg);
+  font-weight: var(--weight-semibold);
 }
 .controls {
   display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   flex-shrink: 0;
   gap: var(--space-1);
-}
-.controls button {
-  min-height: 30px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--line-strong);
-  background: var(--surface);
-  color: var(--ink);
-  font-size: var(--text-xs);
-}
-.controls button:hover {
-  background: var(--wash);
-}
-.controls .remove {
-  font-size: var(--text-lg);
-}
-.controls .remove:hover {
-  color: var(--danger);
+  margin: -2px -4px 0 0;
 }
 .note {
-  margin: var(--space-2) 0;
-  color: var(--muted);
-  font-size: var(--text-sm);
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
 }
 .error {
-  margin: var(--space-2) 0;
+  margin: 0;
   color: var(--danger);
   font-size: var(--text-sm);
 }
 
-.bar {
-  display: grid;
-  grid-template-columns: minmax(64px, 1fr) minmax(48px, 1.3fr) 52px 44px;
+/* Median and interquartile range per wave, on one shared axis. */
+.ranges {
+  display: flex;
+  flex-direction: column;
   gap: var(--space-2);
+  margin: 0;
+}
+.rangeHead,
+.rangeRow {
+  display: grid;
+  grid-template-columns: 2.5rem minmax(0, 1fr) minmax(7rem, auto);
   align-items: center;
-  margin: 10px 0;
-  color: inherit;
-  font-size: 0.8rem;
-  text-decoration: none;
+  gap: var(--space-3);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
 }
-.bar:hover span:first-child {
-  text-decoration: underline;
+.rangeHead {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
 }
-.bar strong {
-  text-align: right;
+.rangeRow {
+  min-height: 36px;
+  border-top: 1px solid var(--line);
 }
-.bar small {
-  color: var(--muted);
-  text-align: right;
+.rangeRow [role="rowheader"] {
+  font-weight: var(--weight-medium);
+}
+.axis {
+  position: relative;
+  height: 16px;
+}
+.axis span {
+  position: absolute;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.axis span:first-child {
+  transform: none;
+}
+.axis span:last-child {
+  transform: translateX(-100%);
 }
 .track {
+  position: relative;
   height: 12px;
-  overflow: hidden;
-  border-radius: 3px;
-  background: var(--soft);
 }
-.track i {
-  display: block;
-  height: 100%;
-  background: #46806a;
+.iqr {
+  position: absolute;
+  top: 0;
+  height: 12px;
+  border-radius: var(--radius-sm);
 }
-
-.tableWrap {
-  overflow-x: auto;
+/* The median: a 2 px ink tick with a surface ring, over the range. */
+.median {
+  position: absolute;
+  top: -3px;
+  width: 2px;
+  height: 18px;
+  margin-left: -1px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1px var(--surface);
 }
-.table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--text-sm);
-}
-.table th,
-.table td {
-  padding: var(--space-1) var(--space-2);
-  border: 1px solid var(--line);
+.rangeValue {
   text-align: right;
   white-space: nowrap;
 }
-/* Headings are labels here, not the global uppercase table headings. */
-.table th {
-  color: var(--ink);
-  font-size: var(--text-sm);
-  font-weight: 600;
-  letter-spacing: normal;
-  text-transform: none;
-}
-.table th[scope="row"],
-.table thead th:first-child {
-  text-align: left;
-}
-.table thead th,
-.table tfoot th,
-.table tfoot td {
-  background: var(--soft);
-}
-.table td a {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  color: inherit;
-  text-decoration: none;
-}
-.table td a:hover strong {
-  text-decoration: underline;
-}
-.table td small {
-  min-width: 42px;
-  color: var(--muted);
-}
-
-@media (max-width: 1050px) {
-  .grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-}
-@media (max-width: 650px) {
-  .grid {
-    grid-template-columns: 1fr;
-    gap: 14px;
-  }
-  .card {
-    padding: 18px;
-  }
-  .bar {
-    grid-template-columns: minmax(64px, 1fr) minmax(48px, 1.3fr) 48px 40px;
-  }
+.rangeValue small {
+  display: block;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
 }

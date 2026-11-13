@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { SegmentedControl } from "../SegmentedControl";
 import { formatNumber, formatPercent } from "../format";
 import { SEQUENTIAL } from "./palette";
@@ -28,6 +29,7 @@ export function Heatmap({
   cells,
   basis,
   basisHref,
+  cellHref,
 }: {
   rowLabel: string;
   colLabel: string;
@@ -36,6 +38,8 @@ export function Heatmap({
   cells: number[][];
   basis: Basis;
   basisHref: (b: Basis) => string;
+  // A drill-down link for a cell (row r, column c), if cells link anywhere.
+  cellHref?: (r: number, c: number) => string;
 }) {
   const rowTotals = cells.map((row) => row.reduce((sum, n) => sum + n, 0)),
     colTotals = cols.map((_, c) =>
@@ -110,8 +114,22 @@ export function Heatmap({
                       style={s >= 0 ? { background: `var(--seq-${s + 1})` } : undefined}
                       title={`${row} × ${col}: ${formatNumber(count)} (${formatPercent(share)} of ${basis === "total" ? "all" : basis === "row" ? "row" : "column"})`}
                     >
-                      <span className={styles.count}>{formatNumber(count)}</span>
-                      <span className={styles.share}>{formatPercent(share)}</span>
+                      {cellHref ? (
+                        <Link
+                          href={cellHref(r, c)}
+                          className={styles.cellLink}
+                          // Each cell is a distinct filtered view.
+                          prefetch={false}
+                        >
+                          <span className={styles.count}>{formatNumber(count)}</span>
+                          <span className={styles.share}>{formatPercent(share)}</span>
+                        </Link>
+                      ) : (
+                        <>
+                          <span className={styles.count}>{formatNumber(count)}</span>
+                          <span className={styles.share}>{formatPercent(share)}</span>
+                        </>
+                      )}
                     </td>
                   );
                 })}

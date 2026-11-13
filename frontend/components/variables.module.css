@@ -1,17 +1,226 @@
-/* The variable guide's concept tools under each variable. */
+/* The search row in the page header: query, wave and module. */
+.search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-3);
+  width: 100%;
+  margin: 0;
+}
+.search label {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+.query {
+  flex: 1 1 22rem;
+}
+.query input {
+  width: 100%;
+  min-height: 36px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-md);
+}
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.summary {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  line-height: var(--leading-sm);
+}
+.note {
+  margin: 0 0 var(--space-3);
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+}
+.table {
+  width: 100%;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  border-collapse: separate;
+  border-spacing: 0;
+  background: var(--surface);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.table th,
+.table td {
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--line);
+  text-align: left;
+  vertical-align: middle;
+}
+.table thead th {
+  height: 36px;
+  padding-block: 0;
+  background: var(--surface-sunken);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  text-transform: none;
+  letter-spacing: normal;
+}
+/* Resets the global td and th rules: one rule per row, centred cells, and
+   row headers on the surface. */
+.table td {
+  min-width: 0;
+  border-top: 0;
+  vertical-align: middle;
+}
+.table tbody th {
+  background: transparent;
+  color: var(--ink);
+  font-size: inherit;
+}
+.table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.row th {
+  font-weight: var(--weight-regular);
+  white-space: nowrap;
+}
+.row code {
+  font-size: var(--text-sm);
+}
+.module {
+  display: block;
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+.toggle {
+  width: 1%;
+  text-align: right;
+}
+.detailsRow > td {
+  background: var(--bg);
+}
+
+.details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-2) 0;
+}
+.sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: var(--space-3);
+}
+.source {
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: var(--surface);
+}
+.source h3 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+.source p {
+  margin: 0 0 var(--space-1);
+}
+.path {
+  color: var(--ink-3);
+  font-size: var(--text-xs);
+  overflow-wrap: anywhere;
+}
+.codes {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 2px var(--space-3);
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-xs);
+}
+.codes div {
+  display: contents;
+}
+.codes dt {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.codes dd {
+  margin: 0;
+}
 .concept {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
-  grid-column: 1 / -1;
-  /* Grid items keep their content width by default; let the coverage tables
-     scroll instead of being clipped by the list. */
+  gap: var(--space-3);
   min-width: 0;
-  overflow-x: auto;
 }
 .actions {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-start;
   gap: var(--space-2);
+}
+
+/* Below 600 px each column is a stacked block. Child selectors only, so the
+   coverage table inside a column's details keeps its own layout. */
+@media (max-width: 599px) {
+  .table,
+  .table > tbody,
+  .table > tbody > tr,
+  .table > tbody > tr > th,
+  .table > tbody > tr > td {
+    display: block;
+  }
+  .table {
+    border: 0;
+    background: transparent;
+  }
+  .table > thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .row {
+    margin-top: var(--space-2);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+  }
+  .table > tbody > .row > * {
+    border: 0;
+    padding-block: var(--space-1);
+  }
+  .row th {
+    white-space: normal;
+    padding-top: var(--space-3);
+  }
+  .toggle {
+    width: auto;
+    text-align: left;
+  }
+  .detailsRow {
+    border: 1px solid var(--line);
+    border-top: 0;
+    border-radius: 0 0 var(--radius-md) var(--radius-md);
+  }
+  .row:has(+ .detailsRow) {
+    border-radius: var(--radius-md) var(--radius-md) 0 0;
+  }
 }

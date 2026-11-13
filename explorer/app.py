@@ -90,7 +90,7 @@ def distribution_json(chart: Distribution, rules: RulesFacade) -> dict[str, obje
         buckets.append({'label':bar.category.label,'minimum':bounds.minimum,'maximum':bounds.maximum,
                         'upper_inclusive':bounds.upper_inclusive,'count':bar.count,'percent':bar.percent,
                         'filters':rules.format_filters(bar.drill)})
-    return {**payload,'buckets':buckets,'median':chart.median}
+    return {**payload,'buckets':buckets,'median':chart.median,'quartiles':list(chart.quartiles) if chart.quartiles else None}
 
 def side_json(found: Comparison) -> dict[str, object]:
     """Side B of a compared `/distribution` chart (docs/design/phase4.md §5.3), on side A's bars."""

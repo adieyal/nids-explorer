@@ -105,3 +105,12 @@ tfoot th.total,
 tfoot td.total {
   box-shadow: inset 0 1px 0 var(--line);
 }
+/* A linked cell keeps the cell's look; the whole cell is the target. */
+.cellLink {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+}
+.cellLink:hover .count {
+  text-decoration: underline;
+}

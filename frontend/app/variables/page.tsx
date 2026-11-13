@@ -1,5 +1,6 @@
 import { headers } from "next/headers";
-import Variables from "@/components/variables";
+import Variables, { type VariableColumn } from "@/components/variables";
+import type { View } from "@/lib/api";
 import { loadPage, searchOf, viewError } from "@/lib/page";
 import { ErrorState } from "@/ui";
 
@@ -7,20 +8,70 @@ type Props = {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 };
 
+// The guide shows one row per consolidated column, but the API pages
+// definitions (one per column per wave, 60 a page) sorted by their wave-prefixed
+// source names, so a column's waves sit on different pages. The matching
+// definitions are fetched in parallel, up to MAX_PAGES pages, and grouped here.
+const MAX_PAGES = 20;
+const COLUMNS_PER_PAGE = 40;
+
+function group(records: View<"variables">["data"]["records"]): VariableColumn[] {
+  const columns = new Map<string, VariableColumn>();
+  for (const record of records) {
+    const key = `${record.module}:${record.name}`,
+      column = columns.get(key) ?? { key, module: record.module, name: record.name, records: [] };
+    column.records.push(record);
+    columns.set(key, column);
+  }
+  return [...columns.values()]
+    .map((column) => ({
+      ...column,
+      records: [...column.records].sort((a, b) => a.wave - b.wave),
+    }))
+    .sort(
+      (a, b) => a.module.localeCompare(b.module) || a.name.localeCompare(b.name),
+    );
+}
+
 export default async function VariablesPage({ searchParams }: Props) {
-  const view = await loadPage(
-    "variables",
-    "/variables",
-    searchOf(await searchParams),
-    (await headers()).get("cookie") ?? "",
-  ).catch(viewError);
-  if (!("page" in view))
+  const search = searchOf(await searchParams),
+    cookie = (await headers()).get("cookie") ?? "",
+    page = Math.max(1, Number(search.get("page")) || 1),
+    backendPage = (number: number) => {
+      const query = new URLSearchParams(search);
+      query.set("page", String(number));
+      return loadPage("variables", "/variables", query, cookie);
+    };
+  const first = await backendPage(1).catch(viewError);
+  if (!("page" in first))
     return (
       <ErrorState
         title="Could not open this view"
-        {...view}
+        {...first}
         breadcrumbs={[{ label: "Overview", href: "/" }]}
       />
     );
-  return <Variables view={view} />;
+  // Nothing is listed before a search or a module is chosen.
+  const { search: text, selected_module: module, pages, total } = first.data;
+  if (!text && module === "all")
+    return <Variables view={first} columns={null} page={1} pages={1} truncated={false} />;
+  const fetched = Math.min(pages, MAX_PAGES),
+    rest = await Promise.all(
+      Array.from({ length: fetched - 1 }, (_, index) => backendPage(index + 2)),
+    ),
+    records = [first, ...rest].flatMap((view) => view.data.records),
+    columns = group(records),
+    columnPages = Math.max(1, Math.ceil(columns.length / COLUMNS_PER_PAGE)),
+    shown = Math.min(page, columnPages);
+  return (
+    <Variables
+      view={first}
+      columns={columns.slice((shown - 1) * COLUMNS_PER_PAGE, shown * COLUMNS_PER_PAGE)}
+      columnCount={columns.length}
+      page={shown}
+      pages={columnPages}
+      truncated={pages > MAX_PAGES ? records.length : false}
+      definitions={total}
+    />
+  );
 }

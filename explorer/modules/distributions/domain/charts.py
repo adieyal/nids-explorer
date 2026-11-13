@@ -17,7 +17,7 @@ import math
 from explorer.modules.concepts import Concept, Entity, Kind, MissingReason
 from explorer.modules.rules import And, InRange, InStates, ViewWave
 
-from .statistics import median
+from .statistics import median, quantile
 
 DEFAULT_BUCKETS = 8
 
@@ -57,7 +57,8 @@ class Bar:
 @dataclass(frozen=True)
 class Distribution:
     """`total` counts the units with an observed value, the base of every percentage; `missing` counts the rest by
-    reason, in `MissingReason` order, omitting reasons that do not occur. `median` is None for a category."""
+    reason, in `MissingReason` order, omitting reasons that do not occur. `median` and `quartiles` (the lower and upper
+    quartile) are None for a category and for no observed values."""
 
     concept: Concept
     unit: Entity
@@ -65,6 +66,7 @@ class Distribution:
     bars: tuple[Bar, ...]
     missing: Mapping[MissingReason, int]
     median: float | None
+    quartiles: tuple[float, float] | None
 
 
 @dataclass(frozen=True)
@@ -346,7 +348,9 @@ def _distribution(
         )
         for index in shown
     )
-    return Distribution(concept, unit, total, bars, _missing(counts), _median(concept, counts))
+    return Distribution(
+        concept, unit, total, bars, _missing(counts), _median(concept, counts), _quartiles(concept, counts)
+    )
 
 
 def _tally(categories: Axis, counts: Mapping[Reading, int]) -> list[int]:
@@ -451,6 +455,14 @@ def _merged[Key](first: Mapping[Key, int], second: Mapping[Key, int]) -> dict[Ke
 
 def _median(concept: Concept, counts: Mapping[Reading, int]) -> float | None:
     return None if concept.kind is Kind.CATEGORY else median(_observed(concept, counts))
+
+
+def _quartiles(concept: Concept, counts: Mapping[Reading, int]) -> tuple[float, float] | None:
+    values = _observed(concept, counts)
+    if concept.kind is Kind.CATEGORY or not values:
+        return None
+    lower, upper = quantile(values, 0.25), quantile(values, 0.75)
+    return (lower, upper) if lower is not None and upper is not None else None
 
 
 def _missing(counts: Mapping[Reading, int]) -> dict[MissingReason, int]:

@@ -1,6 +1,17 @@
 import type { z } from "zod";
 import type { indicatorSchema } from "@/lib/api";
-import { number } from "@/ui/format";
+import { formatDecimal, formatMoney, number } from "@/ui/format";
+
+// The sample median in whole rand, or with at most one decimal. The backend's
+// median_display ("R3,947.53") says whether the concept is money; the number
+// itself comes from `numeric.median`.
+function median(card: ConceptCardData) {
+  const value = card.numeric?.median;
+  if (value == null) return card.median_display;
+  return /^\u2212?R/.test(card.median_display)
+    ? formatMoney(value)
+    : formatDecimal(value, 1);
+}
 
 export type ConceptCardData = z.infer<typeof indicatorSchema>;
 
@@ -61,7 +72,7 @@ export function ConceptCard({ card }: { card: ConceptCardData }) {
       )}
       {card.numeric && (
         <p>
-          Sample median <strong>{card.median_display}</strong>
+          Sample median <strong>{median(card)}</strong>
         </p>
       )}
       {card.same_percent != null && (

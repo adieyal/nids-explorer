@@ -1,24 +1,25 @@
 "use client";
-import Link from "next/link";
-import { useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState, type MouseEvent } from "react";
 import { ConceptPicker, withFilters, type FilterConcept } from "@/features/filters";
 import { useNavigate } from "@/features/shell";
 import { href, MISSING_REASON_LABELS, missingReasonSchema } from "@/lib/api";
-import { Skeleton } from "@/ui";
-import { number } from "@/ui/format";
+import { Button, Skeleton } from "@/ui";
+import {
+  BarList,
+  Heatmap,
+  StackedBars,
+  type BarRow,
+  type Basis,
+  type StackedState,
+} from "@/ui/charts";
+import { formatDecimal, formatMoney, formatNumber } from "@/ui/format";
 import { chartData } from "../actions";
 import type { ChartResult, Crosstab, Distribution } from "../api";
-import { formatChart, parseChart } from "../params";
+import { chartTexts, dataText, formatChart, parseChart, withCharts } from "../params";
 import styles from "./Charts.module.css";
 
-const share = new Intl.NumberFormat("en-ZA", {
-  style: "percent",
-  maximumFractionDigits: 1,
-});
-
-const percentText = (percent: number | null) =>
-  percent === null ? "–" : share.format(percent / 100);
+const BASES: readonly Basis[] = ["row", "col", "total"];
 
 // One chart of the overview: `text` is its `c=` parameter. `initial` is the
 // chart from the server render, which loads every chart with the page; an
@@ -39,18 +40,20 @@ export function ChartCard({
   onChange: (text: string | null) => void;
 }) {
   const spec = parseChart(text),
-    request = spec ? `${selection}&${formatChart(spec)}` : "",
+    // Charts that differ only in their basis share data.
+    data = spec ? dataText(spec) : "",
+    request = spec ? `${selection}&${data}` : "",
     navigate = useNavigate(),
+    pathname = usePathname(),
+    search = useSearchParams(),
     [fetched, setFetched] = useState<
       (ChartResult & { request: string }) | null
     >(null),
-    [splitting, setSplitting] = useState(false),
-    title = (key: string) =>
-      concepts.find((concept) => concept.key === key)?.title ?? key;
+    [splitting, setSplitting] = useState(false);
   useEffect(() => {
-    if (initial || !parseChart(text)) return;
+    if (initial || !data) return;
     let current = true;
-    chartData(selection, text).then(
+    chartData(selection, data).then(
       (result) => {
         if (current) setFetched({ ...result, request });
       },
@@ -66,10 +69,28 @@ export function ChartCard({
     return () => {
       current = false;
     };
-  }, [initial, request, selection, text]);
-  const loaded = initial ?? (fetched?.request === request ? fetched : null);
+  }, [initial, request, selection, data]);
+  const loaded = initial ?? (fetched?.request === request ? fetched : null),
+    titles = loaded && "titles" in loaded ? loaded.titles : {},
+    // The server's title (it knows automatic concepts), else the curated
+    // list's, else the key.
+    title = (key: string) =>
+      titles[key] ??
+      concepts.find((concept) => concept.key === key)?.title ??
+      key;
+  // The crosstab's basis links change only this chart's parameter, so they
+  // rewrite the URL in place (no server render; the data is the same).
+  const basis = spec?.pct ?? "row",
+    basisText = (b: Basis) =>
+      spec ? formatChart({ ...spec, pct: b === "row" ? null : b }) : text,
+    basisHref = (b: Basis) => {
+      const texts = chartTexts(search).map((value) =>
+        value === text ? basisText(b) : value,
+      );
+      return href(pathname, withCharts(search, texts));
+    };
   // Drill-downs are filter changes: they navigate in the shell's transition.
-  function drillDown(event: MouseEvent<HTMLElement>) {
+  function click(event: MouseEvent<HTMLElement>) {
     if (
       event.button !== 0 ||
       event.metaKey ||
@@ -82,43 +103,58 @@ export function ChartCard({
     const target = event.target.closest("a")?.getAttribute("href");
     if (!target?.startsWith("/")) return;
     event.preventDefault();
-    navigate(target, { scroll: false });
+    const chosen = BASES.find((b) => basisHref(b) === target);
+    if (chosen) onChange(basisText(chosen));
+    else navigate(target, { scroll: false });
   }
-  const heading = spec ? title(spec.concept) : text;
+  const heading = !spec
+    ? text
+    : spec.by
+      ? `${title(spec.concept)} by ${title(spec.by)}`
+      : spec.waves
+        ? `${title(spec.concept)} across waves`
+        : title(spec.concept);
   return (
-    <section
+    <article
       className={spec?.by ? `${styles.card} ${styles.wide}` : styles.card}
-      aria-label={`Chart: ${heading}${spec?.by ? ` by ${title(spec.by)}` : ""}`}
+      aria-label={`Chart: ${heading}`}
       aria-busy={Boolean(spec) && !loaded}
-      onClick={drillDown}
+      onClick={click}
     >
       <header className={styles.cardHeader}>
-        <div>
-          <h3>{heading}</h3>
-          {spec?.by && <p className={styles.split}>split by {title(spec.by)}</p>}
-        </div>
+        <h3>{heading}</h3>
         <div className={styles.controls}>
           {spec && !spec.by && (
-            <button type="button" onClick={() => setSplitting(true)}>
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onChange(formatChart({ ...spec, waves: !spec.waves }))}
+            >
+              {spec.waves ? "One wave" : "Across waves"}
+            </Button>
+          )}
+          {spec && !spec.by && !spec.waves && (
+            <Button size="sm" variant="ghost" onClick={() => setSplitting(true)}>
               Split by
-            </button>
+            </Button>
           )}
           {spec?.by && (
-            <button
-              type="button"
-              onClick={() => onChange(formatChart({ ...spec, by: null }))}
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() => onChange(formatChart({ ...spec, by: null, pct: null }))}
             >
               Remove split
-            </button>
+            </Button>
           )}
-          <button
-            type="button"
-            className={styles.remove}
+          <Button
+            size="sm"
+            variant="ghost"
             aria-label={`Remove chart ${heading}`}
             onClick={() => onChange(null)}
           >
             ×
-          </button>
+          </Button>
         </div>
       </header>
       {splitting && spec && (
@@ -134,8 +170,8 @@ export function ChartCard({
       )}
       {!spec && (
         <p role="alert" className={styles.error}>
-          “{text}” is not a chart; charts read c=&lt;concept&gt; or
-          c=&lt;concept&gt;:by=&lt;concept&gt;.
+          “{text}” is not a chart. Charts read c=&lt;concept&gt;,
+          c=&lt;concept&gt;:waves or c=&lt;concept&gt;:by=&lt;concept&gt;.
         </p>
       )}
       {spec && !loaded && <Skeleton shape="chart" />}
@@ -145,68 +181,238 @@ export function ChartCard({
         </p>
       )}
       {loaded && "chart" in loaded && loaded.chart.kind === "distribution" && (
-        <Bars chart={loaded.chart.data} />
+        <Bars chart={loaded.chart.data} name={heading} />
+      )}
+      {loaded && "chart" in loaded && loaded.chart.kind === "waves" && (
+        <AcrossWaves
+          charts={loaded.chart.data}
+          order={
+            concepts
+              .find((concept) => concept.key === spec?.concept)
+              ?.states.map((state) => state.key) ?? []
+          }
+        />
       )}
       {loaded && "chart" in loaded && loaded.chart.kind === "crosstab" && spec && (
         <Table
           chart={loaded.chart.data}
           rowsTitle={title(spec.concept)}
           columnsTitle={title(loaded.chart.data.by)}
+          basis={basis}
+          basisHref={basisHref}
         />
       )}
-    </section>
+    </article>
   );
 }
 
-function missingText(missing: Distribution["missing"]) {
-  let total = 0;
-  const reasons = missingReasonSchema.options.flatMap((reason) => {
-    const count = missing[reason];
-    if (!count) return [];
-    total += count;
-    return [`${MISSING_REASON_LABELS[reason]} ${number(count)}`];
-  });
-  return total
-    ? `${number(total)} missing (${reasons.join(", ")})`
-    : "none missing";
+const unitLabel = (chart: { unit: string }) =>
+  chart.unit === "households" ? "Households" : "People";
+
+function valueText(chart: { kind: string }, value: number) {
+  return chart.kind === "money" ? formatMoney(value) : formatDecimal(value, 1);
 }
 
-function Bars({ chart }: { chart: Distribution }) {
+// The backend's bucket labels ("R2,000–<5,000") with the explorer's
+// thousands separator, a no-break space: "R2 000–<5 000".
+const groupDigits = (label: string) =>
+  label.replace(/(\d),(?=\d{3}\b)/g, "$1\u00a0");
+
+function Bars({ chart, name }: { chart: Distribution; name: string }) {
   const search = useSearchParams(),
-    rows =
+    missingTotal = Object.values(chart.missing).reduce(
+      (sum, count) => sum + (count ?? 0),
+      0,
+    ),
+    valued =
       chart.kind === "category"
         ? chart.bars
-        : chart.buckets.map((bucket) => ({ ...bucket, key: bucket.label }));
+        : chart.buckets.map((bucket) => ({
+            ...bucket,
+            key: bucket.label,
+            label: groupDigits(bucket.label),
+          })),
+    rows: BarRow[] = [
+      ...valued.map((row) => ({
+        key: row.key,
+        label: row.label,
+        count: row.count,
+        share: (row.percent ?? 0) / 100,
+        href: href("/", withFilters(search, row.filters)),
+      })),
+      // Missing values by reason, below the rule, as shares of everyone.
+      ...missingReasonSchema.options.flatMap((reason) => {
+        const count = chart.missing[reason];
+        if (!count) return [];
+        const label = MISSING_REASON_LABELS[reason];
+        return [
+          {
+            key: `missing-${reason}`,
+            label: label.charAt(0).toUpperCase() + label.slice(1),
+            count,
+            share: count / (chart.total + missingTotal),
+            missing: reason === "no_record" ? ("no_record" as const) : ("code" as const),
+          },
+        ];
+      }),
+    ];
   return (
     <>
       <p className={styles.note}>
-        {number(chart.total)} {chart.unit} with a value · {missingText(chart.missing)}
+        {unitLabel(chart)}
         {chart.kind !== "category" && chart.median !== null && (
-          <>
-            {" "}
-            · median {chart.kind === "money" ? "R" : ""}
-            {chart.median.toLocaleString("en-ZA", { maximumFractionDigits: 1 })}
-          </>
+          <> · median {valueText(chart, chart.median)}</>
         )}
       </p>
-      {!rows.length && <p className={styles.note}>No values to chart.</p>}
-      {rows.map((row) => (
-        <Link
-          prefetch={false}
-          scroll={false}
-          className={styles.bar}
-          key={row.key}
-          href={href("/", withFilters(search, row.filters))}
-        >
-          <span>{row.label}</span>
-          <span className={styles.track}>
-            <i style={{ width: `${row.percent ?? 0}%` }} />
-          </span>
-          <strong>{number(row.count)}</strong>
-          <small>{percentText(row.percent)}</small>
-        </Link>
-      ))}
+      <BarList rows={rows} total={chart.total} caption={name} />
     </>
+  );
+}
+
+// The concept in each wave: 100 % stacked bars of its states, or the median
+// and interquartile range of a number on a shared axis.
+// `order` is the concept's state keys in catalogue order, when it is curated.
+function AcrossWaves({
+  charts,
+  order,
+}: {
+  charts: Distribution[];
+  order: readonly string[];
+}) {
+  const first = charts[0];
+  if (!first) return null;
+  if (first.kind === "category") {
+    const states: StackedState[] = [];
+    for (const chart of charts)
+      if (chart.kind === "category")
+        for (const bar of chart.bars)
+          if (!states.some((state) => state.key === bar.key))
+            states.push({ key: bar.key, label: bar.label, slot: 1 });
+    // Catalogue order where known; unknown states keep the order they came in.
+    const rank = (key: string) => {
+      const position = order.indexOf(key);
+      return position < 0 ? order.length : position;
+    };
+    states.sort((a, b) => rank(a.key) - rank(b.key));
+    // States keep their slot by state order; past eight, the rest fold into
+    // the eighth, "Other".
+    const folded = states.length > 8,
+      shown = folded ? states.slice(0, 7) : states,
+      legend = [
+        ...shown.map((state, index) => ({ ...state, slot: (index + 1) as StackedState["slot"] })),
+        ...(folded ? [{ key: "other", label: "Other", slot: 8 as const }] : []),
+      ],
+      keyOf = (key: string) => (shown.some((state) => state.key === key) ? key : "other");
+    return (
+      <>
+        <p className={styles.note}>
+          Share of {unitLabel(first).toLowerCase()} with a value in each wave
+        </p>
+        <StackedBars
+          states={legend}
+          rows={charts.map((chart, index) => {
+            const segments = new Map<string, { key: string; label: string; count: number }>();
+            if (chart.kind === "category")
+              for (const bar of chart.bars) {
+                const key = keyOf(bar.key),
+                  known = segments.get(key);
+                segments.set(key, {
+                  key,
+                  label: key === "other" ? "Other" : bar.label,
+                  count: (known?.count ?? 0) + bar.count,
+                });
+              }
+            return { label: `W${index + 1}`, segments: [...segments.values()] };
+          })}
+        />
+      </>
+    );
+  }
+  return <MedianRanges charts={charts} />;
+}
+
+// Rounds the axis outwards to a step of 1, 2 or 5 times a power of ten.
+function niceStep(span: number) {
+  const raw = span / 2,
+    power = 10 ** Math.floor(Math.log10(raw || 1)),
+    unit = raw / power;
+  return (unit <= 1 ? 1 : unit <= 2 ? 2 : unit <= 5 ? 5 : 10) * power;
+}
+
+function MedianRanges({ charts }: { charts: Distribution[] }) {
+  const first = charts[0]!,
+    numbers = charts.flatMap((chart) =>
+      chart.kind !== "category" && chart.quartiles ? chart.quartiles : [],
+    ),
+    lowest = Math.min(...numbers),
+    highest = Math.max(...numbers),
+    step = niceStep(highest - lowest),
+    start = numbers.length ? Math.floor(lowest / step) * step : 0,
+    end = numbers.length ? Math.max(start + step, Math.ceil(highest / step) * step) : 1,
+    at = (value: number) => ((value - start) / (end - start)) * 100,
+    ticks = Array.from(
+      { length: Math.round((end - start) / step) + 1 },
+      (_, index) => start + index * step,
+    );
+  return (
+    <figure className={styles.ranges}>
+      <p className={styles.note}>
+        Median and interquartile range of {unitLabel(first).toLowerCase()} with a
+        value
+      </p>
+      <div role="table" aria-label="Median and interquartile range by wave">
+        <div role="row" className={styles.rangeHead}>
+          <span role="columnheader">Wave</span>
+          <span role="columnheader" className={styles.axis} aria-hidden="true">
+            {ticks.map((tick) => (
+              <span key={tick} style={{ left: `${at(tick)}%` }}>
+                {valueText(first, tick)}
+              </span>
+            ))}
+          </span>
+          <span role="columnheader" className={styles.rangeValue}>
+            Median, IQR
+          </span>
+        </div>
+        {charts.map((chart, index) => {
+          const quartiles = chart.kind !== "category" ? chart.quartiles : null,
+            middle = chart.kind !== "category" ? chart.median : null;
+          return (
+            <div role="row" key={index} className={styles.rangeRow}>
+              <span role="rowheader">W{index + 1}</span>
+              <span role="cell" className={styles.track} aria-hidden="true">
+                {quartiles && middle !== null ? (
+                  <>
+                    <span
+                      className={styles.iqr}
+                      style={{
+                        left: `${at(quartiles[0])}%`,
+                        width: `${Math.max(at(quartiles[1]) - at(quartiles[0]), 0.5)}%`,
+                        background: `var(--wave-${index + 1})`,
+                      }}
+                    />
+                    <span className={styles.median} style={{ left: `${at(middle)}%` }} />
+                  </>
+                ) : null}
+              </span>
+              <span role="cell" className={styles.rangeValue}>
+                {quartiles && middle !== null ? (
+                  <>
+                    {valueText(chart, middle)}
+                    <small>
+                      {valueText(chart, quartiles[0])}–{valueText(chart, quartiles[1])}
+                      {" · "}n {formatNumber(chart.total)}
+                    </small>
+                  </>
+                ) : (
+                  "No values"
+                )}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </figure>
   );
 }
 
@@ -214,69 +420,34 @@ function Table({
   chart,
   rowsTitle,
   columnsTitle,
+  basis,
+  basisHref,
 }: {
   chart: Crosstab;
   rowsTitle: string;
   columnsTitle: string;
+  basis: Basis;
+  basisHref: (b: Basis) => string;
 }) {
   const search = useSearchParams();
   return (
     <>
       <p className={styles.note}>
-        {number(chart.total)} {chart.unit} with both values · {number(chart.missing)}{" "}
-        missing either · row percentages
+        {formatNumber(chart.total)} {chart.unit} with both values ·{" "}
+        {formatNumber(chart.missing)} missing either
       </p>
-      <div className={styles.tableWrap}>
-        <table className={styles.table}>
-          <thead>
-            <tr>
-              <th scope="col">
-                {rowsTitle} \ {columnsTitle}
-              </th>
-              {chart.columns.map((column) => (
-                <th scope="col" key={column.key}>
-                  {column.label}
-                </th>
-              ))}
-              <th scope="col">Total</th>
-            </tr>
-          </thead>
-          <tbody>
-            {chart.rows.map((row, rowIndex) => (
-              <tr key={row.key}>
-                <th scope="row">{row.label}</th>
-                {(chart.cells[rowIndex] ?? []).map((cell, columnIndex) => (
-                  <td
-                    key={chart.columns[columnIndex]?.key ?? columnIndex}
-                    style={{
-                      background: `color-mix(in srgb, var(--accent) ${Math.round((cell.row_percent ?? 0) * 0.3)}%, transparent)`,
-                    }}
-                  >
-                    <Link
-                      prefetch={false}
-                      scroll={false}
-                      href={href("/", withFilters(search, cell.filters))}
-                    >
-                      <strong>{number(cell.count)}</strong>
-                      <small>{percentText(cell.row_percent)}</small>
-                    </Link>
-                  </td>
-                ))}
-                <td>{number(chart.row_totals[rowIndex])}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th scope="row">Total</th>
-              {chart.column_totals.map((total, index) => (
-                <td key={chart.columns[index]?.key ?? index}>{number(total)}</td>
-              ))}
-              <td>{number(chart.total)}</td>
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+      <Heatmap
+        rowLabel={rowsTitle}
+        colLabel={columnsTitle}
+        rows={chart.rows.map((row) => row.label)}
+        cols={chart.columns.map((column) => column.label)}
+        cells={chart.cells.map((row) => row.map((cell) => cell.count))}
+        basis={basis}
+        basisHref={basisHref}
+        cellHref={(r, c) =>
+          href("/", withFilters(search, chart.cells[r]?.[c]?.filters ?? []))
+        }
+      />
     </>
   );
 }

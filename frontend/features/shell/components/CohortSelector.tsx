@@ -4,7 +4,8 @@ import { usePathname } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { mutate } from "@/lib/api";
 import type { Session } from "@/lib/protocol";
-import { number } from "@/ui/format";
+import { Select } from "@/ui";
+import { formatNumber } from "@/ui/format";
 import { useNavigate } from "./ShellContext";
 import styles from "./CohortSelector.module.css";
 
@@ -33,35 +34,38 @@ export function CohortSelector({ session }: { session: Session }) {
   }
   const shownError =
     actionError.pathname === pathname ? actionError.message : "";
+  // The active cohort's one source today is the session cookie; phase 4 moves
+  // it to the URL's `cohort=` parameter (docs/adr/0010).
+  const active = session.active_cohort;
   return (
     <section className={styles.cohort}>
       <form onSubmit={activate}>
-        <label>
+        <label className={styles.label} htmlFor="active-cohort">
           Active cohort
-          <select
-            name="cohort_id"
-            onChange={(event) => event.currentTarget.form?.requestSubmit()}
-            defaultValue={session.active_cohort?.identifier ?? ""}
-            key={session.active_cohort?.identifier ?? ""}
-          >
-            <option value="">Entire dataset</option>
-            {session.saved_cohorts.map((saved) => (
-              <option key={saved.identifier} value={saved.identifier}>
-                {saved.name} · {number(saved.count)} people
-              </option>
-            ))}
-          </select>
         </label>
+        <Select
+          id="active-cohort"
+          name="cohort_id"
+          className={styles.select}
+          onChange={(event) => event.currentTarget.form?.requestSubmit()}
+          defaultValue={active?.identifier ?? ""}
+          key={active?.identifier ?? ""}
+        >
+          <option value="">Entire dataset</option>
+          {session.saved_cohorts.map((saved) => (
+            <option key={saved.identifier} value={saved.identifier}>
+              {saved.name}
+            </option>
+          ))}
+        </Select>
       </form>
-      {session.active_cohort && (
-        <p className={styles.note}>
-          {session.active_cohort.name} · {number(session.active_cohort.count)} fixed
-          people
-        </p>
-      )}
-      <Link className={styles.manage} href="/saved-cohorts">
-        Manage saved cohorts
-      </Link>
+      <p className={styles.note}>
+        {active
+          ? `${formatNumber(active.count)} fixed people, followed by person ID`
+          : "Everyone in the four waves"}
+        {" · "}
+        <Link href="/saved-cohorts">Manage</Link>
+      </p>
       {shownError && (
         <p className={styles.error} role="alert">
           {shownError}
