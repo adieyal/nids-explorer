@@ -90,6 +90,12 @@ Packages touch disjoint files except where noted. Each is at most 20 production 
 - **WP-C** builds the new database to a separate file, checks it, then swaps it in with an atomic rename; the running app keeps its open file until the user restarts it.
 - Order on shared files: WP-A before WP-B; WP3 (person) before phase 3 PR G; WP4 (overview, charts) before the design audit's WP6 and WP7.
 
+**Follow-ups after WP1–WP5 landed (2026-11-13):**
+
+- The browser still ships about 36 KB gzip of Zod schemas. Client components import `href` from `lib/api.ts`, and concept search, lookup, the domain list and the cohort mutations still validate in the browser. Remove it as its own package (about 25 files): move page schemas to server-only `lib/protocol.ts` and turn those fetches into Server Actions. Do it after phase 4 P4-8, which rewrites the cohort mutations.
+- `/cohort` now carries its expanded trajectories in the RSC payload (159 KB gzip). Phase 3 PR F1 replaces it with path counts.
+- `.loading-line` and `.fetch-status` in `globals.css` are dead; the design Wave B packages delete them with their page's CSS.
+
 **Suggested order.** WP-A, WP-B, WP-C and WP-D need no frontend contract and can start now, in separate worktrees (WP-A and WP-B both touch `explorer/app.py` and `explorer/protocol.py`, in different functions; merge WP-A first). WP1 can run in parallel with all four. WP2 to WP4 run in parallel after WP1. WP5 closes.
 
 **Biggest win per effort:** WP-A (overview 98 to 35 ms, filtered fan-out 244 to 35 ms, person pages 60 to 150 ms faster) and WP-B (person households 1.3 s to 0.3 s warm) are the cheapest. WP1 plus WP2 to WP4 is the largest in absolute terms: they remove the waterfall and the 217 KB cold download.
