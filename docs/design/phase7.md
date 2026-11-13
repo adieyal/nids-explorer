@@ -405,6 +405,12 @@ The adapter joins the weight relation mechanically: `concepts.values.relation(we
 
 **`/people/<pid>/timeline?cell=…&weights=cs`:** the `detail` card's percentile and shares are weighted, at `wave`, and the card payload gains `weighting`.
 
+**Decided after A1 landed (2026-11-13):**
+
+- **W3 owns weighted attrition.** It adds the `weight` argument to the attrition use case and `weights=` to `/attrition` (`cs` allowed; `panel` → 400 `weights_unavailable`). Until W3 lands, `/attrition` ignores `weights=`.
+- **Unit names:** every payload uses the existing `"people"` and `"households"`, never `"person"`. W3 aligns the A1 and P7-0 fixtures and the attrition payload.
+- **Every estimate carries its unweighted `n`**, including crosstab `missing` and trajectory `waves[].missing` (ADR 0020); W1 and W3 add the missing counts.
+
 ### 2.6 Frontend
 
 ```text
