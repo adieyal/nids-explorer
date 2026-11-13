@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import Link from "next/link";
+import { CohortProblem, loadScope } from "@/features/cohorts";
 import { listConcepts } from "@/features/concepts";
 import {
   FilterSummary,
@@ -30,9 +30,12 @@ import {
   type LoadedTrajectory,
   type PeoplePage as People,
 } from "@/features/trajectories";
-import { loadSession, searchOf, viewError } from "@/lib/page";
+import { href, type CohortRef } from "@/lib/api";
+import { searchOf, viewError } from "@/lib/page";
 import { readCatalogue } from "@/lib/protocol";
+import { readScope, scopeQuery, withScope } from "@/lib/scope";
 import {
+  Button,
   Chip,
   Disclosure,
   EmptyState,
@@ -66,20 +69,41 @@ const attempt = <T,>(promise: Promise<T>): Promise<T | Problem> =>
 const failed = (value: unknown): value is Problem =>
   typeof value === "object" && value !== null && "message" in value && "issues" in value;
 
+// The cohort editor's URL for the baseline: its wave and applied filters.
+function saveQuery(wave: number, filters: readonly string[]) {
+  const query = new URLSearchParams({ wave: String(wave) });
+  for (const text of filters) query.append("f", text);
+  return query;
+}
+
 // Cohort over time: the baseline cohort followed across the four waves for one
 // concept, as Flows (default), a transition Matrix or Individuals. Everything
 // is fetched and rendered on the server; every control is a URL change.
 export default async function CohortPage({ searchParams }: Props) {
   const search = searchOf(await searchParams),
-    cookie = (await headers()).get("cookie") ?? "",
     params = readTrajectoryParams(search),
     concept = params.t?.concept ?? DEFAULT_CONCEPT;
-  const [trajectory, people, session, catalog, concepts, title] = await Promise.all([
-    attempt(loadTrajectory(search, params.view, params, cookie)),
+  // A cohort that does not exist or no longer validates is shown as such,
+  // never replaced by the entire dataset (ADR 0009). Trajectories compare.
+  const active = await loadScope(readScope(search), { compare: true });
+  if (active.problem)
+    return (
+      <>
+        <PageHeader
+          breadcrumbs={[
+            { label: "Overview", href: href("/", scopeQuery(search)) },
+            { label: "Cohort over time" },
+          ]}
+          title="Cohort over time"
+        />
+        <CohortProblem problem={active.problem} path="/cohort" search={search} />
+      </>
+    );
+  const [trajectory, people, catalog, concepts, title] = await Promise.all([
+    attempt(loadTrajectory(search, params.view, params)),
     params.at.length
-      ? attempt(loadPeople(search, { at: params.at, pid: null, page: params.page }, cookie))
+      ? attempt(loadPeople(search, { at: params.at, pid: null, page: params.page }))
       : null,
-    loadSession(cookie),
     readCatalogue(),
     listConcepts(),
     conceptTitle(concept),
@@ -128,7 +152,7 @@ export default async function CohortPage({ searchParams }: Props) {
           { label: "Overview", href: `/?${selectionQuery(baseline, search)}` },
           { label: "Cohort over time" },
         ]}
-        title={session.active_cohort?.name ?? "Selected people"}
+        title={active.cohort?.name ?? "Selected people"}
         description={
           data ? (
             <>
@@ -139,14 +163,23 @@ export default async function CohortPage({ searchParams }: Props) {
         }
         actions={
           data && data.size > 0 ? (
-            <a className={styles.export} href={exportHref(search)} download>
-              Export history (CSV)
-            </a>
+            <>
+              {/* A selection within a cohort is a set intersection, not a
+                  rule, so it is saved only over the entire dataset. */}
+              {!active.cohort && (
+                <Button href={`/cohorts/new?${saveQuery(data.baseline_wave, data.filters)}`}>
+                  Save cohort
+                </Button>
+              )}
+              <a className={styles.export} href={exportHref(search)} download>
+                Export history (CSV)
+              </a>
+            </>
           ) : undefined
         }
         toolbar={
           <div className={styles.toolbar}>
-            {session.active_cohort ? (
+            {active.cohort ? (
               <span className={styles.fixed}>Baseline wave {baseline}</span>
             ) : (
               <span className={styles.group}>
@@ -183,25 +216,35 @@ export default async function CohortPage({ searchParams }: Props) {
         </ul>
       ) : null}
       <Tabs label="Trajectory view" items={viewTabs} />
-      <Panel>
-        {failed(trajectory) ? (
-          <ErrorState title="Could not follow this concept" {...trajectory} />
-        ) : trajectory.data.size === 0 ? (
-          <EmptyState
-            title="No people match this baseline selection"
-            body="Broaden the filters on the overview, or choose another baseline wave."
-          />
-        ) : (
-          <TrajectoryView
-            trajectory={trajectory}
-            labels={labels}
-            search={search}
-            query={query}
-            hrefFor={hrefFor}
-            selected={params.at}
-          />
-        )}
-      </Panel>
+      {!failed(trajectory) && trajectory.versus ? (
+        <Compared
+          trajectory={trajectory}
+          versus={trajectory.versus}
+          labels={labels}
+          search={search}
+          selected={params.at}
+        />
+      ) : (
+        <Panel>
+          {failed(trajectory) ? (
+            <ErrorState title="Could not follow this concept" {...trajectory} />
+          ) : trajectory.data.size === 0 ? (
+            <EmptyState
+              title="No people match this baseline selection"
+              body="Broaden the filters on the overview, or choose another baseline wave."
+            />
+          ) : (
+            <TrajectoryView
+              trajectory={trajectory}
+              labels={labels}
+              search={search}
+              query={query}
+              hrefFor={hrefFor}
+              selected={params.at}
+            />
+          )}
+        </Panel>
+      )}
       {people && data ? (
         failed(people) ? (
           <ErrorState title="Could not list these people" {...people} />
@@ -235,8 +278,70 @@ export default async function CohortPage({ searchParams }: Props) {
   );
 }
 
+// Compared (vs=): side A and side B on one state space, side by side where
+// they fit. Selecting people on side B opens that selection with B in scope
+// and A compared, since the people list follows the cohort in scope; the view
+// controls (basis, wave pair, view) stay on this URL and change both sides.
+function Compared({
+  trajectory,
+  versus,
+  labels,
+  search,
+  selected,
+}: {
+  trajectory: LoadedTrajectory;
+  versus: { a: CohortRef | null; b: CohortRef; data: { size: number } };
+  labels: Record<string, string>;
+  search: URLSearchParams;
+  selected: At[];
+}) {
+  const scope = readScope(search),
+    swapped = withScope(search, { cohort: versus.b.id, vs: scope.cohort }),
+    sides = [
+      {
+        name: versus.a?.name ?? "Entire dataset",
+        size: trajectory.data.size,
+        search,
+        compared: false,
+        selected,
+      },
+      { name: versus.b.name, size: versus.data.size, search: swapped, compared: true, selected: [] },
+    ];
+  return (
+    <div className={styles.sides}>
+      {sides.map((side, index) => (
+        <Panel key={index}>
+          <h2 className={styles.sideName}>
+            {side.name}
+            <span>{formatNumber(side.size)} people</span>
+          </h2>
+          {side.size === 0 ? (
+            <EmptyState
+              title="No one on this side matches"
+              body="Nobody in this cohort has a record in the baseline wave that matches the filters."
+            />
+          ) : (
+            <TrajectoryView
+              trajectory={trajectory}
+              compared={side.compared}
+              labels={labels}
+              search={search}
+              query={side.search.toString()}
+              hrefFor={(at) => trajectoryHref(side.search, { at })}
+              selected={side.selected}
+            />
+          )}
+        </Panel>
+      ))}
+    </div>
+  );
+}
+
+// One side of the trajectory in its view: side A's, or side B's when
+// `compared`.
 function TrajectoryView({
   trajectory,
+  compared = false,
   labels,
   search,
   query,
@@ -244,6 +349,7 @@ function TrajectoryView({
   selected,
 }: {
   trajectory: LoadedTrajectory;
+  compared?: boolean;
   labels: Record<string, string>;
   search: URLSearchParams;
   query: string;
@@ -254,7 +360,7 @@ function TrajectoryView({
     case "sankey":
       return (
         <SankeyDiagram
-          data={trajectory.data}
+          data={compared && trajectory.versus ? trajectory.versus.data : trajectory.data}
           labels={labels}
           hrefFor={hrefFor}
           selected={selected}
@@ -264,7 +370,7 @@ function TrajectoryView({
       const params = readTrajectoryParams(search);
       return (
         <TransitionMatrix
-          data={trajectory.data}
+          data={compared && trajectory.versus ? trajectory.versus.data : trajectory.data}
           labels={labels}
           basis={params.pct}
           hrefFor={hrefFor}
@@ -276,7 +382,7 @@ function TrajectoryView({
     case "dots":
       return (
         <IndividualsView
-          data={trajectory.data}
+          data={compared && trajectory.versus ? trajectory.versus.data : trajectory.data}
           labels={labels}
           query={query}
           hrefFor={hrefFor}
@@ -307,7 +413,9 @@ function SelectedPeople({
       people={people}
       views={stateViews(states, labels)}
       at={at}
-      personHref={(pid) => `/people/${pid}?wave=${wave}`}
+      personHref={(pid) =>
+        href(`/people/${pid}`, withScope(new URLSearchParams({ wave: String(wave) }), readScope(search)))
+      }
       pageHref={(page) => trajectoryHref(search, { page })}
       clearHref={trajectoryHref(search, { at: [] })}
     />

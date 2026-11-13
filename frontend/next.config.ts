@@ -5,5 +5,9 @@ const config: NextConfig = {
   async rewrites() {
     return [{ source: "/api/:path*", destination: `${backend}/:path*` }];
   },
+  // The saved cohorts moved to /cohorts in phase 4 (docs/design/phase4.md §8.3).
+  async redirects() {
+    return [{ source: "/saved-cohorts", destination: "/cohorts", permanent: false }];
+  },
 };
 export default config;

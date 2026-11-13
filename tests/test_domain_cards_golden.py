@@ -68,10 +68,10 @@ class GoldenDomainCardTests(unittest.TestCase):
         def replay(case: dict) -> list[str]:
             params = {'wave': case['wave'], 'domain': case['domain'], **case['params']}
             if case['cohort']:
-                params['cohort_id'] = self.cohort_id
+                params['cohort'] = self.cohort_id
             query = '&'.join(f'{key}={value}' for key, value in params.items())
             response = self.app.test_client().get(f'/people/{case["pid"]}?{query}', headers=JSON)
-            label = f'{case["pid"]} {query.split("&cohort_id")[0]}{" (saved cohort)" if case["cohort"] else ""}'
+            label = f'{case["pid"]} {query.split("&cohort=")[0]}{" (saved cohort)" if case["cohort"] else ""}'
             if response.status_code != 200:
                 return [f'{label} status {response.status_code}']
             data = response.get_json()['data']

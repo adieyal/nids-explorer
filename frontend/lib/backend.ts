@@ -1,21 +1,35 @@
 import { z } from "zod";
-import { issueSchema, type Issue } from "./api";
+import { cohortRefSchema, issueSchema, type CohortRef, type Issue } from "./api";
 
 // Server-side access to the Python API. Server Components call Python
 // directly, not through the /api rewrite the browser uses.
 const BACKEND_URL = process.env.NIDS_BACKEND_URL ?? "http://127.0.0.1:8767";
 
+export { cohortRefSchema, type CohortRef } from "./api";
+
+// The error envelope (§7). `code`, `issues` and `cohort` are optional; older
+// routes answer invalid filters with the issues beside `error` instead.
 const errorSchema = z.object({
-  error: z.object({ status: z.number(), message: z.string() }),
+  error: z.object({
+    status: z.number(),
+    message: z.string(),
+    code: z.string().optional(),
+    issues: z.array(issueSchema).optional(),
+    // A cohort as an error names it: its id alone when it does not exist
+    // (404), else its reference.
+    cohort: z.union([z.string(), cohortRefSchema]).optional(),
+  }),
+  issues: z.array(issueSchema).optional(),
 });
-// Invalid filters answer 400 with one issue per offending filter.
-const issuesSchema = z.object({ issues: z.array(issueSchema) });
 
 export class BackendError extends Error {
   constructor(
     readonly status: number,
     message: string,
     readonly issues: Issue[] = [],
+    // The envelope's machine-readable code, such as "cohort_invalid".
+    readonly code: string | null = null,
+    readonly cohort: CohortRef | string | null = null,
   ) {
     super(message);
     this.name = "BackendError";
@@ -29,34 +43,33 @@ async function backendRequest(path: string, init: RequestInit): Promise<unknown>
   if (response.status === 204) return undefined;
   const body: unknown = await response.json();
   if (!response.ok) {
-    const parsed = errorSchema.safeParse(body),
-      issues = issuesSchema.safeParse(body);
+    const parsed = errorSchema.safeParse(body);
+    if (!parsed.success)
+      throw new BackendError(
+        response.status,
+        `The explorer API answered ${response.status}.`,
+      );
+    const { error, issues } = parsed.data;
     throw new BackendError(
       response.status,
-      parsed.success
-        ? parsed.data.error.message
-        : `The explorer API answered ${response.status}.`,
-      issues.success ? issues.data.issues : [],
+      error.message,
+      error.issues ?? issues ?? [],
+      error.code ?? null,
+      error.cohort ?? null,
     );
   }
   return body;
 }
 
-// Fetches a JSON endpoint and parses it with `schema`. `cookie` forwards the
-// browser's cookies, so the saved cohort applies.
+// Fetches a JSON endpoint and parses it with `schema`. The cohort scope is
+// part of `path`'s query, like any other parameter (ADR 0010).
 export async function backendJson<T extends z.ZodType>(
   path: string,
   schema: T,
   init: RequestInit = { cache: "no-store" },
-  cookie = "",
 ): Promise<z.output<T>> {
   return schema.parse(
-    await backendRequest(path, {
-      ...init,
-      headers: cookie
-        ? { Accept: "application/json", Cookie: cookie }
-        : { Accept: "application/json" },
-    }),
+    await backendRequest(path, { ...init, headers: { Accept: "application/json" } }),
   );
 }
 
@@ -64,7 +77,7 @@ export async function backendJson<T extends z.ZodType>(
 // answer with `schema`; a 204 answer parses as undefined.
 export async function backendSend<T extends z.ZodType>(
   path: string,
-  method: "POST" | "PUT" | "DELETE",
+  method: "POST" | "PUT" | "PATCH" | "DELETE",
   body: unknown,
   schema: T,
 ): Promise<z.output<T>> {

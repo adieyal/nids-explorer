@@ -13,9 +13,8 @@ import {
 import { ADD_FILTER, selectionQuery } from "@/features/filters";
 import { refresh } from "@/lib/actions";
 import { href } from "@/lib/api";
-import type { Session } from "@/lib/protocol";
+import { scopeQuery } from "@/lib/scope";
 import { NavigationPending, ProgressBar } from "@/ui";
-import { CohortSelector } from "./CohortSelector";
 import { Lookup } from "./Lookup";
 import { ShellContext, type NavigateOptions } from "./ShellContext";
 import styles from "./Shell.module.css";
@@ -24,7 +23,8 @@ import styles from "./Shell.module.css";
 const wideScreen = "(min-width: 901px)";
 
 // Tasks, then reference material, then saved work (design audit §3.2).
-// `cohortParams` links carry the URL's selection (viewed wave and filters).
+// `cohortParams` links carry the URL's selection (viewed wave and filters);
+// every link carries its cohort scope (ADR 0010).
 const navigation = [
   {
     group: "Explore",
@@ -42,13 +42,16 @@ const navigation = [
   },
   {
     group: "Saved",
-    links: [{ path: "/saved-cohorts", label: "Saved cohorts", cohortParams: false }],
+    links: [
+      { path: "/cohorts", label: "Saved cohorts", cohortParams: false },
+      { path: "/views", label: "Saved views", cohortParams: false },
+    ],
   },
 ];
 
 // Routes that show the cohort rail: the pages whose numbers depend on the
 // active cohort and its filters. Every other route runs full width.
-const railRoutes = new Set(["/", "/cohort", "/saved-cohorts"]);
+const railRoutes = new Set(["/", "/cohort"]);
 
 // The viewed wave: a household page's path wave, else the URL's `wave`, else
 // the API's default, wave 4.
@@ -60,13 +63,14 @@ function viewedWave(pathname: string, search: URLSearchParams) {
 
 type Panel = "rail" | "menu" | "search" | null;
 
-// `session` is read on the server in the root layout; a refreshing navigation
-// re-renders the layout and so updates it.
+// `cohortPanel` heads the rail: the cohort scope, read from the URL, with the
+// saved cohorts the root layout fetched (a mutation's revalidation refetches
+// them).
 export function Shell({
-  session,
+  cohortPanel,
   children,
 }: {
-  session: Session;
+  cohortPanel: ReactNode;
   children: ReactNode;
 }) {
   const pathname = usePathname(),
@@ -109,10 +113,12 @@ export function Shell({
   }
   const rail = railRoutes.has(pathname),
     drawerOpen = rail && panel === "rail",
-    // Concepts are not scoped to a cohort, so their links drop the selection.
+    // Concepts are not scoped to a cohort, so their links drop the selection
+    // but keep the cohort scope.
     scoped = !/^\/(concepts|design)(\/|$)/.test(pathname),
     wave = viewedWave(pathname, search),
-    navParams = scoped ? selectionQuery(wave, search) : new URLSearchParams(),
+    scope = scopeQuery(search),
+    navParams = scoped ? selectionQuery(wave, search) : scope,
     filterCount = search.getAll("f").filter(Boolean).length;
   useEffect(() => {
     const query = matchMedia(wideScreen);
@@ -159,7 +165,7 @@ export function Shell({
           Skip to content
         </a>
         <header className={styles.topbar} inert={drawerOpen}>
-          <Link className={styles.brand} href="/">
+          <Link className={styles.brand} href={href("/", scope)}>
             <span className={styles.brandMark} aria-hidden="true">
               <i />
               <i />
@@ -188,7 +194,7 @@ export function Shell({
                           ? "page"
                           : undefined
                       }
-                      href={cohortParams ? href(path, navParams) : path}
+                      href={href(path, cohortParams ? navParams : scope)}
                     >
                       {label}
                     </Link>
@@ -265,7 +271,7 @@ export function Shell({
                   Close
                 </button>
               </div>
-              <CohortSelector session={session} />
+              {cohortPanel}
               <div ref={setSidebarSlot} className={styles.slot} />
             </aside>
           )}

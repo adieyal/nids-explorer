@@ -1,13 +1,13 @@
 import { z } from "zod";
-import { missingReasonSchema } from "@/lib/api";
+import { compareSchema, missingReasonSchema } from "@/lib/api";
 import { findConcept } from "@/features/concepts";
 import { BackendError, backendJson } from "@/lib/backend";
 import { chartTexts, dataText, parseChart, type ChartSpec } from "./params";
 
 // `/distribution`: one concept's bars or buckets over the selection, or a
-// crosstab against a second concept. Charts are fetched on the server with the
-// browser's cookie, so the saved cohort applies. Every `filters` list is the
-// complete `f=` list of its drill-down.
+// crosstab against a second concept, fetched on the server over the selection,
+// whose query carries the cohort scope. Every `filters` list is the complete
+// `f=` list of its drill-down.
 
 const count = z.number().int().nonnegative();
 const percent = z.number().nullable();
@@ -15,6 +15,10 @@ const filters = z.array(z.string());
 const unit = z.enum(["people", "households"]);
 // Missing values by reason; reasons that do not occur are left out.
 const missing = z.partialRecord(missingReasonSchema, count);
+
+// With `vs=`, side B on side A's bars or buckets (docs/design/phase4.md §5.3):
+// one count and percentage per bar, in the same order.
+const barsSide = { total: count, counts: z.array(count), percents: z.array(percent), missing };
 
 const categorySchema = z.object({
   concept: z.string(),
@@ -25,6 +29,7 @@ const categorySchema = z.object({
     z.object({ key: z.string(), label: z.string(), count, percent, filters }),
   ),
   missing,
+  compare: compareSchema(z.object(barsSide)).optional(),
 });
 
 const numberSchema = z.object({
@@ -47,6 +52,10 @@ const numberSchema = z.object({
   median: z.number().nullable(),
   // The lower and upper quartile; null without observed values.
   quartiles: z.tuple([z.number(), z.number()]).nullable(),
+  // Side B has a median but no quartiles.
+  compare: compareSchema(
+    z.object({ ...barsSide, median: z.number().nullable() }),
+  ).optional(),
 });
 
 const distributionSchema = z.discriminatedUnion("kind", [
@@ -68,6 +77,16 @@ const crosstabSchema = z.object({
   column_totals: z.array(count),
   total: count,
   missing: count,
+  // Side B's cells on the shared rows and columns.
+  compare: compareSchema(
+    z.object({
+      total: count,
+      cells: z.array(z.array(z.object({ count, row_percent: percent }))),
+      row_totals: z.array(count),
+      column_totals: z.array(count),
+      missing: count,
+    }),
+  ).optional(),
 });
 
 export type Distribution = z.infer<typeof distributionSchema>;
@@ -106,7 +125,6 @@ async function conceptTitle(key: string): Promise<string> {
 async function fetchChart(
   selection: URLSearchParams,
   chart: ChartSpec,
-  cookie: string,
 ): Promise<ChartData> {
   const init = { cache: "no-store" } as const;
   const path = (wave?: number) => {
@@ -121,15 +139,15 @@ async function fetchChart(
       kind: "waves",
       data: await Promise.all(
         WAVES.map((wave) =>
-          backendJson(path(wave), distributionSchema, init, cookie),
+          backendJson(path(wave), distributionSchema, init),
         ),
       ),
     };
   return chart.by
-    ? { kind: "crosstab", data: await backendJson(path(), crosstabSchema, init, cookie) }
+    ? { kind: "crosstab", data: await backendJson(path(), crosstabSchema, init) }
     : {
         kind: "distribution",
-        data: await backendJson(path(), distributionSchema, init, cookie),
+        data: await backendJson(path(), distributionSchema, init),
       };
 }
 
@@ -138,14 +156,13 @@ async function fetchChart(
 export async function loadChart(
   selection: URLSearchParams,
   text: string,
-  cookie: string,
 ): Promise<ChartResult> {
   const chart = parseChart(text);
   if (!chart) return { error: `“${text}” is not a chart.` };
   const keys = [chart.concept, ...(chart.by ? [chart.by] : [])];
   try {
     const [data, ...titles] = await Promise.all([
-      fetchChart(selection, chart, cookie),
+      fetchChart(selection, chart),
       ...keys.map(conceptTitle),
     ]);
     return {
@@ -163,7 +180,6 @@ export async function loadChart(
 // (dataText: charts that differ only in their percentage basis share data).
 export async function loadCharts(
   search: URLSearchParams,
-  cookie: string,
 ): Promise<Record<string, ChartResult>> {
   const selection = new URLSearchParams(search);
   for (const name of ["c", "add", "page", "sort", "concept", "by"])
@@ -177,7 +193,7 @@ export async function loadCharts(
     ),
   ];
   const results = await Promise.all(
-    texts.map((text) => loadChart(selection, text, cookie)),
+    texts.map((text) => loadChart(selection, text)),
   );
   return Object.fromEntries(texts.map((text, index) => [text, results[index]]));
 }

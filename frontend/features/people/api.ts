@@ -64,15 +64,15 @@ export type TimelineStatus = z.infer<typeof statusSchema>;
 export type TimelineCell = z.infer<typeof cellSchema>;
 export type Timeline = Omit<Wire, "detail"> & { detail: ConceptCardData | null };
 
-// The query parameters the timeline reads.
-const TIMELINE_PARAMS = ["wave", "domain", "cell"];
+// The query parameters the timeline reads; `cohort` is the population the
+// opened cell's card compares with.
+const TIMELINE_PARAMS = ["wave", "domain", "cell", "cohort"];
 
 // The timeline for the person page's URL `search`. An unknown person renders
 // the not-found page; other API errors throw a BackendError.
 export async function loadTimeline(
   pid: string,
   search: URLSearchParams,
-  cookie: string,
 ): Promise<Timeline> {
   const query = new URLSearchParams();
   for (const key of TIMELINE_PARAMS) {
@@ -81,7 +81,7 @@ export async function loadTimeline(
   }
   const path = `/people/${encodeURIComponent(pid)}/timeline${query.size ? `?${query}` : ""}`;
   const [wire, catalog] = await Promise.all([
-    backendJson(path, timelineSchema, { cache: "no-store" }, cookie),
+    backendJson(path, timelineSchema, { cache: "no-store" }),
     readCatalogue(),
   ]).catch((error: unknown) => {
     if (error instanceof BackendError && error.status === 404) notFound();

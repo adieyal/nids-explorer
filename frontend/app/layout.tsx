@@ -1,8 +1,7 @@
 import type { Metadata } from "next";
 import localFont from "next/font/local";
-import { headers } from "next/headers";
+import { CohortPanel, listCohorts } from "@/features/cohorts";
 import { Shell } from "@/features/shell";
-import { loadSession } from "@/lib/page";
 import "@/styles/tokens.css";
 import "./globals.css";
 // Self-hosted so builds stay offline. tokens.css reads these variables in
@@ -33,13 +32,13 @@ export const dynamic = "force-dynamic";
 export default async function RootLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  // The shell's saved cohorts come from the same per-request session fetch
-  // as the page's view.
-  const session = await loadSession((await headers()).get("cookie") ?? "");
+  // The rail's cohort choices. The scope itself is in each page's URL, which
+  // a layout cannot read; the panel reads it on the client (ADR 0010).
+  const cohorts = await listCohorts();
   return (
     <html lang="en" className={`${sans.variable} ${mono.variable}`}>
       <body>
-        <Shell session={session}>{children}</Shell>
+        <Shell cohortPanel={<CohortPanel cohorts={cohorts} />}>{children}</Shell>
       </body>
     </html>
   );

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Household } from "@/components/households";
+import { CohortProblem, loadScope } from "@/features/cohorts";
 import { listConcepts } from "@/features/concepts";
 import {
   Filmstrip,
@@ -13,6 +13,8 @@ import {
 import { BackendError } from "@/lib/backend";
 import { loadPage, searchOf, viewError } from "@/lib/page";
 import { readCatalogue } from "@/lib/protocol";
+import { href } from "@/lib/api";
+import { readScope, scopeQuery, withScope } from "@/lib/scope";
 import { ErrorState, PageHeader, formatNumber, type Wave } from "@/ui";
 import { WaveRuler } from "@/ui/charts";
 
@@ -35,17 +37,27 @@ export default async function HouseholdPage({ params, searchParams }: Props) {
     hhid = Number(route.hhid);
   if (![1, 2, 3, 4].includes(wave) || !Number.isInteger(hhid) || hhid <= 0) notFound();
   const search = searchOf(await searchParams),
-    cookie = (await headers()).get("cookie") ?? "",
     residents = search.get("residents") === "0" ? "0" : "1",
-    domain = search.get("domain");
+    domain = search.get("domain"),
+    cohort = readScope(search).cohort;
+  // The cards compare with the cohort in scope; a missing or invalid one is
+  // shown as such, before any request would fail on it.
+  const scope = await loadScope({ cohort, vs: null });
+  if (scope.problem)
+    return (
+      <>
+        <PageHeader title={`Household ${hhid}`} description={`Wave ${wave}`} />
+        <CohortProblem problem={scope.problem} path={`/households/${wave}/${hhid}`} search={search} />
+      </>
+    );
   const [catalog, concepts] = await Promise.all([readCatalogue(), listConcepts()]);
   const householdConcepts = new Set(
     concepts.filter((c) => c.entity === "household").map((c) => c.key),
   );
   const [view, frames, cards, domains] = await Promise.all([
-    loadPage("household", `/households/${wave}/${hhid}`, search, cookie).catch(viewError),
-    loadFilmstrip(wave, hhid, residents, catalog, cookie),
-    loadHouseholdCards(wave, hhid, domain, concepts, catalog, cookie),
+    loadPage("household", `/households/${wave}/${hhid}`, search).catch(viewError),
+    loadFilmstrip(wave, hhid, residents, catalog),
+    loadHouseholdCards(wave, hhid, domain, concepts, catalog, cohort),
     householdDomains(householdConcepts, catalog.household_modules),
   ]).catch((error: unknown) => {
     if (error instanceof BackendError && error.status === 404) notFound();
@@ -54,7 +66,10 @@ export default async function HouseholdPage({ params, searchParams }: Props) {
   const header = (
     <PageHeader
       breadcrumbs={[
-        { label: "Overview", href: `/?wave=${wave}` },
+        {
+          label: "Overview",
+          href: href("/", withScope(new URLSearchParams({ wave: String(wave) }), readScope(search))),
+        },
         { label: `Household ${hhid} · wave ${wave}` },
       ]}
       title={`Household ${hhid}`}
@@ -69,7 +84,9 @@ export default async function HouseholdPage({ params, searchParams }: Props) {
           present={Object.fromEntries(frames.map((f) => [f.wave, f.hhid !== null])) as Record<Wave, boolean>}
           hrefFor={(w) => {
             const frame = frames.find((f) => f.wave === w);
-            return frame?.hhid && w !== wave ? `/households/${w}/${frame.hhid}` : undefined;
+            return frame?.hhid && w !== wave
+              ? href(`/households/${w}/${frame.hhid}`, scopeQuery(search))
+              : undefined;
           }}
         />
       }
@@ -92,7 +109,7 @@ export default async function HouseholdPage({ params, searchParams }: Props) {
       {header}
       <Household
         view={view}
-        filmstrip={<Filmstrip frames={frames} wave={wave} />}
+        filmstrip={<Filmstrip frames={frames} wave={wave} scope={scopeQuery(search)} />}
         cards={<HouseholdCards cards={cards} domains={domains} domainHref={domainHref} />}
       />
     </>

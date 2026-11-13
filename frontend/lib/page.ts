@@ -1,42 +1,33 @@
 // Server-side page loading: Server Component routes fetch their view from
-// Python, hydrate it with the catalogue and the session, and pass it to their
-// components as props. Validation happens here, on the server, only.
+// Python, hydrate it with the catalogue, and pass it to their components as
+// props. Validation happens here, on the server, only.
 import { notFound } from "next/navigation";
-import { cache } from "react";
 import type { Page, View } from "./api";
 import { BackendError, backendJson } from "./backend";
-import {
-  hydrate,
-  readCatalogue,
-  sessionSchema,
-  wirePageSchema,
-  type Session,
-} from "./protocol";
-
-// The saved cohorts and the active one. Cached per request, so the shell and
-// the page share one fetch.
-export const loadSession = cache(
-  (cookie: string): Promise<Session> =>
-    backendJson("/session", sessionSchema, { cache: "no-store" }, cookie),
-);
+import { hydrate, readCatalogue, wirePageSchema } from "./protocol";
 
 // The `page` view at backend `path` (its route path) for the URL's `search`,
-// hydrated with variable definitions and the session. The page JSON, the
-// session and the catalogue are fetched in parallel. An unknown record (404)
-// renders the not-found page; other API errors throw a BackendError.
+// hydrated with variable definitions. `search` carries the cohort scope
+// (`cohort=`, `vs=`) like any other parameter. The page JSON and the catalogue
+// are fetched in parallel. An unknown record (404) renders the not-found page,
+// unless the 404 is a missing cohort, which the page shows as such; other API
+// errors throw a BackendError.
 export async function loadPage<K extends Page["page"]>(
   page: K,
   path: string,
   search: URLSearchParams,
-  cookie: string,
 ): Promise<View<K>> {
   const query = search.size ? `?${search}` : "";
-  const [wire, session, catalog] = await Promise.all([
-    backendJson(path + query, wirePageSchema, { cache: "no-store" }, cookie),
-    loadSession(cookie),
+  const [wire, catalog] = await Promise.all([
+    backendJson(path + query, wirePageSchema, { cache: "no-store" }),
     readCatalogue(),
   ]).catch((error: unknown) => {
-    if (error instanceof BackendError && error.status === 404) notFound();
+    if (
+      error instanceof BackendError &&
+      error.status === 404 &&
+      error.code !== "cohort_not_found"
+    )
+      notFound();
     throw error;
   });
   if (wire.page !== page)
@@ -45,14 +36,7 @@ export async function loadPage<K extends Page["page"]>(
     throw new Error(
       "Survey metadata changed while loading. Reload this page.",
     );
-  if (
-    (session.active_cohort?.identifier ?? null) !== wire.active_cohort_id ||
-    session.revision !== wire.session_revision
-  )
-    throw new Error(
-      "The active cohort changed while loading. Try this selection again.",
-    );
-  return hydrate(wire, catalog, session) as View<K>;
+  return hydrate(wire, catalog) as View<K>;
 }
 
 // A route's `searchParams` as the URLSearchParams loadPage takes.

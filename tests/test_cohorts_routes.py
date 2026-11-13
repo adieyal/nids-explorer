@@ -282,7 +282,7 @@ class CohortRouteTests(unittest.TestCase):
         scoped = body(self.client.get(f'/?cohort={women["id"]}&wave=2', headers=JSON))
         filtered = body(self.client.get('/?wave=2&f=gender:female', headers=JSON))
         self.assertEqual(as_dict(as_dict(scoped['data'])['summary']), as_dict(as_dict(filtered['data'])['summary']))
-        self.assertEqual(scoped['active_cohort_id'], women['id'])
+        self.assertNotIn('active_cohort_id', scoped)
         narrowed = body(self.client.get(f'/?cohort={women["id"]}&wave=2&f=age:20..30', headers=JSON))
         both = body(self.client.get('/?wave=2&f=gender:female&f=age:20..30', headers=JSON))
         self.assertEqual(as_dict(narrowed['data'])['summary'], as_dict(both['data'])['summary'])
@@ -357,78 +357,74 @@ class CohortRouteTests(unittest.TestCase):
                 self.assertNotIn('Set-Cookie', response.headers)
 
 
-class LegacySessionTests(unittest.TestCase):
-    """The saved-cohort cookie, `/session` and `/saved-cohorts`, backed by the cohorts store until P4-8."""
+class UrlScopeTests(unittest.TestCase):
+    """The active cohort is `cohort=` alone; the cookie, `cohort_id`, `/session` and `/saved-cohorts` are gone."""
 
-    def test_a_saved_snapshot_scopes_by_cookie_until_cohort_overrides_it(self) -> None:
+    def test_a_snapshot_scopes_the_cohort_page_and_its_export_by_url(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             client = create_app(Path(root) / 'cohorts.sqlite').test_client()
+            filters = ['employment_status:unemployed_discouraged,unemployed_strict', 'age:..24']
             saved = client.post(
-                '/saved-cohorts',
-                data={'name': 'Unemployed under-25s', 'wave': '1', 'employment': 'unemployed', 'age_max': '24'},
+                '/cohorts', json={'name': 'Unemployed under-25s', 'kind': 'snapshot', 'wave': 1, 'filters': filters}
             )
-            self.assertEqual(saved.status_code, 200)
-            identifier = str(body(saved)['redirect']).split('cohort_id=')[1]
-            self.assertIn(f'nids_cohort={identifier}', saved.headers['Set-Cookie'])
-            session = body(client.get('/session'))
-            active = as_dict(session['active_cohort'])
-            self.assertEqual((active['identifier'], active['name']), (identifier, 'Unemployed under-25s'))
-            self.assertEqual(as_dict(active['baseline'])['wave'], 1)
-            self.assertEqual(session['saved_cohorts'], [active])
-            count = as_int(active['count'])
+            self.assertEqual(saved.status_code, 201)
+            self.assertNotIn('Set-Cookie', saved.headers)
+            detail = body(saved)
+            identifier, count = str(detail['id']), as_int(detail['count'])
             self.assertGreater(count, 0)
-            detail = body(client.get(f'/cohorts/{identifier}'))
-            self.assertEqual(
-                (detail['kind'], detail['count'], as_dict(detail['origin'])['filters']),
-                ('snapshot', count, ['employment_status:unemployed_discouraged,unemployed_strict', 'age:..24']),
-            )
-            # The cookie scopes pages and keeps the cohort's own wave as the cohort baseline.
-            page = body(client.get('/cohort?wave=4', headers=JSON))
-            self.assertEqual(page['active_cohort_id'], identifier)
+            self.assertEqual(as_dict(detail['origin'])['filters'], filters)
+            # The cohort scopes the page and keeps its own wave as the cohort baseline.
+            page = body(client.get(f'/cohort?wave=4&cohort={identifier}', headers=JSON))
+            self.assertNotIn('active_cohort_id', page)
             self.assertEqual(as_dict(as_dict(page['data'])['history'])['size'], count)
             self.assertEqual(as_dict(page['data'])['conditions'], ['In cohort Unemployed under-25s'])
-            export = list(csv.DictReader(io.StringIO(client.get('/cohort.csv?wave=4').data.decode('utf-8-sig'))))
+            export = list(
+                csv.DictReader(
+                    io.StringIO(client.get(f'/cohort.csv?wave=4&cohort={identifier}').data.decode('utf-8-sig'))
+                )
+            )
             self.assertEqual(len(export), count * 4)
             self.assertEqual({row['baseline_wave'] for row in export}, {'1'})
             # The request's filters narrow the cohort at its wave.
-            narrowed = body(client.get('/cohort?wave=4&f=age:..19', headers=JSON))
+            narrowed = body(client.get(f'/cohort?wave=4&cohort={identifier}&f=age:..19', headers=JSON))
             self.assertLess(as_int(as_dict(as_dict(narrowed['data'])['history'])['size']), count)
-            # `cohort=` wins over the cookie, and an empty value means the entire dataset.
-            everyone = body(client.get('/cohort?wave=1&cohort=', headers=JSON))
-            self.assertIsNone(everyone['active_cohort_id'])
-            self.assertGreater(as_int(as_dict(as_dict(everyone['data'])['history'])['size']), count)
-            # Saving inside an active cohort is refused, never done without it.
-            inside = client.post('/saved-cohorts', data={'name': 'Inside', 'wave': '1'})
-            self.assertEqual(inside.status_code, 400)
-            duplicate = client.post('/saved-cohorts?cohort_id=', data={'name': 'unemployed UNDER-25s', 'wave': '1'})
-            self.assertEqual(duplicate.status_code, 400)
-            cleared = client.post('/saved-cohorts/activate', data={'cohort_id': '', 'return_to': '/'})
-            self.assertEqual(body(cleared), {'redirect': '/'})
-            self.assertIsNone(body(client.get('/session'))['active_cohort'])
-            self.assertEqual(client.post('/saved-cohorts/activate', data={'cohort_id': 'gone'}).status_code, 404)
-            self.assertEqual(
-                client.post('/saved-cohorts/activate', data={'return_to': '//example.com'}).status_code, 400
-            )
-            self.assertEqual(client.get('/cohort?cohort_id=unknown').status_code, 404)
+            # No cohort, or an empty one, is the entire dataset; a cookie or `cohort_id` names nothing.
+            everyone = as_dict(as_dict(body(client.get('/cohort?wave=1&cohort=', headers=JSON))['data'])['history'])
+            self.assertGreater(as_int(everyone['size']), count)
+            client.set_cookie('nids_cohort', identifier)
+            for query in ('wave=1', f'wave=1&cohort_id={identifier}'):
+                with self.subTest(query=query):
+                    page = body(client.get(f'/cohort?{query}', headers=JSON))
+                    self.assertEqual(as_dict(as_dict(page['data'])['history'])['size'], everyone['size'])
+            unknown = client.get('/cohort?cohort=unknown', headers=JSON)
+            self.assertEqual((unknown.status_code, as_dict(body(unknown)['error'])['code']), (404, 'cohort_not_found'))
+            for method, path in (
+                ('get', '/session'),
+                ('get', '/saved-cohorts'),
+                ('post', '/saved-cohorts'),
+                ('post', '/saved-cohorts/activate'),
+            ):
+                with self.subTest(path=path, method=method):
+                    self.assertIn(getattr(client, method)(path).status_code, (404, 405))
             self.assertEqual(client.get('/health').status_code, 200)
 
-    def test_a_migrated_cohort_scopes_person_cards_by_cookie_and_by_cohort(self) -> None:
+    def test_a_migrated_cohort_scopes_person_cards_and_the_export_by_url(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             store = Path(root) / 'cohorts.sqlite'
             legacy_store(store, 'b' * 32, 'Known family', {'wave': '4'}, [760135, 314585])
             client = create_app(store).test_client()
-            for query in (f'cohort_id={"b" * 32}', f'cohort={"b" * 32}'):
-                with self.subTest(query=query):
-                    person = client.get(
-                        f'/people/314585/timeline?wave=4&domain=finances&cell=household_income&{query}', headers=JSON
-                    )
-                    card = as_dict(as_dict(as_dict(body(person))['detail'])['card'])
-                    self.assertEqual(as_dict(card['numeric'])['count'], 1)
-                    self.assertEqual(as_dict(card['numeric'])['percentile'], 50)
-                    self.assertIn('Known family', str(card['population']))
+            person = client.get(
+                f'/people/314585/timeline?wave=4&domain=finances&cell=household_income&cohort={"b" * 32}', headers=JSON
+            )
+            card = as_dict(as_dict(as_dict(body(person))['detail'])['card'])
+            self.assertEqual(as_dict(card['numeric'])['count'], 1)
+            self.assertEqual(as_dict(card['numeric'])['percentile'], 50)
+            self.assertIn('Known family', str(card['population']))
             rows = list(
-                csv.DictReader(io.StringIO(client.get('/export.csv?wave=4').data.decode('utf-8-sig')))
-            )  # the cookie scopes this
+                csv.DictReader(
+                    io.StringIO(client.get(f'/export.csv?wave=4&cohort={"b" * 32}').data.decode('utf-8-sig'))
+                )
+            )
             self.assertEqual({int(row['pid']) for row in rows}, {314585, 760135})
 
 
@@ -439,7 +435,7 @@ class StartupMigrationTests(unittest.TestCase):
             legacy_store(store, 'a' * 32, 'Old', {'wave': '1', 'gender': '1'}, [760135, 314585])
             with mock.patch.object(composition, 'migrate', wraps=composition.migrate) as migrate:
                 client = create_app(store).test_client()
-                for path in ('/cohorts', '/session', f'/members?cohort={"a" * 32}', '/'):
+                for path in ('/cohorts', f'/members?cohort={"a" * 32}', '/'):
                     self.assertEqual(client.get(path, headers=JSON).status_code, 200)
                 self.assertEqual(migrate.call_count, 1)
             with closing(sqlite3.connect(store)) as connection:

@@ -1,11 +1,13 @@
 "use client";
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { Fragment, useState } from "react";
 import { DEFAULT_CHARTS, withCharts } from "@/features/charts";
 import { automaticKey, ConceptDistribution } from "@/features/concepts";
 import { AddToDomain } from "@/features/domains";
 import { addFilterQuery } from "@/features/filters";
 import { href, type View } from "@/lib/api";
+import { scopeQuery } from "@/lib/scope";
 import { Button, EmptyState, PageHeader, Select, WAVES, type Wave } from "@/ui";
 import { WaveRuler } from "@/ui/charts";
 import { formatNumber } from "@/ui/format";
@@ -45,7 +47,8 @@ export default function Variables({
   definitions?: number;
 }) {
   const { data, meta } = view,
-    waveFiltered = data.catalog_wave !== "all";
+    waveFiltered = data.catalog_wave !== "all",
+    scope = scopeQuery(useSearchParams());
   return (
     <>
       <PageHeader
@@ -105,7 +108,7 @@ export default function Variables({
             <ul className={styles.examples} aria-label="Example searches">
               {EXAMPLES.map((example) => (
                 <li key={example}>
-                  <Link href={href("/variables", new URLSearchParams({ q: example }))}>
+                  <Link href={href("/variables", scope, { q: example })}>
                     {example}
                   </Link>
                 </li>
@@ -239,6 +242,7 @@ function Results({
 
 // A column's sources and codes per wave, and the concept tools for it.
 function ColumnDetails({ column }: { column: VariableColumn }) {
+  const scope = scopeQuery(useSearchParams());
   const first = column.records[0],
     key = first ? automaticKey(column.module, column.name) : null;
   return (
@@ -272,7 +276,7 @@ function ColumnDetails({ column }: { column: VariableColumn }) {
             <Button
               size="sm"
               // The overview opens at this variable's latest wave.
-              href={href("/", addFilterQuery(key), {
+              href={href("/", addFilterQuery(key, scope), {
                 wave: column.records[column.records.length - 1]?.wave ?? first.wave,
               })}
             >
@@ -282,7 +286,7 @@ function ColumnDetails({ column }: { column: VariableColumn }) {
               size="sm"
               href={href(
                 "/",
-                withCharts(new URLSearchParams(), [...DEFAULT_CHARTS, `${key}:waves`]),
+                withCharts(scope, [...DEFAULT_CHARTS, `${key}:waves`]),
               )}
             >
               Chart across waves

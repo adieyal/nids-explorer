@@ -193,17 +193,19 @@ class TrajectoryTests(TrajectoryRouteCase):
         legacy = client.get('/cohort?wave=1&f=age:15..24').get_json()['data']['history']['size']
         self.assertEqual(legacy, young)
         self.assertLess(young, everyone)
-        saved = client.post('/saved-cohorts', data={'wave': '1', 'f': 'age:15..24', 'name': 'Young'})
-        identifier = saved.get_json()['redirect'].split('cohort_id=')[1]
+        saved = client.post(
+            '/cohorts', json={'wave': 1, 'filters': ['age:15..24'], 'name': 'Young', 'kind': 'snapshot'}
+        )
+        identifier = saved.get_json()['id']
         for url in (
-            f'/trajectories?wave=1&cohort_id={identifier}',
-            f'/trajectories/people?wave=1&cohort_id={identifier}',
+            f'/trajectories?wave=1&cohort={identifier}',
+            f'/trajectories/people?wave=1&cohort={identifier}',
         ):
             response = self.app.test_client().get(url)
             self.assertEqual(200, response.status_code)
-        sized = mapping(self.get(f'/trajectories?cohort_id={identifier}'))
+        sized = mapping(self.get(f'/trajectories?cohort={identifier}'))
         self.assertEqual((young, 1), (sized['size'], sized['baseline_wave']))
-        self.assertEqual(young, mapping(self.get(f'/trajectories/people?cohort_id={identifier}'))['total'])
+        self.assertEqual(young, mapping(self.get(f'/trajectories/people?cohort={identifier}'))['total'])
 
     def test_an_empty_cohort_is_an_empty_trajectory(self) -> None:
         payload = mapping(self.get('/trajectories?wave=1&f=age:200..300'))

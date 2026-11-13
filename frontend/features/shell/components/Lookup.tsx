@@ -113,7 +113,6 @@ export function Lookup({ wave }: { wave: number }) {
         resolve("person", text),
         resolve("household", text),
       ]);
-      const target = person ?? household;
       if (person && household) {
         const identifier = Number(text);
         setSuggestions([
@@ -121,7 +120,10 @@ export function Lookup({ wave }: { wave: number }) {
           { kind: "household", identifier, detail: `Open this household in wave ${wave}` },
         ]);
         setStatus(`${text} is both a person and a household ID. Choose one.`);
-      } else if (target) go(target);
+      } else if (person || household)
+        // Opened like a picked suggestion, so the link keeps the URL's scope
+        // and selection; the backend's redirect drops both.
+        open({ kind: person ? "person" : "household", identifier: Number(text), detail: "" });
       else
         setStatus(
           `No person ${text}, and no household ${text} in wave ${wave}.`,

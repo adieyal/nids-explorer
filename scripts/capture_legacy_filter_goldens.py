@@ -6,6 +6,10 @@ Run from the repository root against the commit whose behaviour is the reference
 
 It writes `tests/fixtures/legacy_filter_goldens.json`, which `tests/test_legacy_filter_goldens.py` replays. Long lists
 and large CSV files are stored as a digest (see `reduce`), so the fixture stays small while comparisons stay exact.
+
+The fixture was captured at d7eac4c, when a saved cohort was named by `cohort_id=` and a cookie, and was saved through
+`POST /saved-cohorts`. Phase 4 P4-8 deleted those (ADR 0010): the replay asks for the same cohort with `cohort=`, the
+deleted routes answer 404, and there are no saves to replay.
 """
 
 from __future__ import annotations
@@ -112,11 +116,13 @@ URLS = (
     '/saved-cohorts?wave=2&gender=1',
 )
 
-# Saving a cohort from legacy form fields; the stored member snapshot is compared.
-SAVES = (
-    {'name': 'Saved from legacy fields', 'wave': '3', 'employment': 'unemployed', 'age_min': '15', 'age_max': '24'},
-    {'name': 'Saved inside the active cohort', 'wave': '3', 'gender': '2', 'cohort_id': SAVED_ID},
-)
+# Routes deleted in P4-8, which the fixture still records.
+DELETED_ROUTES = ('/session', '/saved-cohorts')
+
+
+def current_url(url: str) -> str:
+    """The URL that asks today's app what `url` asked at capture time: the cohort is `cohort=`, not `cohort_id=`."""
+    return url.replace('cohort_id=', 'cohort=')
 
 
 def digest(text: str) -> str:
@@ -163,44 +169,19 @@ def create_store(path: Path, members: list[int]) -> None:
         connection.commit()
 
 
-def stored_members(path: Path, name: str) -> list[int]:
-    """The members of the snapshot cohort called `name`; none if the save was refused."""
-    with closing(sqlite3.connect(path)) as connection:
-        row = connection.execute(
-            'SELECT s.members FROM cohort c JOIN cohort_snapshot s ON s.cohort_id = c.id WHERE c.name = ?', [name]
-        ).fetchone()
-    members: list[int] = json.loads(row[0]) if row else []
-    return members
-
-
 def capture(store: Path, saved: Mapping[str, object]) -> dict[str, object]:
     app = create_app(store)
     app.testing = True
     responses: dict[str, object] = {}
     for url in URLS:
-        # A fresh client per request, so a cohort cookie set by one URL never leaks into the next.
-        response = app.test_client().get(url, headers={'Accept': 'application/json'})
+        response = app.test_client().get(current_url(url), headers={'Accept': 'application/json'})
         body: object
         if response.mimetype == 'text/csv':
             body = reduce_csv(response.get_data(as_text=True))
         else:
             body = reduce(response.get_json())
         responses[url] = {'status': response.status_code, 'mimetype': response.mimetype, 'body': body}
-    saves: list[dict[str, object]] = []
-    for form in SAVES:
-        fields = {key: value for key, value in form.items() if key != 'cohort_id'}
-        query = f'?cohort_id={form["cohort_id"]}' if 'cohort_id' in form else ''
-        response = app.test_client().post(f'/saved-cohorts{query}', data=fields)
-        members = stored_members(store, str(form['name']))
-        saves.append(
-            {
-                'form': dict(form),
-                'status': response.status_code,
-                'count': len(members),
-                'members_sha256': digest(json.dumps(members)),
-            }
-        )
-    return {'saved_cohort': saved, 'responses': responses, 'saves': saves}
+    return {'saved_cohort': saved, 'responses': responses}
 
 
 def main() -> None:
@@ -222,7 +203,7 @@ def main() -> None:
         create_store(store, members)
         golden = capture(store, saved)
     FIXTURE.write_text(json.dumps(golden, indent=1, sort_keys=True, ensure_ascii=False) + '\n')
-    print(f'wrote {len(URLS)} responses and {len(SAVES)} saves to {FIXTURE.relative_to(ROOT)}')
+    print(f'wrote {len(URLS)} responses to {FIXTURE.relative_to(ROOT)}')
 
 
 if __name__ == '__main__':

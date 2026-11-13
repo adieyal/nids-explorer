@@ -19,13 +19,13 @@ from .data import Dataset, Filters, Module, Person, Sort, LookupKind, PERSON_MOD
 from .modules.domains import DomainConflict, DomainNotFound, InvalidDomain
 from .cohorts import EmploymentState, STATE_LABELS, baseline_description, cohort_history, trajectories, CohortHistory
 from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, StoryData, HouseholdData,
-                       CohortData, VariablesData, SavedCohortsData, TrajectoryValues, FamilyTableBuilder,
+                       CohortData, VariablesData, TrajectoryValues, FamilyTableBuilder,
                        PredicateData, WireIndicatorCard, CohortSummary, FamilySnapshot, RESIDENCY_VIEWS, concept_detail, domain_indicators, field_values, indicator_metadata,
                        story_snapshots, variable_id)
 from .layout import household_layout
-from .api import COHORT, VERSUS, Versus, cohort_routes, flag_json, quality_routes, ref_json, scope, scope_errors, trajectories_blueprint, view_routes
+from .api import VERSUS, Versus, cohort_routes, flag_json, quality_routes, ref_json, scope, scope_errors, trajectories_blueprint, view_routes
 from .composition import STORE_PATH, build_cohorts, build_concepts, build_distributions, build_domains, build_households, build_quality, build_rules, build_trajectories, build_views, check_concepts, connect
-from .modules.cohorts import CohortConflict, CohortKind, Definition, InvalidCohortRequest, ResolvedCohort
+from .modules.cohorts import ResolvedCohort
 from .modules.concepts import ConceptNotFound, Entity, Kind, Provenance
 from .modules.distributions import Category, Comparison, Crosstab, CrosstabSide, Distribution
 from .modules.rules import And, FilterSyntaxError, InRange, Issue, RulesFacade
@@ -34,17 +34,6 @@ from .modules.trajectories import Cohort, Observation, PersonNotFound, TimelineR
 PAGE_SIZE = 40
 MEMBER_COLUMNS = [field.name for field in dataclass_fields(Person)]
 METADATA_ENDPOINTS = ('metadata_manifest','metadata_versioned')
-
-@dataclass(frozen=True)
-class SavedSummary:
-    """A snapshot cohort in the legacy session shape that the shell's cohort selector reads, until P4-8 deletes it with
-    `/session` and the cookie. `baseline` holds only the wave, since a cohort's rule is no longer legacy filters, and
-    `created` is the cohort's last update (a snapshot's members never change)."""
-    identifier: str
-    name: str
-    baseline: Filters
-    count: int
-    created: str
 
 class FilterError(BadRequest):
     """Filters that cannot be parsed or fail validation; the response lists each issue."""
@@ -141,48 +130,23 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     metadata_json='{"version":'+app.json.dumps(metadata_version)+','+catalog_json[1:]
     metadata_gzip=gzip.compress(metadata_json.encode(),mtime=0)
 
-    def saved_summaries() -> tuple[SavedSummary, ...]:
-        """The snapshot cohorts in the legacy session shape, most recently updated first. Dynamic cohorts are left out:
-        the legacy selector calls every cohort a fixed set of people, and they are reached by `cohort=` instead."""
-        return tuple(SavedSummary(summary.ref.id,summary.ref.name,Filters(wave=summary.wave),summary.count,summary.updated)
-                     for summary in cohorts.list() if summary.ref.kind is CohortKind.SNAPSHOT)
-
-    def legacy_cohort_id() -> str:
-        """The snapshot that the legacy `cohort_id` parameter or `nids_cohort` cookie names (P4-8 deletes both)."""
-        return request.args.get('cohort_id',request.cookies.get('nids_cohort',''))
-
-    def legacy_cohort() -> ResolvedCohort | None:
-        """A cookie naming no snapshot names no cohort, as before; an unknown `cohort_id` is a 404."""
-        identifier=legacy_cohort_id()
-        if identifier and any(saved.identifier==identifier for saved in saved_summaries()):
-            return cohorts.resolve(identifier)
-        if identifier and 'cohort_id' in request.args:
-            abort(404,description='Saved cohort not found.')
-        return None
-
     def active_cohort() -> ResolvedCohort | None:
-        """The request's cohort: `cohort=<id>` through `scope` (404 or 409, never the entire dataset), else the legacy
-        cookie or `cohort_id` while the frontend still sends them."""
+        """The request's cohort, `cohort=<id>`, through `scope`: 404 or 409, never the entire dataset (ADR 0010)."""
         if 'active_cohort' not in g:
-            g.active_cohort=scope(request,cohorts).a if COHORT in request.args else legacy_cohort()
+            g.active_cohort=scope(request,cohorts).a
         return g.active_cohort
 
     def members_of(active: ResolvedCohort | None) -> tuple[int, ...] | None:
         return tuple(sorted(active.members)) if active else None
 
     def versus() -> ResolvedCohort | None:
-        """The comparison cohort, `vs=<id>`; read by comparable endpoints only, and never from the cookie."""
+        """The comparison cohort, `vs=<id>`; read by comparable endpoints only."""
         return scope(request,cohorts,compare=True).b if request.args.get(VERSUS) else None
 
     def compare_json(other: ResolvedCohort, side: dict[str, object]) -> dict[str, object]:
         """The compare envelope (docs/design/phase4.md §5.2); `a` is None for the entire dataset."""
         active=active_cohort()
         return {'a':ref_json(active.ref) if active else None,'b':ref_json(other.ref),'b_side':side}
-
-    @app.before_request
-    def check_legacy_cohort() -> None:
-        if request.endpoint not in METADATA_ENDPOINTS and 'cohort_id' in request.args and COHORT not in request.args:
-            active_cohort()
 
     def dataset(chosen: Selection | None = None) -> Dataset:
         active=active_cohort()
@@ -217,32 +181,20 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         current=filters()
         return requested(current if active is None else current.at_wave(active.wave)),active
 
-    def session_revision(summaries: tuple[SavedSummary, ...]) -> str:
-        content=app.json.dumps(summaries,separators=(',', ':'),sort_keys=True)
-        return hashlib.sha256(content.encode()).hexdigest()
-
     def render_page(page: str, wire: PageData, compare: dict[str, object] | None = None) -> Response:
-        active=active_cohort()
         extra={} if compare is None else {'compare':compare}
-        return app.json.response(page=page,data=wire,
-            metadata_version=metadata_version,active_cohort_id=active.ref.id if active else None,
-            session_revision=session_revision(saved_summaries()),**extra)
+        return app.json.response(page=page,data=wire,metadata_version=metadata_version,**extra)
 
     def redirect_page(target: str) -> Response:
         return app.json.response(redirect=target)
 
     @app.after_request
-    def remember_cohort(response: Response) -> Response:
+    def no_store(response: Response) -> Response:
         if request.endpoint in METADATA_ENDPOINTS and response.status_code<400:
             return response
         response.vary.add('Accept')
         if response.is_json:
             response.headers['Cache-Control']='no-store'
-        if 'cohort_id' in request.args and COHORT not in request.args and response.status_code<400:
-            if request.args['cohort_id']:
-                response.set_cookie('nids_cohort',request.args['cohort_id'],httponly=True,samesite='Lax',max_age=30*86400)
-            else:
-                response.delete_cookie('nids_cohort')
         return response
 
     @app.get('/metadata')
@@ -263,13 +215,6 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         response.headers['Cache-Control']='public, max-age=31536000, immutable'
         response.set_etag(metadata_version,weak=True)
         return response.make_conditional(request)
-
-    @app.get('/session')
-    def session() -> Response:
-        summaries=saved_summaries()
-        identifier=legacy_cohort_id()
-        return app.json.response(active_cohort=next((saved for saved in summaries if saved.identifier==identifier),None),
-            saved_cohorts=summaries,revision=session_revision(summaries))
 
     def filters() -> Filters:
         try:
@@ -344,45 +289,6 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     def household_url(wave: int, hhid: int, current: Filters, residents: str | None = None) -> str:
         return url_for('household',wave=wave,hhid=hhid,**current.query(wave=None,residents=residents))
 
-    @app.get('/saved-cohorts')
-    def saved_cohorts() -> Response:
-        current=filters()
-        return render_page('saved_cohorts',SavedCohortsData(current))
-
-    @app.post('/saved-cohorts')
-    def save_cohort() -> Response:
-        """Saves the selection as a snapshot cohort. Saving inside an active cohort is refused rather than done without it:
-        the cohorts store keeps the people a rule selects, and a selection within a cohort is a set intersection."""
-        if active_cohort() is not None:
-            abort(400,description='Clear the active cohort before saving a selection as a new cohort.')
-        try:
-            baseline=Filters.parse(request.form)
-        except (ValueError,TypeError) as error:
-            abort(400,description=str(error))
-        chosen=select(baseline,request.form.getlist('f'))
-        try:
-            saved=cohorts.create(request.form.get('name',''),CohortKind.SNAPSHOT,Definition(baseline.wave,chosen.predicate))
-        except (InvalidCohortRequest,CohortConflict) as error:
-            abort(400,description=error.message)
-        response=redirect_page(url_for('cohort',cohort_id=saved.ref.id))
-        response.set_cookie('nids_cohort',saved.ref.id,httponly=True,samesite='Lax',max_age=30*86400)
-        return response
-
-    @app.post('/saved-cohorts/activate')
-    def activate_cohort() -> Response:
-        identifier=request.form.get('cohort_id','')
-        if identifier and not any(saved.identifier==identifier for saved in saved_summaries()):
-            abort(404,description='Saved cohort not found.')
-        target=request.form.get('return_to','/')
-        if not target.startswith('/') or target.startswith('//') or '\\' in target:
-            abort(400,description='Choose a local return page.')
-        response=redirect_page(target)
-        if identifier:
-            response.set_cookie('nids_cohort',identifier,httponly=True,samesite='Lax',max_age=30*86400)
-        else:
-            response.delete_cookie('nids_cohort')
-        return response
-
     @app.get('/')
     def overview() -> Response:
         current = filters()
@@ -438,9 +344,9 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
 
     @app.get('/members')
     def members() -> Response:
-        """One page of the people in scope (docs/design/phase4.md §7.3), as positional rows. It reads `cohort=` only:
-        the legacy cookie never scopes this endpoint. Rows come from the legacy listing until a `people` module exists."""
-        active=scope(request,cohorts).a
+        """One page of the people in scope (docs/design/phase4.md §7.3), as positional rows. Rows come from the legacy
+        listing until a `people` module exists."""
+        active=active_cohort()
         if 'wave' not in request.args and active is None:
             abort(400,description='Choose a wave, or a cohort whose wave is used.')
         current=filters() if 'wave' in request.args else filters().at_wave(active.wave)

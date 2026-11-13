@@ -441,9 +441,4 @@ class VariablesData:
     pages: int
 
 
-@dataclass(frozen=True)
-class SavedCohortsData:
-    filters: Filters
-
-
-type PageData = OverviewData | PersonData | StoryData | HouseholdData | CohortData | VariablesData | SavedCohortsData
+type PageData = OverviewData | PersonData | StoryData | HouseholdData | CohortData | VariablesData

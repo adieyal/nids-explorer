@@ -35,8 +35,8 @@ class ApiTests(unittest.TestCase):
             self.assertEqual(payload['data']['summary'], self.app.json.loads(self.app.json.dumps(data.summary(2))))
             self.assertEqual(payload['data']['people'], [asdict(p) for p in data.people(2)])
         self.assertEqual(payload['data']['predicate'], {'filters': ['age:20..30'], 'warnings': []})
-        self.assertEqual(self.client.get('/session').get_json()['saved_cohorts'], [])
-        self.assertIsNone(payload['active_cohort_id'])
+        self.assertEqual(self.client.get('/cohorts').get_json()['cohorts'], [])
+        self.assertNotIn('active_cohort_id', payload)
         self.assertEqual(payload['metadata_version'], self.manifest['version'])
         self.assertIn(Module.ROSTER, self.metadata['person_modules'])
         self.assertEqual(self.metadata['modules'][Module.ROSTER], 'Household roster')
@@ -53,7 +53,6 @@ class ApiTests(unittest.TestCase):
             ('/households/2/218183?residents=0', 'household'),
             ('/variables?q=income&catalog_wave=2', 'variables'),
             ('/cohort?wave=2&age_min=20&age_max=20', 'cohort'),
-            ('/saved-cohorts', 'saved_cohorts'),
         )
         for path, page in cases:
             with self.subTest(page=page):
@@ -128,25 +127,23 @@ class ApiTests(unittest.TestCase):
                 self.assertTrue(response.get_json()['error']['message'])
                 self.assertEqual(response.headers['Cache-Control'], 'no-store')
 
-    def test_saved_cohort_json_mutations_preserve_cookie_and_snapshot_members(self) -> None:
-        response = self.client.post('/saved-cohorts', data={'name': 'API baseline', 'wave': '2', 'age_min': '20', 'age_max': '20'}, headers=JSON)
-        self.assertEqual(response.status_code, 200)
-        self.assertIn('/cohort?cohort_id=', response.get_json()['redirect'])
-        self.assertIn('HttpOnly', response.headers['Set-Cookie'])
-        page = self.client.get('/session').get_json()
-        saved = page['active_cohort']
-        self.assertEqual(saved['name'], 'API baseline')
-        self.assertEqual(saved['baseline']['wave'], 2)
-        overview = self.client.get('/?wave=2', headers=JSON).get_json()
-        self.assertEqual(overview['data']['summary']['total'], saved['count'])
-        cleared = self.client.post('/saved-cohorts/activate', data={'cohort_id': '', 'return_to': '/people/720561?wave=2'}, headers=JSON)
-        self.assertEqual(cleared.get_json()['redirect'], '/people/720561?wave=2')
-        self.assertIsNone(self.client.get('/session').get_json()['active_cohort'])
-        activated = self.client.post('/saved-cohorts/activate', data={'cohort_id': saved['identifier'], 'return_to': '/'}, headers=JSON)
-        self.assertEqual(activated.status_code, 200)
-        self.assertEqual(self.client.get('/session').get_json()['active_cohort']['identifier'], saved['identifier'])
-        for fields in ({'cohort_id': 'missing'}, {'cohort_id': '', 'return_to': '//external.example/'}):
-            self.assertGreaterEqual(self.client.post('/saved-cohorts/activate', data=fields, headers=JSON).status_code, 400)
+    def test_the_url_scopes_pages_and_the_legacy_cookie_routes_are_gone(self) -> None:
+        response = self.client.post('/cohorts', json={'name': 'API baseline', 'kind': 'snapshot', 'wave': 2, 'filters': ['age:20..20']})
+        self.assertEqual(response.status_code, 201)
+        saved = response.get_json()
+        scoped = self.client.get(f'/?wave=2&cohort={saved["id"]}', headers=JSON)
+        self.assertEqual(scoped.get_json()['data']['summary']['total'], saved['count'])
+        self.assertNotIn('Set-Cookie', scoped.headers)
+        everyone = self.client.get('/?wave=2', headers=JSON).get_json()['data']['summary']['total']
+        self.assertGreater(everyone, saved['count'])
+        # `cohort_id=` and the cookie no longer name a cohort (ADR 0010).
+        self.client.set_cookie('nids_cohort', saved['id'])
+        for path in (f'/?wave=2&cohort_id={saved["id"]}', '/?wave=2'):
+            with self.subTest(path=path):
+                self.assertEqual(self.client.get(path, headers=JSON).get_json()['data']['summary']['total'], everyone)
+        for method, path in (('get', '/session'), ('get', '/saved-cohorts'), ('post', '/saved-cohorts'), ('post', '/saved-cohorts/activate')):
+            with self.subTest(path=path, method=method):
+                self.assertIn(getattr(self.client, method)(path, headers=JSON).status_code, (404, 405))
 
     def test_lookup_redirect_suggestions_and_csv_remain_available(self) -> None:
         lookup = self.client.get('/lookup?kind=person&identifier=720561&wave=2', headers=JSON)
