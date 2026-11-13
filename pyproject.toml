@@ -45,6 +45,35 @@ protected_modules = [
 allowed_importers = ["explorer.modules.concepts"]
 
 [[tool.importlinter.contracts]]
+name = "rules imports no adapters, delivery, composition or infrastructure"
+type = "forbidden"
+source_modules = ["explorer.modules.rules"]
+forbidden_modules = [
+    "explorer.persistence",
+    "explorer.api",
+    "explorer.composition",
+    "flask",
+    "duckdb",
+    "sqlite3",
+]
+
+[[tool.importlinter.contracts]]
+name = "rules internals are imported only through the module root"
+type = "protected"
+protected_modules = [
+    "explorer.modules.rules.application",
+    "explorer.modules.rules.domain",
+    "explorer.modules.rules.facade",
+]
+allowed_importers = ["explorer.modules.rules"]
+
+[[tool.importlinter.contracts]]
+name = "rules domain imports only the standard library and itself"
+type = "forbidden"
+source_modules = ["explorer.modules.rules.domain"]
+forbidden_modules = ["explorer.modules.concepts"]
+
+[[tool.importlinter.contracts]]
 name = "modules keep facade above application above domain"
 type = "layers"
 containers = ["explorer.modules.*"]

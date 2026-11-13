@@ -65,7 +65,7 @@ A module is created with its first real operation, never as empty scaffolding. N
 | `distributions` | Distribution and sample position of a concept over a population; overview charts and crosstabs from phase 2 | — | Phase 1 |
 | `survey` | Variable dictionary, codebooks, coverage, source-field inspection, ID lookup | — | When `/variables`, lookup or source inspection is next touched |
 | `people` | Person history, people matching a selection, exports | — | Phase 2 |
-| `rules` | Predicate AST, validation against concepts; later text syntax, temporal and relational rules | — | Phase 2 |
+| `rules` | Predicate AST, filter syntax, validation against concepts, three-valued reference evaluation; later text syntax, temporal and relational rules | — | Phase 2 (domain created) |
 | `cohorts` | Saved cohort definitions and snapshots, set algebra, active cohort | Saved cohorts (sqlite) | Phase 4 (existing `saved.py` until then) |
 | `trajectories` | A cohort followed across waves; states and transitions per concept | — | Phase 3 |
 | `households` | Snapshots, membership, continuity, a person's households across waves, family graphs | — | Phase 3 (household page work) |
@@ -107,7 +107,7 @@ Tools run together through pre-commit (all hooks are local and use the locked to
 
 | Tool | Enforces |
 |---|---|
-| `ruff check`, `ruff format --check` | New code (`explorer/modules/`, `explorer/persistence/`, `explorer/composition.py`, `scripts/lint_architecture.py`, `tests/test_concepts_*.py`, `tests/test_lint_architecture.py`): rules E, F, W, I, UP, B, ANN, PGH, RUF and formatting. Legacy code: F and E9 only, not reformatted |
+| `ruff check`, `ruff format --check` | New code (`explorer/modules/`, `explorer/persistence/`, `explorer/composition.py`, `scripts/lint_architecture.py`, `tests/test_concepts_*.py`, `tests/test_rules_*.py`, `tests/test_lint_architecture.py`): rules E, F, W, I, UP, B, ANN, PGH, RUF and formatting. Legacy code: F and E9 only, not reformatted |
 | `mypy` | `strict` flags for `explorer.modules.*`, `explorer.persistence.*`, `explorer.composition`; default mode for legacy |
 | `lint-imports` | The import contracts above, plus `facade` above `application` above `domain` inside every module, and no module importing legacy code (`explorer.app`, `api`, `data`, `cohorts`, `domains`, `family`, `saved`, `protocol`, `layout`) |
 | `scripts/lint_architecture.py` | Over `explorer/modules/*`: module root holds only `__init__.py`, `facade.py`, `domain/`, `application/`; dataclasses in `domain/` and `application/dtos.py` are `frozen=True`; `facade.py` has a class with a `from_ports` classmethod; no `typing.Any`, `cast` or `# type: ignore` |
@@ -180,3 +180,4 @@ Record decisions whose rationale is not visible in code as ADRs under `docs/adr/
 - [0001 Concept layer with curated definitions in the repo](adr/0001-concept-layer.md)
 - [0002 Plan in the domain, execute in the adapter](adr/0002-plan-in-domain-execute-in-adapter.md)
 - [0003 Server-first, modular Next.js frontend over a Flask JSON API](adr/0003-server-first-frontend.md)
+- [0004 Predicates over concepts with three-valued logic](adr/0004-predicates-three-valued-logic.md)
