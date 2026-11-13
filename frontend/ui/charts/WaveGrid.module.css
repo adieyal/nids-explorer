@@ -1,0 +1,71 @@
+.scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.grid {
+  width: 100%;
+  min-width: 36rem;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.labelCol {
+  width: clamp(10rem, 25%, 16rem);
+}
+/* Resets the global th/td rules; the classes below win by coming later. */
+.grid :where(th, td) {
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  text-align: left;
+  vertical-align: top;
+  white-space: normal;
+  min-width: 0;
+}
+.corner,
+.label {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.waveHead {
+  border-top: 3px solid var(--wave);
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+  font-weight: var(--weight-semibold);
+}
+.waveHead[data-current] {
+  color: var(--ink);
+  background: var(--accent-wash);
+}
+.label {
+  font-weight: var(--weight-medium);
+}
+.labelText {
+  display: block;
+  margin-bottom: 2px;
+  overflow-wrap: break-word;
+}
+.cell {
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: break-word;
+}
+.cell[data-current] {
+  background: #f3f8f5;
+}
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
