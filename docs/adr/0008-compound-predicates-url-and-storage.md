@@ -1,4 +1,4 @@
-# 0006 Compound predicates: URL grammar and storage document
+# 0008 Compound predicates: URL grammar and storage document
 
 Date: 2026-11-13 · Status: accepted
 

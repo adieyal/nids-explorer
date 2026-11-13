@@ -7,25 +7,25 @@ status: agreed 2026-11-13 (design agent, autonomous delivery)
 
 This is the build contract for phase 4 of `docs/EXPLORER_PLAN.md`. Implementation PRs build in parallel from the contracts here: node types, URL grammar, JSON shapes, ports, schemas and routes. If a contract has to change, change it in this file first; don't patch it in a running PR.
 
-Read alongside: `docs/ARCHITECTURE.md`, ADR 0004 (three-valued predicates) and the new ADRs 0006–0009.
+Read alongside: `docs/ARCHITECTURE.md`, ADR 0004 (three-valued predicates) and the new ADRs 0008–0011.
 
 ## Decisions at a glance
 
 | # | Question | Decision | Record |
 |---|---|---|---|
-| 1 | OR, NOT, grouping | New nodes `Or(children)` and `Not(child)`. Grouping is nesting, with no node of its own. One `f=` value may hold `\|` (or), `;` (and), `!` (not) and `( )`. Top-level `f=` values are still ANDed. Every existing `f=` text parses unchanged | ADR 0006 |
-| 2 | Storage encoding of predicates | A JSON document in the fixture's shape (`kind`, camelCase fields). New node kinds in phases 5–6 are additive. The API carries `f=` texts, never the document | ADR 0006 |
-| 3 | Cohort kinds | **Dynamic** cohorts store `(wave, predicate)` and are re-evaluated. **Snapshot** cohorts store frozen person IDs plus their origin. Today's saved cohorts migrate as snapshots | ADR 0007 |
-| 4 | Is the baseline wave part of the definition? | Yes. In a cohort, `ViewWave` means "the cohort's wave", so a cohort is one fixed set of people whatever wave a page shows | ADR 0007 |
-| 5 | Set algebra | Binary union, intersection and difference of saved cohorts. The result is always a snapshot, with the operands recorded. It is never a predicate, because `A and not B` is not a set difference under Kleene logic | ADR 0007 |
-| 6 | Editing and versions | Changing the wave or predicate appends a version; renaming does not. Restoring an old version appends a new one. References (URLs) are live: they always use the current version. Edits use optimistic concurrency (`expected_version`) | ADR 0007 |
-| 7 | Invalid stored definitions | A cohort has `status: ok \| invalid` plus its issues. Listing and detail always return 200. Data endpoints scoped by an invalid cohort answer `409 cohort_invalid` with the issues, and the page renders a fix panel. Nothing silently falls back to the entire dataset | ADR 0007 |
-| 8 | Active cohort | Carried in the URL (`cohort=<id>`, `vs=<id>` for compare). The `nids_cohort` cookie and `/session` are deleted. Server-side fetches just pass the query | ADR 0008 |
-| 9 | Saved views | Module `views`. A view is a named list of one page's view parameters (`c=`, `wave=` for the overview), stored and validated with the shared `c=` codec. Applying a view writes those parameters into the URL and keeps `cohort`, `vs` and `f` | ADR 0009 |
+| 1 | OR, NOT, grouping | New nodes `Or(children)` and `Not(child)`. Grouping is nesting, with no node of its own. One `f=` value may hold `\|` (or), `;` (and), `!` (not) and `( )`. Top-level `f=` values are still ANDed. Every existing `f=` text parses unchanged | ADR 0008 |
+| 2 | Storage encoding of predicates | A JSON document in the fixture's shape (`kind`, camelCase fields). New node kinds in phases 5–6 are additive. The API carries `f=` texts, never the document | ADR 0008 |
+| 3 | Cohort kinds | **Dynamic** cohorts store `(wave, predicate)` and are re-evaluated. **Snapshot** cohorts store frozen person IDs plus their origin. Today's saved cohorts migrate as snapshots | ADR 0009 |
+| 4 | Is the baseline wave part of the definition? | Yes. In a cohort, `ViewWave` means "the cohort's wave", so a cohort is one fixed set of people whatever wave a page shows | ADR 0009 |
+| 5 | Set algebra | Binary union, intersection and difference of saved cohorts. The result is always a snapshot, with the operands recorded. It is never a predicate, because `A and not B` is not a set difference under Kleene logic | ADR 0009 |
+| 6 | Editing and versions | Changing the wave or predicate appends a version; renaming does not. Restoring an old version appends a new one. References (URLs) are live: they always use the current version. Edits use optimistic concurrency (`expected_version`) | ADR 0009 |
+| 7 | Invalid stored definitions | A cohort has `status: ok \| invalid` plus its issues. Listing and detail always return 200. Data endpoints scoped by an invalid cohort answer `409 cohort_invalid` with the issues, and the page renders a fix panel. Nothing silently falls back to the entire dataset | ADR 0009 |
+| 8 | Active cohort | Carried in the URL (`cohort=<id>`, `vs=<id>` for compare). The `nids_cohort` cookie and `/session` are deleted. Server-side fetches just pass the query | ADR 0010 |
+| 9 | Saved views | Module `views`. A view is a named list of one page's view parameters (`c=`, `wave=` for the overview), stored and validated with the shared `c=` codec. Applying a view writes those parameters into the URL and keeps `cohort`, `vs` and `f` | ADR 0011 |
 | 10 | Compare | Comparable endpoints take `vs=<id>`. The response is the normal one for side A plus a `compare` block with side B, computed on the same axis (bars, buckets, states) taken over A ∪ B. Filters apply to both sides | §5 |
 | 11 | Household cohorts | Deferred to phase 6. The schema reserves `entity = 'person'` | §6 |
 | 12 | Members | `GET /members`: one paginated, compact endpoint for any scope (cohort, filters, wave). It replaces resending the whole cohort on every page | §7 |
-| 13 | Route placement | New Flask routes go in `explorer/routes/` (Blueprints). `explorer/api/` is blocked by the legacy `explorer/api.py` | §7 |
+| 13 | Route placement | New Flask routes go in the `explorer/api/` package (Blueprints) that phase 3's PR C creates when it deletes the legacy `explorer/api.py`. Phase 3's trajectory routes receive a `resolve_cohort` callable from `app.py`; P4-4 makes that one function read `cohort=` through `api/scope.py`, so trajectory endpoints get URL scope without changes of their own | §7 |
 
 ---
 
@@ -445,7 +445,7 @@ Conventions:
 - JSON bodies; responses carry `Cache-Control: no-store`.
 - Errors use the existing envelope, extended with optional fields: `{"error": {"status": 409, "code": "cohort_invalid", "message": "…", "issues": [{"concept": "x", "message": "…"}], "cohort": CohortRef}}`.
 - Codes: `invalid_request` (400), `cohort_not_found` (404), `view_not_found` (404), `cohort_invalid` (409), `cohort_stale` (409), `name_taken` (409).
-- New routes live in `explorer/routes/cohorts.py`, `explorer/routes/views.py` and `explorer/routes/scope.py` as Blueprint factories (`cohort_routes(cohorts, rules) -> Blueprint`), registered in `create_app`. `explorer/routes/` follows the API rules: it imports module roots only, and gets strict ruff and mypy and an import-linter contract.
+- New routes live in `explorer/api/cohorts.py`, `explorer/api/views.py` and `explorer/api/scope.py` as Blueprint factories (`cohort_routes(cohorts, rules) -> Blueprint`), registered in `create_app`. `explorer/api/` follows the API rules: it imports module roots only, and gets strict ruff and mypy and an import-linter contract.
 
 ### 7.1 Shared JSON types
 
@@ -503,7 +503,7 @@ In `CohortDetail`, `filters` is `null` only for snapshots or for unreadable docu
 ### 7.4 Scope on data endpoints
 
 - Every endpoint that read `active_cohort()` now reads `cohort=<id>`. That covers `/`, `/distribution`, `/members`, `/cohort`, `/cohort.csv`, `/export`, `/people/<pid>` (percentile population) and the comparable endpoints, which also read `vs=<id>`.
-- `routes/scope.py` provides `scope(request) -> Scope(a: ResolvedCohort | None, b: ResolvedCohort | None)` and the error handlers.
+- `api/scope.py` provides `scope(request) -> Scope(a: ResolvedCohort | None, b: ResolvedCohort | None)` and the error handlers.
 - `CohortNotFound` → 404 `cohort_not_found`, with `"cohort": "<id>"` (the string id).
 - `CohortInvalid` → 409 `cohort_invalid`, with `"cohort": CohortRef` and `"issues"`.
 - Never 400, and never "entire dataset" instead.
@@ -613,11 +613,11 @@ All PRs stay at or under 20 production files (tests and fixtures excluded). "Con
 | PR | Scope | Prod files (≈) | Depends on | Runs | Contract |
 |---|---|---|---|---|---|
 | **P4-1** rules: compound predicates | `Or`/`Not`, grammar, documents codec, validation, evaluator, SQL, `matching_people(None)`, TS codec, fixture | 12 | — | Wave 1 | §1 |
-| **P4-2** cohorts module and store | `modules/cohorts/*`, `persistence/sqlite/cohorts.py`, `cohort_schema.py` (migration), composition, import-linter contracts, strict lint scope, `ARCHITECTURE.md` (modules table: `views`; ADR index; `explorer/routes/`; URL scope instead of cookie) | 14 | P4-1 for wiring only | Wave 1 (fakes for `PredicateRules`; the last commit wires the real `RulesFacade` after P4-1 merges) | §2, §3 |
-| **P4-3** views module and routes | `modules/views/*`, `persistence/sqlite/views.py`, `routes/views.py`, Blueprint registration, chart fixture, composition | 12 | — | Wave 1 | §4, §7.5 |
+| **P4-2** cohorts module and store | `modules/cohorts/*`, `persistence/sqlite/cohorts.py`, `cohort_schema.py` (migration), composition, import-linter contracts, strict lint scope, `ARCHITECTURE.md` (modules table: `views`; ADR index; `explorer/api/`; URL scope instead of cookie) | 14 | P4-1 for wiring only | Wave 1 (fakes for `PredicateRules`; the last commit wires the real `RulesFacade` after P4-1 merges) | §2, §3 |
+| **P4-3** views module and routes | `modules/views/*`, `persistence/sqlite/views.py`, `api/views.py`, Blueprint registration, chart fixture, composition | 12 | — | Wave 1 | §4, §7.5 |
 | **P4-6** filters: OR/NOT chips | `FilterChips`, `FilterEditor`, compound literal editor, "Edit as text", `labels.ts`, CSS | 6 | P4-1 TS codec | Wave 1 (types from §1.4; rebase on P4-1 before merge) | §1.4, §1.6 |
 | **P4-7** cohorts frontend: pages and editor | `lib/scope.ts`, `lib/backend.ts` errors, `features/cohorts` api/actions/components (except the panel and switcher), `/cohorts`, `/cohorts/new`, `/cohorts/[id]`, `/cohorts/[id]/edit` | 19 | P4-4 for integration | Wave 1 (Zod schemas from §7; unit tests on schema fixtures; integration check after P4-4) | §7, §8 |
-| **P4-4** cohort API, scope, legacy backend deletion | `routes/cohorts.py`, `routes/scope.py`, `/members`, scope on data endpoints, error envelope, delete `saved.py` and legacy routes, `api.py`, pyproject exemptions | 9 | P4-2 | Wave 2 | §7.1–7.4, §7.6, §9 |
+| **P4-4** cohort API, scope, legacy backend deletion | `api/cohorts.py`, `api/scope.py`, `/members`, scope on data endpoints, error envelope, delete `saved.py` and legacy routes, `api.py`, pyproject exemptions | 9 | P4-2 | Wave 2 | §7.1–7.4, §7.6, §9 |
 | **P4-5** compare backend | `distributions` compare use cases and DTO; `vs` on `/distribution` and `/` | 6 | P4-4 (scope) | Wave 2: the module part starts in wave 1; the route commit rebases on P4-4 | §5 |
 | **P4-8** shell sidebar, scope in links, legacy frontend deletion | `@cohort` slot, layout, `CohortPanel`, `CohortSwitcher`, Shell, links carry scope, `lib/api.ts`, `lib/protocol.ts`, `ui.tsx`, `cohort.tsx`, deleted pages, ESLint exemption, redirect | 15 | P4-4, P4-7 | Wave 3 | §8, §9 |
 | **P4-9** views and compare frontend | `features/views`, `/views`, `ViewMenu` on the overview, compare in `ChartCard`/`ChartGrid` and the chart schema | 12 | P4-3, P4-5, P4-8 | Wave 3 | §4.4, §5, §8 |
@@ -653,9 +653,9 @@ No end-to-end suite is added; run one only if the user asks.
   - add a `views` row to the modules table (owns saved views; writes `saved_view`; phase 4);
   - change `cohorts` to "dynamic and snapshot cohorts, versions, set algebra";
   - drop "active cohort" from the `cohorts` row (it is URL state now);
-  - add `explorer/routes/` to the backend layout;
+  - add `explorer/api/` to the backend layout;
   - replace "forwarding the saved-cohort cookie" with "passing the `cohort` scope in the query";
-  - list ADRs 0006–0009.
+  - list ADRs 0008–0011.
 - `docs/EXPLORER_PLAN.md`: done in this design PR.
 
 ## Risks

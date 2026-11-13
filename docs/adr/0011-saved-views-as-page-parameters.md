@@ -1,4 +1,4 @@
-# 0009 Saved views are stored page parameters, owned by a `views` module
+# 0011 Saved views are stored page parameters, owned by a `views` module
 
 Date: 2026-11-13 · Status: accepted
 

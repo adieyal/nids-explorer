@@ -1,4 +1,4 @@
-# 0007 Dynamic and snapshot cohorts, set algebra and versions
+# 0009 Dynamic and snapshot cohorts, set algebra and versions
 
 Date: 2026-11-13 · Status: accepted
 

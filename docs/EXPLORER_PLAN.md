@@ -110,15 +110,15 @@ Concept
 - **Compare:** cohort A vs cohort B shown side by side on every chart, card and transition view.
 - **Saved views:** a named chart or table spec (concept, waves, chart type, split) that can be applied to any cohort.
 
-**Decided (2026-11-13):** the full design is in `docs/design/phase4.md`, with ADRs 0006–0009.
+**Decided (2026-11-13):** the full design is in `docs/design/phase4.md`, with ADRs 0008–0011.
 
-- **AST:** new nodes `Or` and `Not`; grouping is nesting. In URLs, one `f=` value may use `|` (or), `;` (and), `!` (not) and `( )`. Repeated `f=` values are still ANDed, and every existing `f=` text parses unchanged. Predicates are stored as a JSON document (in the shared fixture's shape) so that phase 5–6 nodes are additive (ADR 0006).
-- **Cohort kinds:** dynamic cohorts store `(wave, predicate)`; snapshots store frozen IDs plus their origin. The baseline wave is part of the definition. Today's saved cohorts migrate as snapshots, with a file backup, and the old table is kept as `cohorts_v0` (ADR 0007).
+- **AST:** new nodes `Or` and `Not`; grouping is nesting. In URLs, one `f=` value may use `|` (or), `;` (and), `!` (not) and `( )`. Repeated `f=` values are still ANDed, and every existing `f=` text parses unchanged. Predicates are stored as a JSON document (in the shared fixture's shape) so that phase 5–6 nodes are additive (ADR 0008).
+- **Cohort kinds:** dynamic cohorts store `(wave, predicate)`; snapshots store frozen IDs plus their origin. The baseline wave is part of the definition. Today's saved cohorts migrate as snapshots, with a file backup, and the old table is kept as `cohorts_v0` (ADR 0009).
 - **Set algebra** (union, intersection, difference) always produces a snapshot, because under Kleene logic `A and not B` is not `A \ B`.
 - **Edits and versions:** changing a definition appends a version; renaming does not. URLs reference the current version.
 - **Invalid definitions:** a cohort with an invalid stored definition is listed with its issues. Scoped data answers `409 cohort_invalid`, and the page shows a fix panel, never a 400 or the entire dataset.
-- **Active cohort:** `cohort=` and `vs=` live in the URL. The cookie and `/session` are removed (ADR 0008).
-- **Saved views** are stored page parameters (`c=`, `wave=`), owned by a new `views` module (ADR 0009).
+- **Active cohort:** `cohort=` and `vs=` live in the URL. The cookie and `/session` are removed (ADR 0010).
+- **Saved views** are stored page parameters (`c=`, `wave=`), owned by a new `views` module (ADR 0011).
 - **Compare** adds a `compare` block with side B on a shared axis taken over A ∪ B. Phase 3's transition endpoints accept the same envelope.
 - **Members:** a paginated, compact `/members` endpoint replaces resending the whole cohort per page.
 - **Household cohorts** move to phase 6. The schema reserves `entity`.

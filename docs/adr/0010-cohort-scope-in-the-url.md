@@ -1,4 +1,4 @@
-# 0008 The active cohort and comparison live in the URL, not a cookie
+# 0010 The active cohort and comparison live in the URL, not a cookie
 
 Date: 2026-11-13 · Status: accepted · Amends ADR 0003 (cookie forwarding)
 
