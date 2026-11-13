@@ -4,7 +4,7 @@ import io
 import unittest
 
 from explorer.app import create_app
-from explorer.data import Dataset, Filters, Gender, Employment, Outcome, Module, Sort
+from explorer.data import Dataset, Filters, Gender, Employment, Outcome, Module
 
 class ExplorerTests(unittest.TestCase):
     def test_person_timeline_retains_identity_and_all_waves(self) -> None:

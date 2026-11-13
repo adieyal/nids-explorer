@@ -11,6 +11,10 @@ class ConceptsFacade:
         self._concepts = concepts
         self._catalogue = catalogue
 
+    @classmethod
+    def from_ports(cls, *, concepts: ConceptRepository, catalogue: VariableCatalogue) -> ConceptsFacade:
+        return cls(concepts, catalogue)
+
     def list_concepts(self) -> tuple[Concept, ...]:
         return self._concepts.all()
 
@@ -19,7 +23,3 @@ class ConceptsFacade:
 
     def validate(self) -> ValidationReport:
         return validate_concepts(self._concepts, self._catalogue)
-
-
-def from_ports(*, concepts: ConceptRepository, catalogue: VariableCatalogue) -> ConceptsFacade:
-    return ConceptsFacade(concepts, catalogue)

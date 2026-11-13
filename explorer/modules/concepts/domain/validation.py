@@ -1,4 +1,5 @@
 """Checks concept definitions against the survey's variable dictionary."""
+
 from __future__ import annotations
 
 from collections.abc import Iterable
@@ -48,8 +49,10 @@ def _concept_issues(concept: Concept, dictionary: dict[tuple[int, str, str], Sou
             bound.add(wave)
         for code, state in sorted(binding.codes.items()):
             if state not in states:
-                error(None, f'code {code} in the binding for waves {list(binding.waves)} '
-                            f'maps to undefined state {state!r}')
+                error(
+                    None,
+                    f'code {code} in the binding for waves {list(binding.waves)} maps to undefined state {state!r}',
+                )
         for wave in binding.waves:
             for source in binding.sources:
                 variable = dictionary.get((wave, source.module, source.column))
@@ -60,11 +63,20 @@ def _concept_issues(concept: Concept, dictionary: dict[tuple[int, str, str], Sou
                     continue
                 for code in sorted(variable.codes):
                     if code not in binding.missing and code not in binding.codes and code not in binding.dropped:
-                        error(wave, f'{source.module}.{source.column} code {code} ({variable.codes[code]!r}) '
-                                    'is neither missing, mapped nor dropped')
+                        error(
+                            wave,
+                            f'{source.module}.{source.column} code {code} ({variable.codes[code]!r}) '
+                            'is neither missing, mapped nor dropped',
+                        )
     columns = {(source.module, source.column) for binding in concept.bindings for source in binding.sources}
     for wave, module, column in sorted(dictionary):
         if (module, column) in columns and wave not in bound:
-            issues.append(Issue(Severity.WARNING, concept.key, wave,
-                                f'{module}.{column} exists in wave {wave}, which the concept does not bind'))
+            issues.append(
+                Issue(
+                    Severity.WARNING,
+                    concept.key,
+                    wave,
+                    f'{module}.{column} exists in wave {wave}, which the concept does not bind',
+                )
+            )
     return issues

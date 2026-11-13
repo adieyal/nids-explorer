@@ -12,6 +12,9 @@ dependencies = [
 [dependency-groups]
 dev = [
     "import-linter>=2.16",
+    "mypy>=2.4.1",
+    "pre-commit>=4.7.0",
+    "ruff>=0.17.5",
 ]
 
 [tool.importlinter]
@@ -40,3 +43,87 @@ protected_modules = [
     "explorer.modules.concepts.facade",
 ]
 allowed_importers = ["explorer.modules.concepts"]
+
+[[tool.importlinter.contracts]]
+name = "modules keep facade above application above domain"
+type = "layers"
+containers = ["explorer.modules.*"]
+layers = ["facade", "application", "domain"]
+
+[[tool.importlinter.contracts]]
+name = "modules do not import legacy code"
+type = "forbidden"
+source_modules = ["explorer.modules"]
+forbidden_modules = [
+    "explorer.app",
+    "explorer.api",
+    "explorer.data",
+    "explorer.cohorts",
+    "explorer.domains",
+    "explorer.family",
+    "explorer.saved",
+    "explorer.protocol",
+    "explorer.layout",
+]
+
+# Ruff. New-architecture code gets the strict rule set and `ruff format`.
+# Legacy code is linted with F and E9 only and is not reformatted: it migrates
+# into explorer/modules over time, so each legacy entry below is deleted when
+# its file moves. New code gets no exemptions.
+[tool.ruff]
+target-version = "py312"
+line-length = 120
+
+[tool.ruff.format]
+quote-style = "single"
+# Legacy files are not reformatted (see the comment above).
+exclude = [
+    "explorer/{__main__,app,api,data,cohorts,domains,family,saved,protocol,layout}.py",
+    "scripts/{audit_payloads,benchmark_explorer,build_dataset,download_batch,export_refine,make_proposal,validate_dataset,verify_downloads}.py",
+    "tests/test_{api,cohorts,domains,explorer,family,household_history,layout,performance,protocol,saved_trajectories}.py",
+]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
+
+[tool.ruff.lint.isort]
+force-sort-within-sections = true
+
+# Legacy exemptions: everything except F and E9 is ignored for the same files
+# that are excluded from `ruff format` above. Keep the three lists identical.
+[tool.ruff.lint.per-file-ignores]
+"explorer/{__main__,app,api,data,cohorts,domains,family,saved,protocol,layout}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
+"scripts/{audit_payloads,benchmark_explorer,build_dataset,download_batch,export_refine,make_proposal,validate_dataset,verify_downloads}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
+"tests/test_{api,cohorts,domains,explorer,family,household_history,layout,performance,protocol,saved_trajectories}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
+
+[tool.mypy]
+python_version = "3.12"
+files = ["explorer"]
+warn_unused_configs = true
+warn_redundant_casts = true
+
+# Strict for new-architecture code. mypy accepts `strict = true` only globally,
+# so this override spells out the flags that `strict` enables (the global-only
+# one, warn_redundant_casts, is set above).
+[[tool.mypy.overrides]]
+module = ["explorer.modules.*", "explorer.persistence.*", "explorer.composition"]
+warn_unused_ignores = true
+disallow_any_generics = true
+disallow_subclassing_any = true
+disallow_untyped_calls = true
+disallow_untyped_defs = true
+disallow_incomplete_defs = true
+check_untyped_defs = true
+disallow_untyped_decorators = true
+warn_return_any = true
+no_implicit_reexport = true
+strict_equality = true
+extra_checks = true
+
+# Legacy exemptions: these modules fail mypy in default mode. They migrate into
+# explorer/modules over time; delete each entry when its module moves or is fixed.
+# Error counts when added: app 18 (Flask redirect/url_for typing, Optional saved
+# cohort), data 14, family 3. All other legacy modules pass in default mode.
+[[tool.mypy.overrides]]
+module = ["explorer.app", "explorer.data", "explorer.family"]
+ignore_errors = true

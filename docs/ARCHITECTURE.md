@@ -29,7 +29,7 @@ explorer/
   modules/<capability>/
     domain/          vocabulary, invariants, pure calculations, plans
     application/     use cases, ports.py, dtos.py, errors.py
-    facade.py        stable entrypoint; from_ports(...) builds use cases
+    facade.py        stable entrypoint; a facade class with a from_ports(...) classmethod builds use cases
     __init__.py      exports only what outside callers import
   persistence/
     duckdb/          read-only survey adapters (one subpackage per module)
@@ -100,6 +100,26 @@ A passing lint is not proof of compliance; reviews still read the code.
 - Application: use cases with fake ports.
 - Adapters: against the real read-only `nids.duckdb` and a temporary sqlite store, proving mapping and plan semantics.
 - API: response shape and error mapping for changed endpoints.
+
+## Linting
+
+Tools run together through pre-commit (all hooks are local and use the locked tool versions):
+
+| Tool | Enforces |
+|---|---|
+| `ruff check`, `ruff format --check` | New code (`explorer/modules/`, `explorer/persistence/`, `explorer/composition.py`, `scripts/lint_architecture.py`, `tests/test_concepts_*.py`, `tests/test_lint_architecture.py`): rules E, F, W, I, UP, B, ANN, PGH, RUF and formatting. Legacy code: F and E9 only, not reformatted |
+| `mypy` | `strict` flags for `explorer.modules.*`, `explorer.persistence.*`, `explorer.composition`; default mode for legacy |
+| `lint-imports` | The import contracts above, plus `facade` above `application` above `domain` inside every module, and no module importing legacy code (`explorer.app`, `api`, `data`, `cohorts`, `domains`, `family`, `saved`, `protocol`, `layout`) |
+| `scripts/lint_architecture.py` | Over `explorer/modules/*`: module root holds only `__init__.py`, `facade.py`, `domain/`, `application/`; dataclasses in `domain/` and `application/dtos.py` are `frozen=True`; `facade.py` has a class with a `from_ports` classmethod; no `typing.Any`, `cast` or `# type: ignore` |
+| `eslint` (frontend) | The import boundaries above, `lib/` importing nothing from `features/`, `app/` or `components/`, and no `"use client"` in `app/**/page.tsx` or `layout.tsx` |
+| `tsc --noEmit` (frontend) | Types |
+
+Exemptions policy: every legacy exemption is listed and commented where it lives (`pyproject.toml` for ruff and mypy, `frontend/eslint.config.mjs` for routes and components). They only shrink: delete an entry when its file moves into a module or is fixed, and never add one for new code. New code gets none.
+
+```sh
+uv run pre-commit run --all-files   # run every check
+uv run pre-commit install           # run the checks on each commit
+```
 
 ## Frontend
 

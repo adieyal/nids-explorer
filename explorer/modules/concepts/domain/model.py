@@ -1,4 +1,5 @@
 """Concept vocabulary: a named variable with one meaning across waves, bound per wave to survey sources."""
+
 from __future__ import annotations
 
 from collections.abc import Mapping
@@ -34,6 +35,7 @@ class State:
 @dataclass(frozen=True)
 class Source:
     """One survey column; values are compared only with others from the same `group`."""
+
     module: str
     column: str
     group: str
@@ -42,6 +44,7 @@ class Source:
 @dataclass(frozen=True)
 class Binding:
     """How a concept is read in `waves`: the first source holding a record wins."""
+
     waves: tuple[int, ...]
     sources: tuple[Source, ...]
     missing: frozenset[int]
@@ -66,6 +69,7 @@ class Concept:
 @dataclass(frozen=True)
 class SourceVariable:
     """A column as the survey's variable dictionary describes it in one wave."""
+
     wave: int
     module: str
     column: str

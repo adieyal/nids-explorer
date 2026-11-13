@@ -1,4 +1,5 @@
 """Concept adapters: the read-only variable dictionary and the TOML definition loader."""
+
 import json
 import unittest
 
@@ -20,11 +21,17 @@ class VariableCatalogueTests(unittest.TestCase):
 
     def test_returns_every_wave_of_requested_columns_with_integer_codes(self) -> None:
         variables = self.catalogue.variables({('adult', 'a_marstt'), ('individual_derived', 'best_marstt')})
-        self.assertEqual([(item.wave, item.module, item.column) for item in variables],
-                         [(1, 'adult', 'a_marstt'), (2, 'adult', 'a_marstt'), (3, 'adult', 'a_marstt'),
-                          (4, 'individual_derived', 'best_marstt')])
-        labels = self.connection.execute('''SELECT value_labels FROM variable_dictionary
-            WHERE wave=4 AND module='individual_derived' AND variable='best_marstt' ''').fetchone()[0]
+        self.assertEqual(
+            [(item.wave, item.module, item.column) for item in variables],
+            [
+                (1, 'adult', 'a_marstt'),
+                (2, 'adult', 'a_marstt'),
+                (3, 'adult', 'a_marstt'),
+                (4, 'individual_derived', 'best_marstt'),
+            ],
+        )
+        labels = self.connection.execute("""SELECT value_labels FROM variable_dictionary
+            WHERE wave=4 AND module='individual_derived' AND variable='best_marstt' """).fetchone()[0]
         self.assertEqual(variables[3].codes, {int(code): label for code, label in json.loads(labels).items()})
         self.assertEqual(variables[3].codes[4], 'Divorced or Seperated')
 
@@ -33,18 +40,36 @@ class VariableCatalogueTests(unittest.TestCase):
         self.assertEqual(self.catalogue.variables(set()), ())
 
 
-MINIMAL = {'concept': [{
-    'key': 'household_income', 'title': 'Monthly household income', 'entity': 'household', 'kind': 'money',
-    'binding': [{'waves': [1], 'sources': [{'module': 'household_derived', 'column': 'hhincome',
-                                            'group': 'household_derived'}], 'missing': [-9], 'min': 0}],
-}]}
+MINIMAL = {
+    'concept': [
+        {
+            'key': 'household_income',
+            'title': 'Monthly household income',
+            'entity': 'household',
+            'kind': 'money',
+            'binding': [
+                {
+                    'waves': [1],
+                    'sources': [{'module': 'household_derived', 'column': 'hhincome', 'group': 'household_derived'}],
+                    'missing': [-9],
+                    'min': 0,
+                }
+            ],
+        }
+    ]
+}
 
 
 def with_changes(concept: dict[str, object] | None = None, binding: dict[str, object] | None = None) -> dict:
     """MINIMAL with keys replaced; a None value removes the key."""
     entry = {key: value for key, value in {**MINIMAL['concept'][0], **(concept or {})}.items() if value is not None}
-    entry['binding'] = [{key: value for key, value in {**MINIMAL['concept'][0]['binding'][0], **(binding or {})}.items()
-                         if value is not None}]
+    entry['binding'] = [
+        {
+            key: value
+            for key, value in {**MINIMAL['concept'][0]['binding'][0], **(binding or {})}.items()
+            if value is not None
+        }
+    ]
     return {'concept': [entry]}
 
 
@@ -56,8 +81,10 @@ class TomlLoaderTests(unittest.TestCase):
         self.assertIsNone(concept.bindings[0].maximum)
 
     def test_category_codes_are_integer_keyed(self) -> None:
-        document = with_changes({'kind': 'category', 'states': [{'key': 'yes', 'label': 'Yes'}]},
-                                {'codes': {'1': 'yes'}, 'dropped': {'-2': 'Not asked'}, 'min': None})
+        document = with_changes(
+            {'kind': 'category', 'states': [{'key': 'yes', 'label': 'Yes'}]},
+            {'codes': {'1': 'yes'}, 'dropped': {'-2': 'Not asked'}, 'min': None},
+        )
         binding = parse_concepts(document)[0].bindings[0]
         self.assertEqual((dict(binding.codes), dict(binding.dropped)), ({1: 'yes'}, {-2: 'Not asked'}))
 

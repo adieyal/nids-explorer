@@ -7,7 +7,7 @@ from .data import (Dataset, Employment, Field, Filters, Gender, HouseholdWave, M
                    Observation, Outcome, Person, Sort, Summary, Transition, Variable,
                    MODULE_LABELS, PERSON_MODULES, HOUSEHOLD_MODULES, Relationship)
 from .domains import Domain, DOMAINS, Indicator, IndicatorCard, NumericContext, CategoryBar
-from .family import FamilyGraph, FamilyLink, FamilyNode, LinkKind, Reading
+from .family import FamilyGraph, FamilyNode, LinkKind, Reading
 from .layout import FamilyLayout, family_layout
 
 
