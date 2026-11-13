@@ -1,7 +1,8 @@
 import type { Concept } from "@/features/concepts";
 import { MISSING_REASON_LABELS, missingReasonSchema } from "@/lib/api";
 import { formatDecimal } from "@/ui/format";
-import type { Filter } from "./syntax";
+import { predicateLabel } from "./compound";
+import type { Filter, Predicate } from "./syntax";
 
 // What the filter controls need from a catalogue concept.
 export type FilterConcept = Pick<
@@ -73,4 +74,16 @@ export function filterLabel(
       break;
   }
   return filter.at === "view" ? text : `${text} · wave ${filter.at}`;
+}
+
+// A chip's whole expression as it reads, e.g. "not Marital status: Married
+// (people with no record are excluded) or Age < 18": "not", "or", "and" and
+// parentheses in words around each condition's label.
+export function expressionLabel(
+  predicate: Predicate,
+  lookup: (key: string) => FilterConcept | undefined,
+): string {
+  return predicateLabel(predicate, (condition) =>
+    filterLabel(condition, lookup(condition.concept)),
+  );
 }
