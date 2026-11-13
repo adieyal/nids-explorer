@@ -263,7 +263,7 @@ def _origin(rules: PredicateRules, origin: StoredOrigin | None) -> Origin | None
         case None:
             return None
         case StoredFromDefinition(wave, predicate, source):
-            return FromDefinition(_read(rules, wave, predicate), source)
+            return FromDefinition(wave, _read(rules, wave, predicate), source)
         case StoredFromSetOperation(operation, operands):
             return FromSetOperation(operation, operands)
 

@@ -4,7 +4,7 @@ from __future__ import annotations
 import csv
 import hashlib
 import gzip
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, astuple, dataclass, fields as dataclass_fields
 import io
 import re
 from pathlib import Path
@@ -15,23 +15,36 @@ from functools import lru_cache
 from flask import Flask, Response, abort, request, url_for, g
 from werkzeug.exceptions import BadRequest, HTTPException
 
-from .data import Dataset, Filters, Module, Sort, LookupKind, PERSON_MODULES, HOUSEHOLD_MODULES
+from .data import Dataset, Filters, Module, Person, Sort, LookupKind, PERSON_MODULES, HOUSEHOLD_MODULES
 from .modules.domains import DomainConflict, DomainNotFound, InvalidDomain
 from .cohorts import EmploymentState, STATE_LABELS, baseline_description, cohort_history, trajectories, CohortHistory
-from .saved import CohortStore, SavedCohort, SavedSummary, STORE_PATH
 from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, StoryData, HouseholdData,
                        CohortData, VariablesData, SavedCohortsData, TrajectoryValues, FamilyTableBuilder,
                        PredicateData, WireIndicatorCard, CohortSummary, FamilySnapshot, RESIDENCY_VIEWS, concept_detail, domain_indicators, field_values, indicator_metadata, indicator_values,
                        story_snapshots, variable_id)
 from .layout import household_layout
-from .api import trajectories_blueprint, view_routes
-from .composition import build_concepts, build_distributions, build_domains, build_households, build_rules, build_trajectories, build_views, check_concepts, connect
+from .api import COHORT, cohort_routes, ref_json, scope, scope_errors, trajectories_blueprint, view_routes
+from .composition import STORE_PATH, build_cohorts, build_concepts, build_distributions, build_domains, build_households, build_rules, build_trajectories, build_views, check_concepts, connect
+from .modules.cohorts import CohortConflict, CohortKind, Definition, InvalidCohortRequest, ResolvedCohort
 from .modules.concepts import ConceptNotFound, Entity, Kind, Provenance
 from .modules.distributions import Category, Crosstab, Distribution
 from .modules.rules import And, FilterSyntaxError, InRange, Issue, RulesFacade
 from .modules.trajectories import Cohort, Observation, PersonNotFound, TimelineRow
 
 PAGE_SIZE = 40
+MEMBER_COLUMNS = [field.name for field in dataclass_fields(Person)]
+METADATA_ENDPOINTS = ('metadata_manifest','metadata_versioned')
+
+@dataclass(frozen=True)
+class SavedSummary:
+    """A snapshot cohort in the legacy session shape that the shell's cohort selector reads, until P4-8 deletes it with
+    `/session` and the cookie. `baseline` holds only the wave, since a cohort's rule is no longer legacy filters, and
+    `created` is the cohort's last update (a snapshot's members never change)."""
+    identifier: str
+    name: str
+    baseline: Filters
+    count: int
+    created: str
 
 class FilterError(BadRequest):
     """Filters that cannot be parsed or fail validation; the response lists each issue."""
@@ -91,7 +104,6 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     """`warm` does the lazy per-process work now (about 1.5 s) so the first request after a restart is not the slow one."""
     app = Flask(__name__)
     app.config['MAX_CONTENT_LENGTH'] = 16_384
-    store = CohortStore(store_path)
     # Retain DuckDB's database/catalog cache between requests. Each request still
     # opens its own connection, with its own temporary saved-cohort table.
     database = Dataset()
@@ -100,11 +112,14 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     finalize(app,survey.close)
     concepts = build_concepts(survey)
     check_concepts(concepts)
+    rules = build_rules(survey,concepts)
+    cohorts = build_cohorts(rules,store_path)  # migrates the user store once, at startup, before other stores open it
     distributions = build_distributions(survey,concepts)
     domains = build_domains(concepts,distributions,store_path)
-    rules = build_rules(survey,concepts)
     households = build_households(survey)
     app.register_blueprint(view_routes(build_views(concepts,store_path)))
+    app.register_blueprint(cohort_routes(cohorts,rules))
+    app.register_blueprint(scope_errors())
     trajectory_facade = build_trajectories(survey,concepts)  # not `trajectories`: the legacy function of that name is used below
     catalog=MetadataCatalog(database,concepts,domains)
     catalog_json=app.json.dumps(catalog.data,separators=(',', ':'),sort_keys=True)
@@ -112,21 +127,43 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     metadata_json='{"version":'+app.json.dumps(metadata_version)+','+catalog_json[1:]
     metadata_gzip=gzip.compress(metadata_json.encode(),mtime=0)
 
-    @app.before_request
-    def resolve_cohort() -> None:
-        if request.endpoint in ('metadata_manifest','metadata_versioned'):
-            return
-        identifier=request.args.get('cohort_id',request.cookies.get('nids_cohort',''))
-        g.active_cohort=store.get(identifier) if identifier else None
-        if 'cohort_id' in request.args and identifier and g.active_cohort is None:
-            abort(404,description='Saved cohort not found.')
+    def saved_summaries() -> tuple[SavedSummary, ...]:
+        """The snapshot cohorts in the legacy session shape, most recently updated first. Dynamic cohorts are left out:
+        the legacy selector calls every cohort a fixed set of people, and they are reached by `cohort=` instead."""
+        return tuple(SavedSummary(summary.ref.id,summary.ref.name,Filters(wave=summary.wave),summary.count,summary.updated)
+                     for summary in cohorts.list() if summary.ref.kind is CohortKind.SNAPSHOT)
 
-    def active_cohort() -> SavedCohort | None:
-        return g.get('active_cohort')
+    def legacy_cohort_id() -> str:
+        """The snapshot that the legacy `cohort_id` parameter or `nids_cohort` cookie names (P4-8 deletes both)."""
+        return request.args.get('cohort_id',request.cookies.get('nids_cohort',''))
+
+    def legacy_cohort() -> ResolvedCohort | None:
+        """A cookie naming no snapshot names no cohort, as before; an unknown `cohort_id` is a 404."""
+        identifier=legacy_cohort_id()
+        if identifier and any(saved.identifier==identifier for saved in saved_summaries()):
+            return cohorts.resolve(identifier)
+        if identifier and 'cohort_id' in request.args:
+            abort(404,description='Saved cohort not found.')
+        return None
+
+    def active_cohort() -> ResolvedCohort | None:
+        """The request's cohort: `cohort=<id>` through `scope` (404 or 409, never the entire dataset), else the legacy
+        cookie or `cohort_id` while the frontend still sends them."""
+        if 'active_cohort' not in g:
+            g.active_cohort=scope(request,cohorts).a if COHORT in request.args else legacy_cohort()
+        return g.active_cohort
+
+    def members_of(active: ResolvedCohort | None) -> tuple[int, ...] | None:
+        return tuple(sorted(active.members)) if active else None
+
+    @app.before_request
+    def check_legacy_cohort() -> None:
+        if request.endpoint not in METADATA_ENDPOINTS and 'cohort_id' in request.args and COHORT not in request.args:
+            active_cohort()
 
     def dataset(chosen: Selection | None = None) -> Dataset:
-        saved=active_cohort()
-        return Dataset(scope_ids=saved.members if saved else None,cohort_name=saved.summary.name if saved else None,
+        active=active_cohort()
+        return Dataset(scope_ids=members_of(active),cohort_name=active.ref.name if active else None,
                        selected=matching(chosen) if chosen else None)
 
     def select(current: Filters, extra: Iterable[str]) -> Selection:
@@ -150,38 +187,36 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     def matching(chosen: Selection) -> tuple[int, ...] | None:
         return rules.matching_people(chosen.predicate,chosen.filters.wave) if chosen.predicate else None
 
-    def baseline_selection() -> Selection:
-        """The cohort baseline: the active saved cohort's definition, else the request's filters."""
-        saved=active_cohort()
-        if saved is None:
-            return requested(filters())
-        baseline=saved.summary.baseline
-        legacy=baseline.predicate_filters()
-        return select(baseline,(text for text in saved.filters if text not in legacy))
+    def followed() -> tuple[Selection, ResolvedCohort | None]:
+        """The baseline that `/cohort` and the trajectory routes follow: the active cohort at its own wave, narrowed by
+        the request's filters there, else the people the filters select in the request's wave."""
+        active=active_cohort()
+        current=filters()
+        return requested(current if active is None else current.at_wave(active.wave)),active
 
     def session_revision(summaries: tuple[SavedSummary, ...]) -> str:
         content=app.json.dumps(summaries,separators=(',', ':'),sort_keys=True)
         return hashlib.sha256(content.encode()).hexdigest()
 
     def render_page(page: str, wire: PageData) -> Response:
-        saved=active_cohort()
+        active=active_cohort()
         return app.json.response(page=page,data=wire,
-            metadata_version=metadata_version,active_cohort_id=saved.summary.identifier if saved else None,
-            session_revision=session_revision(store.summaries()))
+            metadata_version=metadata_version,active_cohort_id=active.ref.id if active else None,
+            session_revision=session_revision(saved_summaries()))
 
     def redirect_page(target: str) -> Response:
         return app.json.response(redirect=target)
 
     @app.after_request
     def remember_cohort(response: Response) -> Response:
-        if request.endpoint in ('metadata_manifest','metadata_versioned') and response.status_code<400:
+        if request.endpoint in METADATA_ENDPOINTS and response.status_code<400:
             return response
         response.vary.add('Accept')
         if response.is_json:
             response.headers['Cache-Control']='no-store'
-        if 'cohort_id' in request.args and response.status_code<400:
-            if active_cohort():
-                response.set_cookie('nids_cohort',active_cohort().summary.identifier,httponly=True,samesite='Lax',max_age=30*86400)
+        if 'cohort_id' in request.args and COHORT not in request.args and response.status_code<400:
+            if request.args['cohort_id']:
+                response.set_cookie('nids_cohort',request.args['cohort_id'],httponly=True,samesite='Lax',max_age=30*86400)
             else:
                 response.delete_cookie('nids_cohort')
         return response
@@ -207,10 +242,10 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
 
     @app.get('/session')
     def session() -> Response:
-        saved=active_cohort()
-        summaries=store.summaries()
-        return app.json.response(active_cohort=saved.summary if saved else None,saved_cohorts=summaries,
-            revision=session_revision(summaries))
+        summaries=saved_summaries()
+        identifier=legacy_cohort_id()
+        return app.json.response(active_cohort=next((saved for saved in summaries if saved.identifier==identifier),None),
+            saved_cohorts=summaries,revision=session_revision(summaries))
 
     def filters() -> Filters:
         try:
@@ -292,22 +327,27 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
 
     @app.post('/saved-cohorts')
     def save_cohort() -> Response:
+        """Saves the selection as a snapshot cohort. Saving inside an active cohort is refused rather than done without it:
+        the cohorts store keeps the people a rule selects, and a selection within a cohort is a set intersection."""
+        if active_cohort() is not None:
+            abort(400,description='Clear the active cohort before saving a selection as a new cohort.')
         try:
             baseline=Filters.parse(request.form)
-            chosen=select(baseline,request.form.getlist('f'))
-            with dataset(chosen) as data:
-                members=tuple(person.pid for person in data.people(baseline.wave,limit=None))
-            saved=store.save(request.form.get('name',''),baseline.wave,chosen.texts,members)
-        except ValueError as error:
+        except (ValueError,TypeError) as error:
             abort(400,description=str(error))
-        response=redirect_page(url_for('cohort',cohort_id=saved.summary.identifier))
-        response.set_cookie('nids_cohort',saved.summary.identifier,httponly=True,samesite='Lax',max_age=30*86400)
+        chosen=select(baseline,request.form.getlist('f'))
+        try:
+            saved=cohorts.create(request.form.get('name',''),CohortKind.SNAPSHOT,Definition(baseline.wave,chosen.predicate))
+        except (InvalidCohortRequest,CohortConflict) as error:
+            abort(400,description=error.message)
+        response=redirect_page(url_for('cohort',cohort_id=saved.ref.id))
+        response.set_cookie('nids_cohort',saved.ref.id,httponly=True,samesite='Lax',max_age=30*86400)
         return response
 
     @app.post('/saved-cohorts/activate')
     def activate_cohort() -> Response:
         identifier=request.form.get('cohort_id','')
-        if identifier and store.get(identifier) is None:
+        if identifier and not any(saved.identifier==identifier for saved in saved_summaries()):
             abort(404,description='Saved cohort not found.')
         target=request.form.get('return_to','/')
         if not target.startswith('/') or target.startswith('//') or '\\' in target:
@@ -332,12 +372,12 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
             return render_page('overview',OverviewData(current,sort,summary,people,page,pages,chosen.data))
 
     def population(chosen: Selection) -> frozenset[int] | None:
-        """The people the filters select, within the active saved cohort; None means everyone."""
+        """The people the filters select, within the active cohort; None means everyone."""
         selected=matching(chosen)
-        saved=active_cohort()
-        if saved is None:
+        active=active_cohort()
+        if active is None:
             return None if selected is None else frozenset(selected)
-        return frozenset(saved.members) if selected is None else frozenset(saved.members)&frozenset(selected)
+        return active.members if selected is None else active.members&frozenset(selected)
 
     @app.get('/distribution')
     def distribution() -> Response:
@@ -354,6 +394,31 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
             return app.json.response(distribution_json(distributions.distribution(key,current.wave,persons,chosen.predicate),rules))
         except ConceptNotFound as error:
             abort(400,description=f'No concept is called {error.args[0]!r}.')
+
+    @app.get('/members')
+    def members() -> Response:
+        """One page of the people in scope (docs/design/phase4.md §7.3), as positional rows. It reads `cohort=` only:
+        the legacy cookie never scopes this endpoint. Rows come from the legacy listing until a `people` module exists."""
+        active=scope(request,cohorts).a
+        if 'wave' not in request.args and active is None:
+            abort(400,description='Choose a wave, or a cohort whose wave is used.')
+        current=filters() if 'wave' in request.args else filters().at_wave(active.wave)
+        chosen=requested(current)
+        size_text=request.args.get('size','50')
+        if not size_text.isascii() or not size_text.isdecimal() or int(size_text)>200:
+            abort(400,description='size must be a whole number from 0 to 200.')
+        size=int(size_text)
+        requested_page=positive_parameter('page')
+        sort=selected_sort()
+        with Dataset(scope_ids=members_of(active),selected=matching(chosen)) as data:
+            total=data.summary(current.wave).total
+            pages=-(-total//size) if size else 0
+            page=min(requested_page,max(pages,1))
+            people=data.people(current.wave,size,(page-1)*size,sort) if size else []
+        without_record=len(active.members-frozenset(rules.matching_people(None,current.wave))) if active else 0
+        return app.json.response(cohort=ref_json(active.ref) if active else None,wave=current.wave,total=total,
+            without_record=without_record,page=page,pages=pages,size=size,columns=MEMBER_COLUMNS,
+            rows=[list(astuple(person)) for person in people])
 
     @app.get('/lookup')
     def lookup() -> Response:
@@ -458,42 +523,45 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         return app.json.response(error=dict(status=409,message=str(error))),409
 
     @lru_cache(maxsize=4)
-    def saved_history(wave: int, texts: tuple[str, ...], members: tuple[int,...] | None) -> CohortHistory:
-        # Survey data and saved PID snapshots stay immutable while the app runs. A saved cohort follows its
-        # members; otherwise the baseline is the people the canonical filters `texts` select in `wave`.
-        predicate=rules.parse_filters(texts) if members is None else None
+    def saved_history(wave: int, texts: tuple[str, ...], members: frozenset[int] | None) -> CohortHistory:
+        # Survey data and cohort members stay immutable while the app runs. The baseline is the people the canonical
+        # filters `texts` select in `wave`, within a cohort's `members` if given.
+        # `cohort_history` follows every one of `scope_ids`, so the filters narrow the members first.
+        predicate=rules.parse_filters(texts)
         selected=rules.matching_people(predicate,wave) if predicate else None
-        with Dataset(scope_ids=members,selected=selected) as data:
+        if members is None:
+            dataset=Dataset(selected=selected)
+        else:
+            dataset=Dataset(scope_ids=tuple(sorted(members if selected is None else members&frozenset(selected))))
+        with dataset as data:
             return cohort_history(data,wave)
 
     @app.get('/cohort')
     def cohort() -> Response:
-        chosen = baseline_selection()
+        chosen,active = followed()
         baseline = chosen.filters
         follow_wave = positive_parameter('follow_wave',4)
         if follow_wave not in range(1,5):
             abort(400,description='Choose an observation wave from 1 to 4.')
         state = follow_state()
         with dataset() as data:
-            saved = active_cohort()
-            history = saved_history(baseline.wave,chosen.texts,saved.members if saved else None)
+            history = saved_history(baseline.wave,chosen.texts,active.members if active else None)
             records = history.people(follow_wave,state)
             pages = max(1,(len(records)+PAGE_SIZE-1)//PAGE_SIZE)
             page = min(positive_parameter('page'),pages)
             page_records=records[(page-1)*PAGE_SIZE:page*PAGE_SIZE]
             trajectory_values=trajectories(history)
             wire=CohortData(baseline,CohortSummary(history.baseline_wave,history.size,history.snapshots),follow_wave,state,
-                baseline_description(baseline,data.outcome_labels(baseline.wave),chosen.extra),page_records,len(records),page,pages,
+                baseline_description(baseline,data.outcome_labels(baseline.wave),((f'In cohort {active.ref.name}',) if active else ())+chosen.extra),page_records,len(records),page,pages,
                 TrajectoryValues(trajectory_values.waves,tuple((person.pid,tuple(catalog.data.states.index(value) for value in person.states)) for person in trajectory_values.people)),
                 chosen.data)
             return render_page('cohort',wire)
 
     @app.get('/cohort.csv')
     def cohort_export() -> Response:
-        chosen = baseline_selection()
+        chosen,active = followed()
         baseline = chosen.filters
-        saved = active_cohort()
-        history = saved_history(baseline.wave,chosen.texts,saved.members if saved else None)
+        history = saved_history(baseline.wave,chosen.texts,active.members if active else None)
         def rows() -> Iterator[str]:
             yield '\ufeff'
             stream = io.StringIO()
@@ -511,14 +579,9 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         return response
 
     def trajectory_cohort() -> tuple[Cohort, PredicateData]:
-        """The trajectory cohort of the request, as `/cohort` reads it: the active saved cohort's members, else the people
-        the filters select in the baseline wave."""
-        chosen=baseline_selection()
-        saved=active_cohort()
-        if saved:
-            return Cohort(chosen.filters.wave,frozenset(saved.members)),chosen.data
-        selected=matching(chosen)
-        return Cohort(chosen.filters.wave,None if selected is None else frozenset(selected)),chosen.data
+        """The trajectory cohort of the request, as `/cohort` reads it (`followed`)."""
+        chosen,_=followed()
+        return Cohort(chosen.filters.wave,population(chosen)),chosen.data
 
     app.register_blueprint(trajectories_blueprint(trajectory_facade,trajectory_cohort))
 
@@ -553,9 +616,9 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
             if cell not in {row.concept for row in found.rows}:
                 abort(400,description=f'{cell!r} is not a row of this timeline.')
         if cell in shown:
-            saved=active_cohort()
+            active=active_cohort()
             card=domains.card(cell,wave,pid=pid,hhid=found.waves[wave-1].hhid,
-                persons=frozenset(saved.members) if saved else None,cohort_name=saved.summary.name if saved else None)
+                persons=active.members if active else None,cohort_name=active.ref.name if active else None)
             detail={'card':WireIndicatorCard(card.concept,catalog.by_field[(wave,card.source.module.value,card.source.column)] if card.source else None,
                 card.value,card.raw,card.available,card.population,card.total,card.excluded,card.numeric,card.categories,
                 card.same_percent,card.median_display,card.explanation),'indicator':indicator_metadata(concepts.get_concept(cell))}
@@ -630,9 +693,9 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
                     context_hhid = roster_hhid
                 elif len(household_memberships)==1:
                     context_hhid = household_memberships[0][1]
-            saved=active_cohort()
+            active=active_cohort()
             cards=domains.cards(selected_domain.id,current.wave,pid=pid,hhid=context_hhid,
-                persons=frozenset(saved.members) if saved else None,cohort_name=saved.summary.name if saved else None)
+                persons=active.members if active else None,cohort_name=active.ref.name if active else None)
             wire=PersonData(current,pid,history,household_memberships,selected,search,roster_hhid,exists,
                 field_values(fields),selected_domain.id,context_hhid,context_source,indicator_values(selected_domain.id,cards,current.wave,catalog),navigation,
                 domains.list_domains(),domain_indicators(selected_domain,concepts))
@@ -710,9 +773,9 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         with dataset() as data:
             known_household(data,wave,hhid)
         domain=domains.get_domain(request.args.get('domain') or household_domain())
-        saved=active_cohort()
-        cards=domains.household_cards(domain.id,wave,hhid=hhid,persons=frozenset(saved.members) if saved else None,
-            cohort_name=saved.summary.name if saved else None)
+        active=active_cohort()
+        cards=domains.household_cards(domain.id,wave,hhid=hhid,persons=active.members if active else None,
+            cohort_name=active.ref.name if active else None)
         wire=[WireIndicatorCard(card.concept,catalog.by_field[(wave,card.source.module.value,card.source.column)] if card.source else None,
             card.value,card.raw,card.available,card.population,card.total,card.excluded,card.numeric,card.categories,
             card.same_percent,card.median_display,card.explanation) for card in cards]
@@ -762,7 +825,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         chosen = requested(current)
         selected = matching(chosen)
         sort = selected_sort()
-        saved = active_cohort()
+        active = active_cohort()
         def rows() -> Iterator[str]:
             yield '\ufeff'
             stream = io.StringIO()
@@ -770,7 +833,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
             writer.writerow(['wave','pid','age_years','gender','education','employment','link_hhid',
                              'individual_outcome','household_residents','nominal_monthly_household_income_full_imputations'])
             yield stream.getvalue(); stream.seek(0); stream.truncate(0)
-            with Dataset(scope_ids=saved.members if saved else None,cohort_name=saved.summary.name if saved else None,
+            with Dataset(scope_ids=members_of(active),cohort_name=active.ref.name if active else None,
                          selected=selected) as data:
                 for record in data.people(current.wave,limit=None,sort=sort):
                     writer.writerow([current.wave,*asdict(record).values()])

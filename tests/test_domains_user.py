@@ -9,10 +9,10 @@ import unittest
 from flask.testing import FlaskClient
 
 from explorer.app import create_app
-from explorer.composition import build_concepts, build_distributions, build_domains, connect
+from explorer.composition import build_cohorts, build_concepts, build_distributions, build_domains, build_rules, connect
+from explorer.modules.cohorts import CohortKind, Definition
 from explorer.modules.domains import Domain, DomainConflict, DomainNotFound, InvalidDomain, UserDomain
 from explorer.persistence.sqlite.domains import SqliteDomainStore
-from explorer.saved import CohortStore
 
 JSON = {'Accept': 'application/json'}
 
@@ -48,13 +48,17 @@ class StoreTests(unittest.TestCase):
         with self.assertRaises(DomainConflict):
             self.store.replace(UserDomain(other.number, 'money', (), None))
 
-    def test_shares_the_file_with_saved_cohorts(self) -> None:
-        CohortStore(self.path).save('Cohort', 1, (), (1, 2))
+    def test_shares_the_file_with_cohorts(self) -> None:
+        survey = connect()
+        self.addCleanup(survey.close)
+        cohorts = build_cohorts(build_rules(survey, build_concepts(survey)), self.path)
+        cohorts.create('Cohort', CohortKind.DYNAMIC, Definition(1, None))
         self.store.add('Money', (), None)
         with sqlite3.connect(self.path) as connection:
             tables = {name for (name,) in connection.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
-        self.assertLessEqual({'cohorts', 'domains'}, tables)
-        self.assertEqual(len(CohortStore(self.path).summaries()), 1)
+        self.assertLessEqual({'cohort', 'domains'}, tables)
+        self.assertEqual(len(cohorts.list()), 1)
+        self.assertEqual(len(self.store.all()), 1)
 
 
 class OperationTests(unittest.TestCase):

@@ -11,21 +11,41 @@ explicit roster choice), missing and out-of-range values, and people viewed with
 from __future__ import annotations
 
 from collections.abc import Iterator
+from contextlib import closing
 import json
 from pathlib import Path
+import sqlite3
 import sys
 import tempfile
+import uuid
 
 import duckdb
 
 from explorer.app import create_app
 from explorer.data import DATABASE
-from explorer.saved import CohortStore
 
 OUTPUT = Path(__file__).resolve().parents[1] / 'tests/fixtures/domain_cards_golden.json'
 DOMAINS = ('education', 'family', 'work', 'finances', 'health', 'housing')
 COHORT_NAME = 'Golden sample'
 JSON = {'Accept': 'application/json'}
+
+
+def saved_cohort(path: Path, name: str, members: list[int]) -> str:
+    """Writes a wave-4 saved cohort of `members` as a legacy `cohorts` row, which `create_app` migrates to a snapshot;
+    returns its id."""
+    identifier = uuid.uuid4().hex
+    with closing(sqlite3.connect(path)) as connection:
+        connection.execute(
+            'CREATE TABLE cohorts (id TEXT PRIMARY KEY, name TEXT NOT NULL COLLATE NOCASE UNIQUE, '
+            'baseline TEXT NOT NULL, members TEXT NOT NULL, member_count INTEGER NOT NULL, created TEXT NOT NULL)'
+        )
+        connection.execute(
+            'INSERT INTO cohorts VALUES (?, ?, ?, ?, ?, ?)',
+            [identifier, name, json.dumps({'wave': 4, 'filters': []}), json.dumps(members), len(members), '2026-01-01'],
+        )
+        connection.commit()
+    return identifier
+
 
 # Each query yields PIDs in a fixed order; `take` keeps the first n distinct, unseen ones.
 SAMPLES: tuple[tuple[str, str, int], ...] = (
@@ -163,14 +183,14 @@ def main() -> None:
     members = sorted(set(members) | insiders)
     with tempfile.TemporaryDirectory() as directory:
         store_path = Path(directory) / 'cohorts.sqlite'
-        cohort = CohortStore(store_path).save(COHORT_NAME, 4, (), tuple(members))
+        cohort_id = saved_cohort(store_path, COHORT_NAME, members)
         app = create_app(store_path)
         client = app.test_client()
         manifest = client.get('/metadata').get_json()
         metadata = client.get(manifest['url']).get_json()
         recorded: list[dict[str, object]] = []
         for case in planned:
-            response = client.get(request_path(case, cohort.summary.identifier), headers=JSON)
+            response = client.get(request_path(case, cohort_id), headers=JSON)
             if response.status_code != 200:
                 raise SystemExit(f'{request_path(case, "<cohort>")} returned {response.status_code}')
             data = response.get_json()['data']

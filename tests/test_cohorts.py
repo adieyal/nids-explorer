@@ -1,14 +1,21 @@
 """Fixed-panel membership, source classifications and cohort browser routes."""
 import csv
 import io
+from pathlib import Path
+import tempfile
 import unittest
 
 from explorer.app import create_app
-from explorer.cohorts import EmploymentState as State, cohort_history, employment_state
+from explorer.cohorts import EmploymentState as State, cohort_history, employment_state, trajectories
 from explorer.data import Dataset, Filters, Gender, Employment
 from tests.legacy_selection import selected
 
 class CohortTests(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.store = Path(directory.name) / 'cohorts.sqlite'
+
     def test_wave_one_employed_counts_and_constant_denominator(self) -> None:
         with selected(Filters(wave=1,employment=Employment.EMPLOYED)) as data:
             history = cohort_history(data,1)
@@ -63,6 +70,20 @@ class CohortTests(unittest.TestCase):
                 self.assertTrue(any(row.state!=State.EMPLOYED for row in history.people(1)))
                 self.assertEqual(len(history.observations),len(expected)*4)
 
+    def test_paths_and_links_are_actual_same_pid_transitions(self) -> None:
+        with selected(Filters(wave=1,employment=Employment.EMPLOYED)) as data:
+            history=cohort_history(data,1)
+            paths=trajectories(history)
+            expected=data.db.execute('''SELECT count(*) FROM person_wave a JOIN person_wave b USING(pid)
+                JOIN person_wave c USING(pid) WHERE a.wave=1 AND a.empl_stat=3 AND b.wave=2
+                AND b.empl_stat IN(1,2) AND c.wave=3 AND c.empl_stat=3''').fetchone()[0]
+        self.assertEqual(len(paths.people),6003)
+        self.assertTrue(all(len(person.states)==4 for person in paths.people))
+        self.assertEqual(paths.states[0].value,'employed')
+        self.assertEqual(sum(link.count for link in paths.transitions if link.from_wave==2),6003)
+        self.assertEqual(next(link.count for link in paths.transitions if link.from_wave==2 and link.source.value=='unemployed' and link.target.value=='employed'),expected)
+        self.assertEqual(expected,199)
+
     def test_source_status_classification_does_not_infer_employment_or_death(self) -> None:
         self.assertEqual(employment_state(False,None,None),State.NO_EVIDENCE)
         self.assertEqual(employment_state(True,None,2),State.NOT_RECORDED)
@@ -75,7 +96,7 @@ class CohortTests(unittest.TestCase):
             self.assertEqual(employment_state(True,3,outcome),State.DECEASED)
 
     def test_history_export_has_every_pid_in_every_slot_even_when_view_filtered(self) -> None:
-        client = create_app().test_client()
+        client = create_app(self.store).test_client()
         response = client.get('/cohort.csv?wave=1&employment=3&follow_wave=4&state=unemployed')
         self.assertEqual(response.status_code,200)
         rows = list(csv.DictReader(io.StringIO(response.data.decode('utf-8-sig'))))
@@ -89,7 +110,7 @@ class CohortTests(unittest.TestCase):
         self.assertEqual(sum(row['wave']=='4' and row['employment_state']=='Employed' for row in rows),2752)
 
     def test_routes_subgroups_empty_and_last_wave(self) -> None:
-        client = create_app().test_client()
+        client = create_app(self.store).test_client()
         for url in ['/cohort?wave=1&employment=3','/cohort?wave=1&employment=3&follow_wave=2&state=unemployed',
                     '/cohort?wave=4','/cohort?wave=3&follow_wave=2','/people/314585?cohort_wave=3&cohort_follow=1','/cohort?wave=1&size_min=1000','/cohort?wave=1&employment=3&follow_wave=1&state=unemployed']:
             with self.subTest(url=url):

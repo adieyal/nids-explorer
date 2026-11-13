@@ -6,11 +6,15 @@ The fixture and its sample are made by `scripts/capture_domain_cards_golden.py`.
 from concurrent.futures import ThreadPoolExecutor
 import json
 from pathlib import Path
+import sys
 import tempfile
 import unittest
 
 from explorer.app import create_app
-from explorer.saved import CohortStore
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
+
+from capture_domain_cards_golden import saved_cohort
 
 FIXTURE = Path(__file__).with_name('fixtures') / 'domain_cards_golden.json'
 JSON = {'Accept': 'application/json'}
@@ -24,7 +28,7 @@ class GoldenDomainCardTests(unittest.TestCase):
         cls.directory = tempfile.TemporaryDirectory()
         store_path = Path(cls.directory.name) / 'cohorts.sqlite'
         cohort = cls.golden['cohort']
-        cls.cohort_id = CohortStore(store_path).save(cohort['name'], 4, (), tuple(cohort['members'])).summary.identifier
+        cls.cohort_id = saved_cohort(store_path, cohort['name'], cohort['members'])
         cls.app = create_app(store_path)
         cls.client = cls.app.test_client()
 

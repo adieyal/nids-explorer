@@ -503,7 +503,7 @@ In `CohortDetail`, `filters` is `null` only for snapshots or for unreadable docu
 ### 7.4 Scope on data endpoints
 
 - Every endpoint that read `active_cohort()` now reads `cohort=<id>`. That covers `/`, `/distribution`, `/members`, `/cohort`, `/cohort.csv`, `/export`, `/people/<pid>` (percentile population) and the comparable endpoints, which also read `vs=<id>`.
-- `api/scope.py` provides `scope(request) -> Scope(a: ResolvedCohort | None, b: ResolvedCohort | None)` and the error handlers.
+- `api/scope.py` provides `scope(request, cohorts, *, compare=False) -> Scope(a: ResolvedCohort | None, b: ResolvedCohort | None)` and the error handlers (`scope_errors()`, registered app-wide). `b` is read only when `compare` is set, so endpoints that are not comparable ignore `vs`.
 - `CohortNotFound` → 404 `cohort_not_found`, with `"cohort": "<id>"` (the string id).
 - `CohortInvalid` → 409 `cohort_invalid`, with `"cohort": CohortRef` and `"issues"`.
 - Never 400, and never "entire dataset" instead.
@@ -594,13 +594,16 @@ Visual design is left to the design audit; components here are structural.
 | Delete | In PR |
 |---|---|
 | `explorer/saved.py` | P4-4 |
-| `app.py`: `resolve_cohort`, `active_cohort`, the cookie half of `remember_cohort`, `baseline_selection`, `session_revision`, `/session`, `/saved-cohorts` (GET and POST), `/saved-cohorts/activate`, `STORE_PATH` import (the store path moves to composition), and `active_cohort_id`/`session_revision` in `render_page` | P4-4 |
-| `explorer/api.py`: `SavedCohortsData` and the saved-cohort fields it serialises | P4-4 |
+| `app.py`: `resolve_cohort`, `baseline_selection` and the `STORE_PATH` import (the store path moves to composition) | P4-4 |
+| `app.py`: the legacy cohort shim, i.e. the `nids_cohort` cookie (`legacy_cohort`, the cookie half of `remember_cohort`), the `cohort_id` parameter, `saved_summaries`/`SavedSummary`, `session_revision`, `/session`, `/saved-cohorts` (GET and POST), `/saved-cohorts/activate`, and `active_cohort_id`/`session_revision` in `render_page` | P4-8 (moved from P4-4) |
+| `explorer/protocol.py`: `SavedCohortsData` (it moved here from the deleted legacy `explorer/api.py`) | P4-8 (moved from P4-4) |
 | `pyproject.toml`: `explorer.saved` from the "modules do not import legacy code" contract; `saved` from the ruff `extend-exclude`/`per-file-ignores` globs; `saved_trajectories` from the test globs, once that test is rewritten under strict lint as `tests/test_cohorts_routes.py`; and "Optional saved cohort" from the mypy count comment (recount `app`) | P4-4 |
 | `frontend/app/saved-cohorts/page.tsx` and its `legacyClientRoutes` entry in `eslint.config.mjs` | P4-8 |
 | `features/shell/components/CohortSelector.tsx` and `.module.css`; cohort fields in the shell `Chrome` | P4-8 |
 | `components/ui.tsx` `SaveCohort`; its use in `components/cohort.tsx` (replaced by a link) | P4-8 |
 | `lib/api.ts`: `savedSchema`, `meta.active_cohort`, `meta.saved_cohorts`, `mutate` (no callers left), `SavedCohortsData` page schema; `lib/protocol.ts`: the session request, its revision cache and `hydrate`'s session merge | P4-8 |
+
+**Deviation, decided 2026-11-13:** P4-4 does not delete the cookie, `cohort_id`, `/session` or the `/saved-cohorts` routes, because the frontend still calls them (the shell's `CohortSelector`, `SaveCohort`, `frontend/proxy.ts`, `app/saved-cohorts`) and `main` must keep working between merges. Until P4-8 they are backed by the cohorts store: `/session` lists snapshot cohorts in the legacy shape (`baseline` holds only the wave; dynamic cohorts are reached by `cohort=` only), a cookie or `cohort_id` names a snapshot, and `cohort=` wins whenever it is present (`cohort=` empty means the entire dataset). Saving a selection while a cohort is active answers 400 instead of intersecting with it, since a selection within a cohort is a set intersection. `/members` and `vs=` read the URL only, never the cookie. P4-8 deletes the shim together with its frontend callers.
 
 The `@/components/ui` and `@/components/cohort` ESLint exemptions stay. Both files still have other legacy content, and phase 3 owns `components/cohort.tsx`.
 
@@ -617,9 +620,9 @@ All PRs stay at or under 20 production files (tests and fixtures excluded). "Con
 | **P4-3** views module and routes | `modules/views/*`, `persistence/sqlite/views.py`, `api/views.py`, Blueprint registration, chart fixture, composition | 12 | — | Wave 1 | §4, §7.5 |
 | **P4-6** filters: OR/NOT chips | `FilterChips`, `FilterEditor`, compound literal editor, "Edit as text", `labels.ts`, CSS | 6 | P4-1 TS codec | Wave 1 (types from §1.4; rebase on P4-1 before merge) | §1.4, §1.6 |
 | **P4-7** cohorts frontend: pages and editor | `lib/scope.ts`, `lib/backend.ts` errors, `features/cohorts` api/actions/components (except the panel and switcher), `/cohorts`, `/cohorts/new`, `/cohorts/[id]`, `/cohorts/[id]/edit` | 19 | P4-4 for integration | Wave 1 (Zod schemas from §7; unit tests on schema fixtures; integration check after P4-4) | §7, §8 |
-| **P4-4** cohort API, scope, legacy backend deletion | `api/cohorts.py`, `api/scope.py`, `/members`, scope on data endpoints, error envelope, delete `saved.py` and legacy routes, `api.py`, pyproject exemptions | 9 | P4-2 | Wave 2 | §7.1–7.4, §7.6, §9 |
+| **P4-4** cohort API, scope, legacy backend deletion | `api/cohorts.py`, `api/scope.py`, `/members`, scope on data endpoints, error envelope, delete `saved.py`, pyproject exemptions. The cookie, `/session` and `/saved-cohorts` stay, backed by the cohorts store, until P4-8 (§9) | 9 | P4-2 | Wave 2 | §7.1–7.4, §9 |
 | **P4-5** compare backend | `distributions` compare use cases and DTO; `vs` on `/distribution` and `/` | 6 | P4-4 (scope) | Wave 2: the module part starts in wave 1; the route commit rebases on P4-4 | §5 |
-| **P4-8** shell sidebar, scope in links, legacy frontend deletion | `@cohort` slot, layout, `CohortPanel`, `CohortSwitcher`, Shell, links carry scope, `lib/api.ts`, `lib/protocol.ts`, `ui.tsx`, `cohort.tsx`, deleted pages, ESLint exemption, redirect | 15 | P4-4, P4-7 | Wave 3 | §8, §9 |
+| **P4-8** shell sidebar, scope in links, legacy frontend and cookie deletion | `@cohort` slot, layout, `CohortPanel`, `CohortSwitcher`, Shell, links carry scope, `lib/api.ts`, `lib/protocol.ts`, `ui.tsx`, `cohort.tsx`, deleted pages, ESLint exemption, redirect; on the backend, the legacy cohort shim in `app.py` and `SavedCohortsData` (§9, §7.6) | 17 | P4-4, P4-7 | Wave 3 | §7.6, §8, §9 |
 | **P4-9** views and compare frontend | `features/views`, `/views`, `ViewMenu` on the overview, compare in `ChartCard`/`ChartGrid` and the chart schema | 12 | P4-3, P4-5, P4-8 | Wave 3 | §4.4, §5, §8 |
 
 - **Parallelism:** wave 1 runs five PRs at once: P4-1, P4-2, P4-3, P4-6 and P4-7. P4-1, P4-2 and P4-3 touch disjoint backend files except `composition.py` and `pyproject.toml`, where conflicts are trivial; land P4-1 first, then rebase. P4-6 and P4-7 are frontend-only, with disjoint folders except `features/filters/index.ts`.

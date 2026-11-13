@@ -169,7 +169,6 @@ forbidden_modules = [
     "explorer.data",
     "explorer.cohorts",
     "explorer.family",
-    "explorer.saved",
     "explorer.protocol",
     "explorer.layout",
     "duckdb",
@@ -191,7 +190,6 @@ forbidden_modules = [
     "explorer.data",
     "explorer.cohorts",
     "explorer.family",
-    "explorer.saved",
     "explorer.protocol",
     "explorer.layout",
 ]
@@ -208,9 +206,9 @@ line-length = 120
 quote-style = "single"
 # Legacy files are not reformatted (see the comment above).
 exclude = [
-    "explorer/{__main__,app,data,cohorts,family,saved,protocol,layout}.py",
+    "explorer/{__main__,app,data,cohorts,family,protocol,layout}.py",
     "scripts/{audit_payloads,benchmark_explorer,build_dataset,download_batch,export_refine,make_proposal,validate_dataset,verify_downloads}.py",
-    "tests/test_{api,cohorts,explorer,family,household_history,layout,performance,protocol,saved_trajectories}.py",
+    "tests/test_{api,cohorts,explorer,family,household_history,layout,performance,protocol}.py",
 ]
 
 [tool.ruff.lint]
@@ -224,9 +222,9 @@ force-sort-within-sections = true
 # Legacy exemptions: everything except F and E9 is ignored for the same files
 # that are excluded from `ruff format` above. Keep the three lists identical.
 [tool.ruff.lint.per-file-ignores]
-"explorer/{__main__,app,data,cohorts,family,saved,protocol,layout}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
+"explorer/{__main__,app,data,cohorts,family,protocol,layout}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
 "scripts/{audit_payloads,benchmark_explorer,build_dataset,download_batch,export_refine,make_proposal,validate_dataset,verify_downloads}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
-"tests/test_{api,cohorts,explorer,family,household_history,layout,performance,protocol,saved_trajectories}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
+"tests/test_{api,cohorts,explorer,family,household_history,layout,performance,protocol}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
 
 [tool.mypy]
 python_version = "3.12"
@@ -254,8 +252,9 @@ extra_checks = true
 
 # Legacy exemptions: these modules fail mypy in default mode. They migrate into
 # explorer/modules over time; delete each entry when its module moves or is fixed.
-# Error counts when added: app 18 (Flask redirect/url_for typing, Optional saved
-# cohort), data 14, family 3. All other legacy modules pass in default mode.
+# Error counts: app 31 (recounted in phase 4 P4-4: Flask response and url_for
+# typing, and Optional values narrowed by abort), data 14 and family 3 (when
+# added). All other legacy modules pass in default mode.
 [[tool.mypy.overrides]]
 module = ["explorer.app", "explorer.data", "explorer.family"]
 ignore_errors = true
