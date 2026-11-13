@@ -10,6 +10,11 @@ WAVES = (1, 2, 3, 4)
 MAX_VALUE_STATES = 8
 
 
+class InvalidTrajectory(ValueError):
+    """A trajectory request the concept cannot answer: binning a category, fixed bins without buckets or with too
+    many, or an unknown wave or state key."""
+
+
 @dataclass(frozen=True)
 class Observation:
     """What the adapter saw for one person in one wave, before any state is assigned.

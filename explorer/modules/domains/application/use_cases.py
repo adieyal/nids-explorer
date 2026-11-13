@@ -18,11 +18,13 @@ def domain_cards(
     distributions: DistributionsFacade,
     keys: Sequence[str],
     wave: int,
-    pid: int,
+    pid: int | None,
     hhid: int | None,
     persons: frozenset[int] | None,
     cohort_name: str | None,
 ) -> tuple[ConceptCard, ...]:
+    """One card per key for person `pid` (None: no person, for household concepts only), reading household concepts
+    for household `hhid`."""
     cards: list[ConceptCard] = []
     for key in keys:
         try:
@@ -40,6 +42,19 @@ def domain_cards(
         labels = variable.codes if variable is not None else {}
         cards.append(concept_card(concept, wave, position, labels, hhid is not None, cohort_name))
     return tuple(cards)
+
+
+def household_keys(concepts: ConceptsFacade, keys: Sequence[str]) -> tuple[str, ...]:
+    """The keys naming household concepts that still exist."""
+    found: list[str] = []
+    for key in keys:
+        try:
+            concept = concepts.get_concept(key)
+        except ConceptNotFound:
+            continue
+        if concept.entity is Entity.HOUSEHOLD:
+            found.append(key)
+    return tuple(found)
 
 
 def list_domains(store: DomainStore) -> tuple[DomainEntry, ...]:
