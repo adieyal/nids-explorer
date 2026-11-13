@@ -1,0 +1,16 @@
+.venv/
+__pycache__/
+data/
+frontend/node_modules/
+frontend/.next/
+frontend/*.tsbuildinfo
+.playwright-mcp/
+frontend/next-env.d.ts
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.log
+.env*
+!.env.example
+docs/explorer-proposal.html
+docs/explorer-proposal.sheet*.png

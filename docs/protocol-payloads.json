@@ -1,0 +1,284 @@
+{
+  "before": [
+    {
+      "name": "overview",
+      "path": "/?wave=3",
+      "status": 200,
+      "bytes": 12673,
+      "gzip_bytes": 2137,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "person_source",
+      "path": "/people/720561?wave=3&domain=finances",
+      "status": 200,
+      "bytes": 33188,
+      "gzip_bytes": 4793,
+      "inline_variable_definitions": 72,
+      "svg_documents": 0
+    },
+    {
+      "name": "person_adult",
+      "path": "/people/720561?wave=3&module=adult",
+      "status": 200,
+      "bytes": 339515,
+      "gzip_bytes": 34495,
+      "inline_variable_definitions": 761,
+      "svg_documents": 0
+    },
+    {
+      "name": "household",
+      "path": "/households/2/218183?residents=0",
+      "status": 200,
+      "bytes": 64044,
+      "gzip_bytes": 8163,
+      "inline_variable_definitions": 65,
+      "svg_documents": 1
+    },
+    {
+      "name": "household_story",
+      "path": "/people/720561/households?wave=2&residents=0",
+      "status": 200,
+      "bytes": 180976,
+      "gzip_bytes": 14535,
+      "inline_variable_definitions": 0,
+      "svg_documents": 7
+    },
+    {
+      "name": "ambiguous_story",
+      "path": "/people/316891/households?wave=1",
+      "status": 200,
+      "bytes": 626209,
+      "gzip_bytes": 62202,
+      "inline_variable_definitions": 0,
+      "svg_documents": 16
+    },
+    {
+      "name": "cohort",
+      "path": "/cohort?wave=2&age_min=20&age_max=30&gender=1",
+      "status": 200,
+      "bytes": 254867,
+      "gzip_bytes": 18450,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "variables",
+      "path": "/variables?q=income&catalog_wave=3",
+      "status": 200,
+      "bytes": 20910,
+      "gzip_bytes": 3040,
+      "inline_variable_definitions": 60,
+      "svg_documents": 0
+    },
+    {
+      "name": "saved_cohorts",
+      "path": "/saved-cohorts",
+      "status": 200,
+      "bytes": 1214,
+      "gzip_bytes": 501,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "id_suggestions",
+      "path": "/lookup/suggestions?kind=person&wave=3&q=720",
+      "status": 200,
+      "bytes": 883,
+      "gzip_bytes": 202,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "variable_suggestions",
+      "path": "/search/suggestions?scope=variables&q=income&catalog_wave=3",
+      "status": 200,
+      "bytes": 755,
+      "gzip_bytes": 267,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "field_suggestions",
+      "path": "/search/suggestions?scope=fields&wave=3&module=individual_derived&q=wage",
+      "status": 200,
+      "bytes": 167,
+      "gzip_bytes": 103,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "people_csv",
+      "path": "/export.csv?wave=2&age_min=20&age_max=20&gender=1",
+      "status": 200,
+      "bytes": 39633,
+      "gzip_bytes": 5968,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "cohort_csv",
+      "path": "/cohort.csv?wave=2&age_min=20&age_max=20&gender=1",
+      "status": 200,
+      "bytes": 124515,
+      "gzip_bytes": 11209,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "health",
+      "path": "/health",
+      "status": 200,
+      "bytes": 39,
+      "gzip_bytes": 58,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    }
+  ],
+  "after": [
+    {
+      "name": "overview",
+      "path": "/?wave=3",
+      "status": 200,
+      "bytes": 11467,
+      "gzip_bytes": 1776,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "person_source",
+      "path": "/people/720561?wave=3&domain=finances",
+      "status": 200,
+      "bytes": 8234,
+      "gzip_bytes": 1463,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "person_adult",
+      "path": "/people/720561?wave=3&module=adult",
+      "status": 200,
+      "bytes": 48570,
+      "gzip_bytes": 4212,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "household",
+      "path": "/households/2/218183?residents=0",
+      "status": 200,
+      "bytes": 18676,
+      "gzip_bytes": 2785,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "household_story",
+      "path": "/people/720561/households?wave=2&residents=0",
+      "status": 200,
+      "bytes": 32763,
+      "gzip_bytes": 4214,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "ambiguous_story",
+      "path": "/people/316891/households?wave=1",
+      "status": 200,
+      "bytes": 140882,
+      "gzip_bytes": 14550,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "cohort",
+      "path": "/cohort?wave=2&age_min=20&age_max=30&gender=1",
+      "status": 200,
+      "bytes": 69860,
+      "gzip_bytes": 15027,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "variables",
+      "path": "/variables?q=income&catalog_wave=3",
+      "status": 200,
+      "bytes": 2250,
+      "gzip_bytes": 621,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "saved_cohorts",
+      "path": "/saved-cohorts",
+      "status": 200,
+      "bytes": 399,
+      "gzip_bytes": 258,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "id_suggestions",
+      "path": "/lookup/suggestions?kind=person&wave=3&q=720",
+      "status": 200,
+      "bytes": 691,
+      "gzip_bytes": 164,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "variable_suggestions",
+      "path": "/search/suggestions?scope=variables&q=income&catalog_wave=3",
+      "status": 200,
+      "bytes": 294,
+      "gzip_bytes": 159,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "field_suggestions",
+      "path": "/search/suggestions?scope=fields&wave=3&module=individual_derived&q=wage",
+      "status": 200,
+      "bytes": 207,
+      "gzip_bytes": 148,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "people_csv",
+      "path": "/export.csv?wave=2&age_min=20&age_max=20&gender=1",
+      "status": 200,
+      "bytes": 39633,
+      "gzip_bytes": 5968,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "cohort_csv",
+      "path": "/cohort.csv?wave=2&age_min=20&age_max=20&gender=1",
+      "status": 200,
+      "bytes": 124515,
+      "gzip_bytes": 11209,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    },
+    {
+      "name": "health",
+      "path": "/health",
+      "status": 200,
+      "bytes": 39,
+      "gzip_bytes": 58,
+      "inline_variable_definitions": 0,
+      "svg_documents": 0
+    }
+  ],
+  "catalog": {
+    "definitions": 8180,
+    "sources": 33,
+    "codebooks": 581,
+    "raw_bytes": 1893134,
+    "gzip_bytes": 215261,
+    "reload_transfer_bytes": 0
+  }
+}

@@ -1,0 +1,10 @@
+[project]
+name = "nids-workspace"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "duckdb>=2.0.0",
+    "flask>=3.1.3",
+    "pandas>=3.1.1",
+    "pyreadstat>=1.3.7",
+]
