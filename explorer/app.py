@@ -22,10 +22,11 @@ from .saved import CohortStore, SavedCohort, SavedSummary, STORE_PATH
 from .api import CohortSummary, FamilySnapshot, RESIDENCY_VIEWS
 from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, StoryData, HouseholdData,
                        CohortData, VariablesData, SavedCohortsData, TrajectoryValues, FamilyTableBuilder,
-                       PredicateData, concept_detail, domain_indicators, field_values, indicator_values, story_snapshots, variable_id)
+                       PredicateData, WireIndicatorCard, concept_detail, domain_indicators, field_values, indicator_metadata, indicator_values,
+                       story_snapshots, variable_id)
 from .layout import household_layout
-from .composition import build_concepts, build_distributions, build_domains, build_rules, check_concepts, connect
-from .modules.concepts import ConceptNotFound, Entity, Kind
+from .composition import build_concepts, build_distributions, build_domains, build_households, build_rules, check_concepts, connect
+from .modules.concepts import ConceptNotFound, Entity, Kind, Provenance
 from .modules.distributions import Category, Crosstab, Distribution
 from .modules.rules import And, FilterSyntaxError, InRange, Issue, RulesFacade
 
@@ -101,6 +102,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     distributions = build_distributions(survey,concepts)
     domains = build_domains(concepts,distributions,store_path)
     rules = build_rules(survey,concepts)
+    households = build_households(survey)
     catalog=MetadataCatalog(database,concepts,domains)
     catalog_json=app.json.dumps(catalog.data,separators=(',', ':'),sort_keys=True)
     metadata_version=hashlib.sha256(catalog_json.encode()).hexdigest()
@@ -629,6 +631,55 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
             wire=HouseholdData(current,wave,hhid,record,members,len(all_members),sum(m.resident for m in all_members),residency,
                 family_values,builder.tables,layout,transitions,selected,search,exists,field_values(fields))
             return render_page('household',wire)
+
+    def household_domain() -> str:
+        """The domain a household page shows by default: the first with a household concept."""
+        for entry in domains.list_domains():
+            for key in entry.concepts:
+                try:
+                    if concepts.get_concept(key).entity is Entity.HOUSEHOLD:
+                        return entry.id
+                except ConceptNotFound:
+                    continue
+        abort(404,description='No domain has a household concept.')
+
+    def known_household(data: Dataset, wave: int, hhid: int) -> None:
+        if wave not in range(1,5):
+            abort(404,description='Households are available in waves 1 to 4.')
+        if data.household(wave,hhid) is None:
+            abort(404,description=f'Household {hhid} was not found in wave {wave}.')
+
+    @app.get('/households/<int:wave>/<int:hhid>/cards')
+    def household_cards(wave: int, hhid: int) -> Response:
+        with dataset() as data:
+            known_household(data,wave,hhid)
+        domain=domains.get_domain(request.args.get('domain') or household_domain())
+        saved=active_cohort()
+        cards=domains.household_cards(domain.id,wave,hhid=hhid,persons=frozenset(saved.members) if saved else None,
+            cohort_name=saved.summary.name if saved else None)
+        wire=[WireIndicatorCard(card.concept,catalog.by_field[(wave,card.source.module.value,card.source.column)] if card.source else None,
+            card.value,card.raw,card.available,card.population,card.total,card.excluded,card.numeric,card.categories,
+            card.same_percent,card.median_display,card.explanation) for card in cards]
+        found=[concepts.get_concept(card.concept) for card in cards]
+        indicators={concept.key: indicator_metadata(concept) for concept in found if concept.provenance is Provenance.AUTOMATIC}
+        return app.json.response(domain=domain.id,cards=wire,indicators=indicators)
+
+    @app.get('/households/<int:wave>/<int:hhid>/filmstrip')
+    def household_filmstrip(wave: int, hhid: int) -> Response:
+        residency=request.args.get('residents','1')
+        if residency not in RESIDENCY_VIEWS:
+            abort(400,description='Choose residents or everyone listed.')
+        with dataset() as data:
+            known_household(data,wave,hhid)
+            frames=households.filmstrip(wave,hhid)
+            snapshots=[FamilySnapshot(frame.wave,frame.hhid,residency,*household_layout(data,frame.wave,frame.hhid,residency=='1'))
+                for frame in frames if frame.hhid is not None]
+        values,tables,layouts=story_snapshots(snapshots,catalog)
+        shown={value.wave: value for value in values}
+        wire=[{'wave':frame.wave,'hhid':None} if frame.hhid is None else
+            {'wave':frame.wave,'hhid':frame.hhid,'shared':frame.shared,'family':shown[frame.wave].family,'layout':shown[frame.wave].layout}
+            for frame in frames]
+        return app.json.response(frames=wire,family_tables=tables,layouts=layouts)
 
     @app.get('/variables')
     def variables() -> Response:
