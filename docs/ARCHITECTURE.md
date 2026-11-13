@@ -163,7 +163,7 @@ Features match backend modules where one exists (`concepts`, `distributions`, `p
 
 - `app/` imports `features/*/index.ts`, `ui/` and `lib/`. Features import `ui/`, `lib/` and other features' `index.ts` only. `ui/` imports nothing from features. Enforce with ESLint `no-restricted-imports` (ESLint CLI; `next lint` no longer exists in Next 16).
 - Styling uses CSS Modules beside each component plus shared tokens. The 2,487-line `globals.css` shrinks as components move; new components add no global selectors.
-- The versioned catalogue is fetched server-side with `cache: "force-cache"`; its URL changes when definitions change.
+- The versioned catalogue is fetched server-side; its URL changes when definitions change. The catalogue is cached in memory per version in `lib/backend.ts`, because it exceeds Next's 2 MB fetch cache.
 - Zod schemas live with the feature that consumes the endpoint; shared primitives (wave, module, missing reason) live in `lib/`.
 - Client components receive server-fetched data as props and fetch only for interaction (autocomplete, in-place pagination).
 
