@@ -50,8 +50,8 @@ class HouseholdHistoryTests(unittest.TestCase):
     def test_person_return_context_survives_history_and_wave_changes(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             client=create_app(Path(root)/'cohorts.sqlite').test_client()
-            context='domain=education&cohort_wave=1&cohort_follow=4&cohort_state=unemployed&from_household=407986&from_wave=4&from_residents=0'
-            expected={'domain':'education','cohort_wave':'1','cohort_follow':'4','cohort_state':'unemployed',
+            context='domain=education&from_household=407986&from_wave=4&from_residents=0'
+            expected={'domain':'education',
                       'from_household':'407986','from_wave':'4','from_residents':'0'}
             person=client.get('/people/314585?wave=4&'+context).get_json()['data']
             self.assertEqual(person['navigation_context'],expected)
@@ -60,7 +60,7 @@ class HouseholdHistoryTests(unittest.TestCase):
                 self.assertEqual(history['navigation_context'],expected)
             returned=client.get('/people/314585?wave=2&'+context).get_json()['data']
             self.assertEqual(returned['navigation_context'],expected)
-            for query in ('domain=invalid','cohort_wave=5','from_household=1&from_residents=2'):
+            for query in ('domain=invalid','from_household=1&from_residents=2'):
                 self.assertEqual(client.get('/people/314585/households?'+query).status_code,400)
 
     def test_routes_preserve_choices_and_validate_selected_household(self) -> None:

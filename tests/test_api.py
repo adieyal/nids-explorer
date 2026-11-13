@@ -47,12 +47,11 @@ class ApiTests(unittest.TestCase):
         self.assertIn('Accept', response.vary)
         self.assertEqual(self.client.get('/?wave=2').get_json()['page'], 'overview')
 
-    def test_person_household_dictionary_and_cohort_pages_are_json(self) -> None:
+    def test_person_household_and_dictionary_pages_are_json(self) -> None:
         cases = (
             ('/people/720561?wave=2&domain=finances', 'person'),
             ('/households/2/218183?residents=0', 'household'),
             ('/variables?q=income&catalog_wave=2', 'variables'),
-            ('/cohort?wave=2&age_min=20&age_max=20', 'cohort'),
         )
         for path, page in cases:
             with self.subTest(page=page):
@@ -61,11 +60,6 @@ class ApiTests(unittest.TestCase):
                 payload = response.get_json()
                 self.assertEqual(payload['page'], page)
                 self.assertIn('filters', payload['data'])
-                if page == 'cohort':
-                    self.assertNotIn('observations', payload['data']['history'])
-                    self.assertEqual(len(payload['data']['history']['snapshots']), 4)
-                    self.assertEqual(len(payload['data']['trajectory_data']['people']), payload['data']['history']['size'])
-                    self.assertLessEqual(len(payload['data']['records']), 40)
                 if page == 'person':
                     with Dataset() as data:
                         self.assertEqual(payload['data']['history'][1], asdict(data.history(720561)[1]))

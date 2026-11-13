@@ -408,6 +408,7 @@ class CatalogueTests(TrajectoryRouteCase):
             catalogue['trajectory_states'],
         )
         self.assertNotIn('states', catalogue)
+        self.assertNotIn('state_labels', catalogue)
 
 
 if __name__ == '__main__':
