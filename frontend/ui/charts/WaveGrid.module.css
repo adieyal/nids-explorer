@@ -1,4 +1,6 @@
+/* Positioned, so the visually hidden labels stay inside the scroll box. */
 .scroll {
+  position: relative;
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: thin;
@@ -60,6 +62,40 @@
 }
 .cell[data-current] {
   background: #f3f8f5;
+}
+.row[data-selected] > .label {
+  box-shadow: inset 3px 0 0 var(--accent);
+  background: var(--accent-wash);
+}
+.row[data-selected] > .cell {
+  background: var(--accent-wash);
+}
+/* A merged column: the neutral hatches of the chart legend, never a hue. */
+.gap {
+  vertical-align: middle;
+  text-align: center;
+}
+.gap[data-swatch="missing"] {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--missing) 0 2px,
+    var(--surface) 2px 8px
+  );
+}
+.gap[data-swatch="deceased"] {
+  background:
+    repeating-linear-gradient(45deg, var(--deceased) 0 1.5px, transparent 1.5px 8px),
+    repeating-linear-gradient(-45deg, var(--deceased) 0 1.5px, var(--surface) 1.5px 8px);
+}
+/* Text on a hatch sits on a solid chip so it stays legible. */
+.gapLabel {
+  display: inline-block;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
 }
 .srOnly {
   position: absolute;

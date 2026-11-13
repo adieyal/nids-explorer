@@ -197,7 +197,7 @@ export const wirePageSchema = z.discriminatedUnion("page", [
 type WirePage = z.infer<typeof wirePageSchema>;
 // The catalogue, cached in memory per version.
 export const readCatalogue = catalogueReader(metadataSchema);
-function variableFor(catalog: Metadata, id: string) {
+export function variableFor(catalog: Metadata, id: string) {
   const variable = catalog.variables[id];
   if (!variable)
     throw new Error(

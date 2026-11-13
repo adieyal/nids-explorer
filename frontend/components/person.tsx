@@ -1,18 +1,25 @@
 import Link from "next/link";
-import { ConceptCard, DomainEditor } from "@/features/domains";
+import type { Concept } from "@/features/concepts";
+import { DomainEditor } from "@/features/domains";
 import { selectionQuery, type FilterConcept } from "@/features/filters";
+import { PersonTimeline, type Timeline } from "@/features/people";
 import { domainSchema, href, type View } from "@/lib/api";
-import { Button, PageHeader, type Crumb } from "@/ui";
-import { number, QueryLink, SourceFields } from "./ui";
+import { Button, PageHeader, type Crumb, type Wave } from "@/ui";
+import { number, SourceFields } from "./ui";
 // The person page, rendered on the server; the domain editor and the source
-// field search are its client leaves. `params` is the page URL's query and
-// `concepts` the curated concepts, for the domain editor's concept picker.
+// field search are its client leaves. `params` is the page URL's query,
+// `timeline` the person across waves for the selected domain, `catalogue` the
+// curated concepts and `concepts` those the domain editor's picker offers.
 export function PersonProfile({
   view,
+  timeline,
+  catalogue,
   concepts,
   params,
 }: {
   view: View<"person">;
+  timeline: Timeline;
+  catalogue: Concept[];
   concepts: FilterConcept[];
   params: URLSearchParams;
 }) {
@@ -23,6 +30,10 @@ export function PersonProfile({
     domain = data.domain_tabs.find((tab) => tab.id === data.selected_domain);
   if (!domain)
     throw new Error(`The selected domain ${data.selected_domain} is not listed.`);
+  if (timeline.domain !== domain.id)
+    throw new Error(
+      `The timeline shows domain ${timeline.domain}, not ${domain.id}. Reload this page.`,
+    );
   const builtInKey = domainSchema.safeParse(domain.id),
     basedOn = domain.based_on ? data.domains[domain.based_on] : undefined,
     description = domain.builtin
@@ -92,35 +103,6 @@ export function PersonProfile({
           </Button>
         }
       />
-      <div className="timeline" aria-label="Person across waves">
-        {data.history.map((observation) => (
-          <QueryLink
-            key={observation.wave}
-            changes={{ wave: observation.wave, roster_hhid: null }}
-            className={`wave-card ${observation.wave === data.filters.wave ? "selected" : ""}`}
-            aria-current={
-              observation.wave === data.filters.wave ? "true" : undefined
-            }
-          >
-            <span className="eyebrow">Wave {observation.wave}</span>
-            <strong>
-              {observation.person
-                ? `${observation.person.age ?? "Unknown"} years`
-                : "No wave evidence"}
-            </strong>
-            <span>
-              {observation.person?.outcome ??
-                "No individual, administrative or roster record."}
-            </span>
-            <span>{observation.person?.education}</span>
-            <small>
-              {observation.person?.hhid
-                ? `Household ${observation.person.hhid}`
-                : "No link-file household"}
-            </small>
-          </QueryLink>
-        ))}
-      </div>
       {data.current.person ? (
         <div className="person-context">
           <span>Wave {data.filters.wave}</span>
@@ -134,59 +116,37 @@ export function PersonProfile({
           death, a move or a zero value.
         </p>
       )}
-      <section id="domains">
-        <nav className="domain-nav" aria-label="Indicator domains">
-          {data.domain_tabs.map((tab) => (
-            <QueryLink
-              key={tab.id}
-              aria-current={tab.id === data.selected_domain ? "page" : undefined}
-              changes={{ domain: tab.id }}
-              hash="#domains"
-            >
-              {tab.name}
-            </QueryLink>
-          ))}
-        </nav>
-        <div className="section-heading">
-          <div>
-            <h2>{domain.name}</h2>
-            {description && <p>{description}</p>}
+      <PersonTimeline
+        timeline={timeline}
+        catalogue={catalogue}
+        tabs={data.domain_tabs}
+        wave={data.filters.wave as Wave}
+        path={path}
+        params={params}
+        householdParams={base}
+        toolbar={
+          <div className="section-heading">
+            <div>
+              <h2>{domain.name}</h2>
+              {description && <p>{description}</p>}
+            </div>
+            <DomainEditor
+              selected={domain}
+              titles={titles}
+              concepts={concepts}
+            />
           </div>
-          <span className="tag">Same-wave sample context</span>
-        </div>
-        <DomainEditor
-          selected={domain}
-          titles={titles}
-          concepts={concepts}
-        />
-        <p className="comparison-note">
-          {meta.active_cohort
-            ? `Comparisons use saved cohort “${meta.active_cohort.name}” with usable values in the same wave.`
-            : "Comparisons use the full same-wave dataset with usable values."}{" "}
-          These are unweighted. Household indicators compare households once
-          each.
-          {data.context_hhid && (
-            <>
-              {" "}
-              Household context ({data.context_source}):{" "}
-              <Link
-                href={href(
-                  `/households/${data.filters.wave}/${data.context_hhid}`,
-                  base,
-                )}
-              >
-                {data.context_hhid}
-              </Link>
-              .
-            </>
-          )}
-        </p>
-        <div className="indicator-grid">
-          {data.indicator_cards.map((card) => (
-            <ConceptCard key={card.indicator.title} card={card} />
-          ))}
-        </div>
-      </section>
+        }
+        note={
+          <p className="comparison-note">
+            {meta.active_cohort
+              ? `Comparisons use saved cohort “${meta.active_cohort.name}” with usable values in the same wave.`
+              : "Comparisons use the full same-wave dataset with usable values."}{" "}
+            These are unweighted. Household indicators compare households once
+            each.
+          </p>
+        }
+      />
       {data.selected_domain === "family" && (
         <section className="family-strip">
           <strong>Recorded parents</strong>

@@ -107,7 +107,12 @@ async (page) => {
     "automatic filters, Python count parity, sorting, reset and invalid-range recovery",
   );
 
-  await open("/people/720561?wave=2&domain=finances");
+  // The percentile card is the timeline's detail panel for the selected cell.
+  await open("/people/720561?wave=2&domain=finances&cell=household_income");
+  assert(
+    (await page.locator("#timeline table tbody tr").count()) > 2,
+    "Person timeline must render",
+  );
   assert(
     (await page.locator(".indicator-card").count()) > 0,
     "Person indicators must render",
@@ -259,7 +264,10 @@ async (page) => {
       .count()) === 2,
     "Multi-association roster inspection needs a household chooser",
   );
-  await page.locator(".timeline a").nth(1).click();
+  await page
+    .locator("#timeline thead")
+    .getByRole("link", { name: "Wave 2", exact: true })
+    .click();
   await page.waitForURL(/wave=2/);
   await ready();
   assert(
