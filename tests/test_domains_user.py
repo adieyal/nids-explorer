@@ -1,4 +1,4 @@
-"""User domains: the sqlite store, the domain operations and their errors, the JSON API and person-page cards."""
+"""User domains: the sqlite store, the domain operations and their errors, the JSON API and person-page domains."""
 
 from collections.abc import Callable
 from pathlib import Path
@@ -141,18 +141,12 @@ class ApiTests(unittest.TestCase):
         self.path = Path(directory.name) / 'cohorts.sqlite'
         self.client: FlaskClient = create_app(self.path).test_client()
 
-    def test_a_concept_that_no_longer_exists_renders_a_card_saying_so(self) -> None:
+    def test_a_concept_that_no_longer_exists_is_titled_by_its_key(self) -> None:
         # Stored directly: the API refuses unknown concepts, but a concept can disappear after it was added.
         SqliteDomainStore(self.path).add('Old', ('marital_status', 'adult.a_gone'), None)
         response = self.client.get('/people/314585?wave=2&domain=user-1', headers=JSON)
         self.assertEqual(response.status_code, 200)
         data = response.get_json()['data']
-        kept, gone = data['indicator_cards']
-        self.assertTrue(kept['total'])
-        self.assertEqual(
-            (gone['indicator_id'], gone['variable_id'], gone['value'], gone['available'], gone['explanation']),
-            ('user-1:1', None, 'Concept removed', False, 'This concept no longer exists (adult.a_gone).'),
-        )
         self.assertEqual(data['domain_indicators']['user-1:1']['title'], 'adult.a_gone')
         listed = self.client.get('/domains').get_json()
         self.assertEqual(listed[-1]['concepts'], ['marital_status', 'adult.a_gone'])
@@ -230,19 +224,23 @@ class ApiTests(unittest.TestCase):
                 if message is not None:
                     self.assertEqual(error['message'], message)
 
-    def test_person_page_builds_cards_for_a_user_domain_with_automatic_concepts(self) -> None:
+    def test_a_user_domain_with_automatic_concepts_builds_timeline_cards(self) -> None:
         concepts = ['marital_status', 'adult.a_marstt', 'household_derived.hhincome', 'adult.a_em1inc']
         self.client.post('/domains', json={'name': 'Mine', 'concepts': concepts})
         response = self.client.get('/people/314585?wave=2&domain=user-1', headers=JSON)
         self.assertEqual(response.status_code, 200)
         data = response.get_json()['data']
         self.assertEqual((data['selected_domain'], data['navigation_context']['domain']), ('user-1', 'user-1'))
-        cards = data['indicator_cards']
-        self.assertEqual([card['indicator_id'] for card in cards], [f'user-1:{index}' for index in range(4)])
-        self.assertEqual(sorted(data['domain_indicators']), [card['indicator_id'] for card in cards])
+        self.assertEqual(sorted(data['domain_indicators']), [f'user-1:{index}' for index in range(4)])
         self.assertEqual(data['domain_indicators']['user-1:1']['title'], 'b4 - Marital status')
         self.assertEqual(data['domain_indicators']['user-1:2']['measure'], 'number')
         self.assertEqual([tab['id'] for tab in data['domain_tabs']], [*Domain, 'user-1'])
+        cards = [
+            self.client.get(f'/people/314585/timeline?wave=2&domain=user-1&cell={concept}', headers=JSON).get_json()[
+                'detail'
+            ]['card']
+            for concept in concepts
+        ]
         curated, automatic, income, pay = cards
         self.assertEqual(automatic['variable_id'], '2:adult:w2_a_marstt')
         self.assertEqual((automatic['total'], automatic['excluded']), (curated['total'], curated['excluded']))

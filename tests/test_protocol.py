@@ -104,9 +104,11 @@ class ProtocolTests(unittest.TestCase):
             codes = self.metadata['codebooks'][variable['codebook_id']]
             self.assertEqual(codes.get(field['value'], field['value']), display(expected.raw, expected.variable.codes))
             self.assertEqual(field['value'], expected.raw)
-        for index, card in enumerate(data['indicator_cards']):
-            self.assertEqual(card['indicator_id'], f'finances:{index}')
-            self.assertIn(card['indicator_id'], self.metadata['indicators'])
+        self.assertNotIn('indicator_cards', data)
+        finances = next(tab for tab in data['domain_tabs'] if tab['id'] == 'finances')
+        for concept in finances['concepts']:
+            card = self.client.get(f'/people/720561/timeline?wave=2&domain=finances&cell={concept}', headers=JSON).get_json()['detail']['card']
+            self.assertEqual(card['indicator_id'], concept)
             self.assertNotIn('indicator', card)
             self.assertNotIn('variable', card)
             if card['variable_id'] is not None:

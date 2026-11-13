@@ -419,8 +419,10 @@ class LegacySessionTests(unittest.TestCase):
             client = create_app(store).test_client()
             for query in (f'cohort_id={"b" * 32}', f'cohort={"b" * 32}'):
                 with self.subTest(query=query):
-                    person = client.get(f'/people/314585?wave=4&domain=finances&{query}', headers=JSON)
-                    card = as_dict(as_list(as_dict(body(person)['data'])['indicator_cards'])[0])
+                    person = client.get(
+                        f'/people/314585/timeline?wave=4&domain=finances&cell=household_income&{query}', headers=JSON
+                    )
+                    card = as_dict(as_dict(as_dict(body(person))['detail'])['card'])
                     self.assertEqual(as_dict(card['numeric'])['count'], 1)
                     self.assertEqual(as_dict(card['numeric'])['percentile'], 50)
                     self.assertIn('Known family', str(card['population']))

@@ -1,9 +1,12 @@
-"""Person-page domain cards match, field for field, the golden output captured from the legacy implementation.
+"""Domain cards match, field for field, the golden output captured from the legacy implementation.
 
-The fixture and its sample are made by `scripts/capture_domain_cards_golden.py`.
+The fixture and its sample are made by `scripts/capture_domain_cards_golden.py`. The legacy output holds formatted
+text ("R1,670.00"); the cards carry the numbers now, so the two compare as numbers. The person page no longer
+shows cards, so they are built by the domains facade for the household the fixture recorded.
 """
 
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import asdict
 import json
 from pathlib import Path
 import sys
@@ -11,6 +14,7 @@ import tempfile
 import unittest
 
 from explorer.app import create_app
+from explorer.composition import build_concepts, build_distributions, build_domains, connect
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 
@@ -18,7 +22,18 @@ from capture_domain_cards_golden import saved_cohort
 
 FIXTURE = Path(__file__).with_name('fixtures') / 'domain_cards_golden.json'
 JSON = {'Accept': 'application/json'}
-FIELDS = ('context_hhid', 'context_source', 'indicator_cards')
+FIELDS = ('context_hhid', 'context_source')
+
+
+def legacy_number(text: str) -> float:
+    return float(text.replace('\N{MINUS SIGN}', '-').replace('R', '').replace(',', ''))
+
+
+def same_number(text: str, value: object) -> bool:
+    """Whether the legacy text ('' or 'Not recorded' for no number) is `value` to the cent."""
+    if value is None:
+        return text in ('', 'Not recorded')
+    return isinstance(value, int | float) and abs(legacy_number(text) - value) < 0.005
 
 
 class GoldenDomainCardTests(unittest.TestCase):
@@ -31,9 +46,13 @@ class GoldenDomainCardTests(unittest.TestCase):
         cls.cohort_id = saved_cohort(store_path, cohort['name'], cohort['members'])
         cls.app = create_app(store_path)
         cls.client = cls.app.test_client()
+        cls.connection = connect()
+        concepts = build_concepts(cls.connection)
+        cls.domains = build_domains(concepts, build_distributions(cls.connection, concepts), store_path)
 
     @classmethod
     def tearDownClass(cls) -> None:
+        cls.connection.close()
         cls.directory.cleanup()
 
     def test_fixture_covers_every_indicator_in_every_wave_for_at_least_40_people(self) -> None:
@@ -45,7 +64,7 @@ class GoldenDomainCardTests(unittest.TestCase):
         self.assertTrue(any(case['context_hhid'] is None for case in cases))
         self.assertTrue(any(case['params'] for case in cases))
 
-    def test_cards_match_the_legacy_output(self) -> None:
+    def test_person_page_context_matches_the_legacy_output(self) -> None:
         def replay(case: dict) -> list[str]:
             params = {'wave': case['wave'], 'domain': case['domain'], **case['params']}
             if case['cohort']:
@@ -62,6 +81,46 @@ class GoldenDomainCardTests(unittest.TestCase):
         with ThreadPoolExecutor(8) as pool:
             mismatches = [item for found in pool.map(replay, self.golden['cases']) for item in found]
         self.assertEqual(mismatches, [], f'{len(mismatches)} of {len(self.golden["cases"])} cases differ')
+
+    def test_cards_match_the_legacy_output(self) -> None:
+        cohort = self.golden['cohort']
+        mismatches = []
+        for case in self.golden['cases']:
+            cards = self.domains.cards(
+                case['domain'],
+                case['wave'],
+                pid=case['pid'],
+                hhid=case['context_hhid'],
+                persons=frozenset(cohort['members']) if case['cohort'] else None,
+                cohort_name=cohort['name'] if case['cohort'] else None,
+            )
+            for expected, card in zip(case['indicator_cards'], cards, strict=True):
+                label = f'{case["pid"]} wave {case["wave"]} {expected["indicator_id"]} {card.concept}'
+                numeric = asdict(card.numeric) if card.numeric else None
+                source = card.source
+                actual = {
+                    'variable_id': f'{case["wave"]}:{source.module.value}:w{case["wave"]}_{source.column}'
+                    if source
+                    else None,
+                    'available': card.available,
+                    'population': card.population,
+                    'raw': card.raw,
+                    'total': card.total,
+                    'excluded': card.excluded,
+                    'numeric': numeric,
+                    'categories': [asdict(bar) for bar in card.categories],
+                    'same_percent': card.same_percent,
+                    'explanation': card.explanation,
+                }
+                mismatches += [f'{label} {name}' for name, value in actual.items() if value != expected[name]]
+                if isinstance(card.value, str):
+                    if card.value != expected['value']:
+                        mismatches.append(f'{label} value')
+                elif not same_number(expected['value'], card.value):
+                    mismatches.append(f'{label} value')
+                if not same_number(expected['median_display'], numeric['median'] if numeric else None):
+                    mismatches.append(f'{label} median')
+        self.assertEqual(mismatches, [], f'{len(mismatches)} card fields differ')
 
     def test_indicator_and_domain_metadata_match(self) -> None:
         manifest = self.client.get('/metadata').get_json()

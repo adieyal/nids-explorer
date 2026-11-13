@@ -33,11 +33,12 @@ class CategoryBar:
 
 @dataclass(frozen=True)
 class ConceptCard:
-    """`source` is the source read for the person, or None when the wave does not collect the concept."""
+    """`source` is the source read for the person, or None when the wave does not collect the concept. `value` is the
+    number itself for a usable number or money concept, and text otherwise."""
 
     concept: str
     source: Source | None
-    value: str
+    value: str | float
     raw: str
     available: bool
     population: str
@@ -46,7 +47,6 @@ class ConceptCard:
     numeric: NumericPosition | None
     categories: tuple[CategoryBar, ...]
     same_percent: float | None
-    median_display: str
     explanation: str
 
 
@@ -63,7 +63,6 @@ def not_collected_card(concept: Concept, wave: int) -> ConceptCard:
         None,
         (),
         None,
-        '',
         'This indicator is absent from the downloaded release for this wave.',
     )
 
@@ -71,7 +70,7 @@ def not_collected_card(concept: Concept, wave: int) -> ConceptCard:
 def removed_card(key: str) -> ConceptCard:
     """A user domain may name a concept that no longer exists (dropped from the curated file or the release)."""
     return ConceptCard(
-        key, None, 'Concept removed', '', False, '', 0, 0, None, (), None, '', f'This concept no longer exists ({key}).'
+        key, None, 'Concept removed', '', False, '', 0, 0, None, (), None, f'This concept no longer exists ({key}).'
     )
 
 
@@ -89,6 +88,7 @@ def concept_card(
     unselected = concept.entity is Entity.HOUSEHOLD and not household_selected
     raw = record.value if record is not None else None
     usable = record is not None and record.missing_reason is None
+    shown: str | float
     if record is None:
         shown = 'No household selected' if unselected else 'No source record'
         explanation = (
@@ -97,9 +97,7 @@ def concept_card(
             else 'No record in this source module for this person and wave.'
         )
     else:
-        shown = (
-            format_number(raw, concept.kind) if usable and concept.kind is not Kind.CATEGORY else display(raw, labels)
-        )
+        shown = raw if raw is not None and usable and concept.kind is not Kind.CATEGORY else display(raw, labels)
         explanation = '' if usable else UNUSABLE
     population = f'Wave {wave} · {POPULATIONS[position.source.module]} with usable values'
     if cohort_name:
@@ -113,7 +111,6 @@ def concept_card(
         )
         for share in position.categories
     )
-    median = position.numeric.median if position.numeric is not None else None
     return ConceptCard(
         concept.key,
         position.source,
@@ -126,7 +123,6 @@ def concept_card(
         position.numeric,
         bars,
         position.same_percent,
-        format_number(median, concept.kind) if position.numeric is not None else '',
         explanation,
     )
 
@@ -138,11 +134,3 @@ def display(value: float | None, labels: Mapping[int, str]) -> str:
     if float(value).is_integer():
         return labels.get(int(value), str(int(value)))
     return str(value)
-
-
-def format_number(value: float | None, kind: Kind) -> str:
-    if value is None:
-        return 'Not recorded'
-    if kind is Kind.MONEY:
-        return f'R{value:,.2f}' if value >= 0 else f'\N{MINUS SIGN}R{abs(value):,.2f}'
-    return f'{value:,.0f}' if value.is_integer() else f'{value:,.2f}'

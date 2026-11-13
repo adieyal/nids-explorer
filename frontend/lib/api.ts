@@ -225,11 +225,13 @@ const householdWaveSchema = z.object({
 export const indicatorSchema = z.object({
   indicator: z.object({
     title: z.string(),
+    kind: z.string(),
     unit: z.string(),
     note: z.string(),
   }),
   variable: variableSchema.nullable(),
-  value: z.string(),
+  // The number itself for a usable number or money concept, else text.
+  value: z.union([z.string(), z.number()]),
   raw: z.string(),
   available: z.boolean(),
   population: z.string(),
@@ -254,7 +256,6 @@ export const indicatorSchema = z.object({
     }),
   ),
   same_percent: nullableNumber,
-  median_display: z.string(),
   explanation: z.string(),
 });
 const cohortObservationSchema = z.object({
@@ -335,7 +336,6 @@ export const pageSchema = z.discriminatedUnion("page", [
       domain_indicators: z.record(z.string(), indicatorSchema.shape.indicator),
       context_hhid: nullableNumber,
       context_source: z.string(),
-      indicator_cards: z.array(indicatorSchema),
       navigation_context: textMap,
     }),
   }),

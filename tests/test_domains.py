@@ -58,7 +58,7 @@ class DomainTests(unittest.TestCase):
         assert card.numeric is not None and card.numeric.percentile is not None
         self.assertEqual((card.numeric.count, card.total, card.numeric.median), (n, 11895, middle))
         self.assertAlmostEqual(card.numeric.percentile, 100 * (below + equal / 2) / n)
-        self.assertEqual(card.value, 'R1,670.00')
+        self.assertEqual(card.value, 1670.0)
 
     def test_categories_have_frequency_not_percentiles_and_all_responses_accounted(self) -> None:
         card = self.cards(Domain.EDUCATION, 4, 314585, 407986)[0]
@@ -89,7 +89,8 @@ class DomainTests(unittest.TestCase):
         assert isinstance(pid, int)
         card = self.cards(Domain.FINANCES, 4, pid, None)[2]
         self.assertTrue(card.available)
-        self.assertTrue(card.value.startswith('\N{MINUS SIGN}R'))
+        assert isinstance(card.value, float)
+        self.assertLess(card.value, 0)
         assert card.numeric is not None
         self.assertIsNotNone(card.numeric.percentile)
         expected = self.scalar("""SELECT count(*) FROM individual_derived WHERE wave = 4
@@ -129,15 +130,17 @@ class DomainTests(unittest.TestCase):
                     data = response.get_json()['data']
                     self.assertEqual(data['selected_domain'], domain.value)
                     self.assertEqual(data['navigation_context']['domain'], domain.value)
-                    self.assertEqual(len(data['indicator_cards']), sizes[domain])
+                    self.assertEqual(len(data['domain_indicators']), sizes[domain])
+                    self.assertNotIn('indicator_cards', data)
         self.assertEqual(client.get('/people/314585?domain=invalid').status_code, 400)
 
     def test_benchmarks_ignore_overview_filters_and_raw_fields_remain_available(self) -> None:
         client = create_app(store()).test_client()
-        plain = client.get('/people/314585?domain=finances').get_json()['data']
-        filtered = client.get('/people/314585?domain=finances&age_min=130&gender=1').get_json()['data']
-        self.assertAlmostEqual(plain['indicator_cards'][0]['numeric']['percentile'], 15.0, places=0)
-        self.assertEqual(filtered['indicator_cards'][0]['numeric'], plain['indicator_cards'][0]['numeric'])
+        cell = '/people/314585/timeline?domain=finances&cell=household_income'
+        plain = client.get(cell).get_json()['detail']['card']
+        filtered = client.get(f'{cell}&age_min=130&gender=1').get_json()['detail']['card']
+        self.assertAlmostEqual(plain['numeric']['percentile'], 15.0, places=0)
+        self.assertEqual(filtered['numeric'], plain['numeric'])
         raw = client.get('/people/314585?domain=work&module=adult&field=em1hrs').get_json()['data']
         self.assertEqual(
             (raw['selected_domain'], raw['selected_module'], raw['field_search']), ('work', 'adult', 'em1hrs')

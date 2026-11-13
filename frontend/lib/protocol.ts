@@ -75,9 +75,6 @@ const fieldValueSchema = z.object({
   variable_id: z.string(),
   value: z.string(),
 });
-const cardSchema = indicatorSchema
-  .omit({ indicator: true, variable: true })
-  .extend({ indicator_id: z.string(), variable_id: z.string().nullable() });
 const readingSchema = z.union([
   z.object({
     person: z.number(),
@@ -136,12 +133,8 @@ export const wirePageSchema = z.discriminatedUnion("page", [
         from_wave: true,
         from_residents: true,
         fields: true,
-        indicator_cards: true,
       })
-      .extend({
-        fields: z.array(fieldValueSchema),
-        indicator_cards: z.array(cardSchema),
-      }),
+      .extend({ fields: z.array(fieldValueSchema) }),
   }),
   z.object({
     ...envelope,
@@ -301,19 +294,6 @@ export function hydrate(wire: WirePage, catalog: Metadata, session: Session): Pa
           from_wave: navigation.from_wave ? Number(navigation.from_wave) : null,
           from_residents: navigation.from_residents ?? null,
           fields: data.fields.map((field) => fieldFor(catalog, field)),
-          indicator_cards: data.indicator_cards.map((card) => {
-            const indicator = data.domain_indicators[card.indicator_id];
-            if (!indicator)
-              throw new Error(`Unknown indicator ${card.indicator_id}.`);
-            return {
-              ...card,
-              indicator,
-              variable:
-                card.variable_id === null
-                  ? null
-                  : variableFor(catalog, card.variable_id),
-            };
-          }),
         },
       });
     }

@@ -9,7 +9,7 @@ from .data import (Dataset, Employment, Field, Filters, Gender, HouseholdWave, M
                    MODULE_LABELS, PERSON_MODULES, HOUSEHOLD_MODULES, Relationship)
 from .modules.concepts import Concept, ConceptNotFound, ConceptsFacade, State
 from .modules.distributions import NumericPosition
-from .modules.domains import CategoryBar, ConceptCard, Domain, DomainEntry, DomainsFacade
+from .modules.domains import CategoryBar, Domain, DomainEntry, DomainsFacade
 from .modules.rules import Issue
 from .family import FamilyGraph, FamilyNode, LinkKind, Reading
 from .layout import FamilyLayout
@@ -113,7 +113,7 @@ def concept_detail(concept: Concept, waves: tuple[int, ...]) -> ConceptDetail:
 
 
 def domain_indicators(domain: DomainEntry, concepts: ConceptsFacade) -> dict[str, IndicatorMetadata]:
-    """The indicator entries of a domain's cards, keyed like `indicator_values`; for user domains these are not in
+    """The indicator entries of a domain's cards, keyed like `indicator_id`; for user domains these are not in
     the catalogue. A concept that no longer exists is titled by its key; its card says it is gone."""
     def entry(key: str) -> IndicatorMetadata:
         try:
@@ -215,7 +215,7 @@ def field_values(fields: list[Field]) -> tuple[WireField, ...]:
 class WireIndicatorCard:
     indicator_id: str
     variable_id: str | None
-    value: str
+    value: str | float
     raw: str
     available: bool
     population: str
@@ -224,14 +224,7 @@ class WireIndicatorCard:
     numeric: NumericPosition | None
     categories: tuple[CategoryBar, ...]
     same_percent: float | None
-    median_display: str
     explanation: str
-
-
-def indicator_values(domain: str, cards: tuple[ConceptCard, ...], wave: int, catalog: MetadataCatalog) -> tuple[WireIndicatorCard, ...]:
-    return tuple(WireIndicatorCard(f'{domain}:{index}',catalog.by_field[(wave,card.source.module.value,card.source.column)] if card.source else None,
-        card.value,card.raw,card.available,card.population,card.total,card.excluded,card.numeric,card.categories,
-        card.same_percent,card.median_display,card.explanation) for index, card in enumerate(cards))
 
 
 @dataclass(frozen=True)
@@ -378,7 +371,6 @@ class PersonData:
     selected_domain: str
     context_hhid: int | None
     context_source: str
-    indicator_cards: tuple[WireIndicatorCard, ...]
     navigation_context: dict[str, str]
     domain_tabs: tuple[DomainEntry, ...]
     domain_indicators: dict[str, IndicatorMetadata]

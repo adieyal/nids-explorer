@@ -20,7 +20,7 @@ from .modules.domains import DomainConflict, DomainNotFound, InvalidDomain
 from .cohorts import EmploymentState, STATE_LABELS, baseline_description, cohort_history, trajectories, CohortHistory
 from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, StoryData, HouseholdData,
                        CohortData, VariablesData, SavedCohortsData, TrajectoryValues, FamilyTableBuilder,
-                       PredicateData, WireIndicatorCard, CohortSummary, FamilySnapshot, RESIDENCY_VIEWS, concept_detail, domain_indicators, field_values, indicator_metadata, indicator_values,
+                       PredicateData, WireIndicatorCard, CohortSummary, FamilySnapshot, RESIDENCY_VIEWS, concept_detail, domain_indicators, field_values, indicator_metadata,
                        story_snapshots, variable_id)
 from .layout import household_layout
 from .api import COHORT, VERSUS, Versus, cohort_routes, ref_json, scope, scope_errors, trajectories_blueprint, view_routes
@@ -669,7 +669,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
                 persons=active.members if active else None,cohort_name=active.ref.name if active else None)
             detail={'card':WireIndicatorCard(card.concept,catalog.by_field[(wave,card.source.module.value,card.source.column)] if card.source else None,
                 card.value,card.raw,card.available,card.population,card.total,card.excluded,card.numeric,card.categories,
-                card.same_percent,card.median_display,card.explanation),'indicator':indicator_metadata(concepts.get_concept(cell))}
+                card.same_percent,card.explanation),'indicator':indicator_metadata(concepts.get_concept(cell))}
         return app.json.response(pid=pid,domain=selected_domain.id,
             waves=[{'wave':status.wave,'status':status.status,'hhid':status.hhid} for status in found.waves],
             rows=rows,concepts=described,detail=detail)
@@ -741,11 +741,8 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
                     context_hhid = roster_hhid
                 elif len(household_memberships)==1:
                     context_hhid = household_memberships[0][1]
-            active=active_cohort()
-            cards=domains.cards(selected_domain.id,current.wave,pid=pid,hhid=context_hhid,
-                persons=active.members if active else None,cohort_name=active.ref.name if active else None)
             wire=PersonData(current,pid,history,household_memberships,selected,search,roster_hhid,exists,
-                field_values(fields),selected_domain.id,context_hhid,context_source,indicator_values(selected_domain.id,cards,current.wave,catalog),navigation,
+                field_values(fields),selected_domain.id,context_hhid,context_source,navigation,
                 domains.list_domains(),domain_indicators(selected_domain,concepts))
             return render_page('person',wire)
 
@@ -826,7 +823,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
             cohort_name=active.ref.name if active else None)
         wire=[WireIndicatorCard(card.concept,catalog.by_field[(wave,card.source.module.value,card.source.column)] if card.source else None,
             card.value,card.raw,card.available,card.population,card.total,card.excluded,card.numeric,card.categories,
-            card.same_percent,card.median_display,card.explanation) for card in cards]
+            card.same_percent,card.explanation) for card in cards]
         found=[concepts.get_concept(card.concept) for card in cards]
         indicators={concept.key: indicator_metadata(concept) for concept in found if concept.provenance is Provenance.AUTOMATIC}
         return app.json.response(domain=domain.id,cards=wire,indicators=indicators)
