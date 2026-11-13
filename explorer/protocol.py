@@ -6,9 +6,36 @@ from .cohorts import CohortObservation, EmploymentState, STATE_LABELS
 from .data import (Dataset, Employment, Field, Filters, Gender, HouseholdWave, Member, Module,
                    Observation, Outcome, Person, Sort, Summary, Transition, Variable,
                    MODULE_LABELS, PERSON_MODULES, HOUSEHOLD_MODULES, Relationship)
-from .domains import Domain, DOMAINS, Indicator, IndicatorCard, NumericContext, CategoryBar
+from .modules.concepts import Concept, ConceptsFacade
+from .modules.distributions import NumericPosition
+from .modules.domains import CategoryBar, ConceptCard, Domain, DomainsFacade
 from .family import FamilyGraph, FamilyNode, LinkKind, Reading
 from .layout import FamilyLayout, family_layout
+
+
+@dataclass(frozen=True)
+class IndicatorSource:
+    module: str
+    column: str
+
+
+@dataclass(frozen=True)
+class IndicatorMetadata:
+    title: str
+    sources: tuple[IndicatorSource, ...]
+    measure: str
+    unit: str
+    minimum: float | None
+    maximum: float | None
+    note: str
+
+
+def indicator_metadata(concept: Concept) -> IndicatorMetadata:
+    """A concept as the wave-independent indicator entry the frontend catalogue carries: its distinct sources in
+    binding order, and the range of its first binding (every binding of a seeded concept has the same range)."""
+    sources = dict.fromkeys(IndicatorSource(source.module.value, source.column) for binding in concept.bindings for source in binding.sources)
+    first = concept.bindings[0]
+    return IndicatorMetadata(concept.title, tuple(sources), concept.kind.value, concept.unit, first.minimum, first.maximum, concept.note)
 
 
 @dataclass(frozen=True)
@@ -34,7 +61,7 @@ class Metadata:
     variables: dict[str, VariableMetadata]
     sources: list[str]
     codebooks: list[dict[str, str]]
-    indicators: dict[str, Indicator]
+    indicators: dict[str, IndicatorMetadata]
     domains: dict[Domain, DomainMetadata]
     modules: dict[Module, str]
     person_modules: tuple[Module, ...]
@@ -53,7 +80,7 @@ def variable_id(variable: Variable) -> str:
 
 
 class MetadataCatalog:
-    def __init__(self, data: Dataset) -> None:
+    def __init__(self, data: Dataset, concepts: ConceptsFacade, domains: DomainsFacade) -> None:
         total, definitions = data.variables('', None, None, limit=100_000)
         if total != len(definitions):
             raise ValueError('The metadata catalog must contain every source definition.')
@@ -80,8 +107,8 @@ class MetadataCatalog:
                 codebooks.append(variable.codes)
             references[identifier] = VariableMetadata(variable.wave,variable.module,variable.name,variable.source_name,variable.label,source_id,codebook_id)
         self.data = Metadata(references,sources,codebooks,
-            {f'{domain}:{index}': indicator for domain, definition in DOMAINS.items() for index, indicator in enumerate(definition.indicators)},
-            {domain: DomainMetadata(definition.title, definition.description, tuple(f'{domain}:{index}' for index in range(len(definition.indicators)))) for domain, definition in DOMAINS.items()},
+            {f'{definition.key}:{index}': indicator_metadata(concepts.get_concept(key)) for definition in domains.definitions() for index, key in enumerate(definition.concepts)},
+            {definition.key: DomainMetadata(definition.title, definition.description, tuple(f'{definition.key}:{index}' for index in range(len(definition.concepts)))) for definition in domains.definitions()},
             MODULE_LABELS, PERSON_MODULES, HOUSEHOLD_MODULES, tuple(Gender), tuple(Employment), tuple(Outcome),
             STATE_LABELS, tuple(EmploymentState), {wave: data.outcome_labels(wave) for wave in range(1, 5)}, data.coverage())
 
@@ -106,15 +133,15 @@ class WireIndicatorCard:
     population: str
     total: int
     excluded: int
-    numeric: NumericContext | None
+    numeric: NumericPosition | None
     categories: tuple[CategoryBar, ...]
     same_percent: float | None
     median_display: str
     explanation: str
 
 
-def indicator_values(domain: Domain, cards: tuple[IndicatorCard, ...]) -> tuple[WireIndicatorCard, ...]:
-    return tuple(WireIndicatorCard(f'{domain}:{index}',variable_id(card.variable) if card.variable else None,
+def indicator_values(domain: Domain, cards: tuple[ConceptCard, ...], wave: int, catalog: MetadataCatalog) -> tuple[WireIndicatorCard, ...]:
+    return tuple(WireIndicatorCard(f'{domain}:{index}',catalog.by_field[(wave,card.source.module.value,card.source.column)] if card.source else None,
         card.value,card.raw,card.available,card.population,card.total,card.excluded,card.numeric,card.categories,
         card.same_percent,card.median_display,card.explanation) for index, card in enumerate(cards))
 

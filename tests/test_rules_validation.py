@@ -21,7 +21,7 @@ REASONS = frozenset({'not_collected', 'no_record', 'missing_code', 'out_of_range
 
 
 def concept(key: str, kind: Kind, waves: tuple[int, ...], states: tuple[str, ...] = ()) -> Concept:
-    binding = Binding(waves, (), frozenset(), {}, {}, None, None)
+    binding = Binding(waves, (), None, None)
     return Concept(key, key, Entity.PERSON, kind, '', '', tuple(State(state, state) for state in states), (binding,))
 
 

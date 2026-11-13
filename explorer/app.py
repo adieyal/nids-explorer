@@ -16,7 +16,7 @@ from flask import Flask, Response, abort, request, url_for, g
 from werkzeug.exceptions import HTTPException
 
 from .data import Dataset, Filters, Module, Sort, LookupKind, PERSON_MODULES, HOUSEHOLD_MODULES
-from .domains import Domain, domain_cards
+from .modules.domains import Domain
 from .cohorts import EmploymentState, STATE_LABELS, baseline_description, cohort_history, trajectories, CohortHistory
 from .saved import CohortStore, SavedCohort, SavedSummary, STORE_PATH
 from .family import household_family, family_svg
@@ -25,6 +25,7 @@ from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, Stor
                        CohortData, VariablesData, SavedCohortsData, TrajectoryValues, FamilyTableBuilder,
                        field_values, indicator_values, story_snapshots, variable_id)
 from .layout import family_layout
+from .composition import build_concepts, build_domains, check_concepts, connect
 
 PAGE_SIZE = 40
 
@@ -36,7 +37,12 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
     # opens its own connection, with its own temporary saved-cohort table.
     database = Dataset()
     finalize(app,database.close)
-    catalog=MetadataCatalog(database)
+    survey = connect()
+    finalize(app,survey.close)
+    concepts = build_concepts(survey)
+    check_concepts(concepts)
+    domains = build_domains(survey,concepts)
+    catalog=MetadataCatalog(database,concepts,domains)
     catalog_json=app.json.dumps(catalog.data,separators=(',', ':'),sort_keys=True)
     metadata_version=hashlib.sha256(catalog_json.encode()).hexdigest()
     metadata_json='{"version":'+app.json.dumps(metadata_version)+','+catalog_json[1:]
@@ -357,9 +363,11 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
                     context_hhid = roster_hhid
                 elif len(household_memberships)==1:
                     context_hhid = household_memberships[0][1]
-            cards=domain_cards(data,pid,current.wave,context_hhid,selected_domain)
+            saved=active_cohort()
+            cards=domains.cards(selected_domain,current.wave,pid=pid,hhid=context_hhid,
+                persons=frozenset(saved.members) if saved else None,cohort_name=saved.summary.name if saved else None)
             wire=PersonData(current,pid,history,household_memberships,selected,search,roster_hhid,exists,
-                field_values(fields),selected_domain,context_hhid,context_source,indicator_values(selected_domain,cards),cohort_back,navigation)
+                field_values(fields),selected_domain,context_hhid,context_source,indicator_values(selected_domain,cards,current.wave,catalog),cohort_back,navigation)
             return render_page('person',wire)
 
     @app.get('/people/<int:pid>/households')

@@ -22,9 +22,9 @@ root_package = "explorer"
 include_external_packages = true
 
 [[tool.importlinter.contracts]]
-name = "concepts imports no adapters, delivery, composition or infrastructure"
+name = "modules import no adapters, delivery, composition or infrastructure"
 type = "forbidden"
-source_modules = ["explorer.modules.concepts"]
+source_modules = ["explorer.modules.concepts", "explorer.modules.distributions", "explorer.modules.domains"]
 forbidden_modules = [
     "explorer.persistence",
     "explorer.api",
@@ -74,6 +74,26 @@ source_modules = ["explorer.modules.rules.domain"]
 forbidden_modules = ["explorer.modules.concepts"]
 
 [[tool.importlinter.contracts]]
+name = "distributions internals are imported only through the module root"
+type = "protected"
+protected_modules = [
+    "explorer.modules.distributions.application",
+    "explorer.modules.distributions.domain",
+    "explorer.modules.distributions.facade",
+]
+allowed_importers = ["explorer.modules.distributions"]
+
+[[tool.importlinter.contracts]]
+name = "domains internals are imported only through the module root"
+type = "protected"
+protected_modules = [
+    "explorer.modules.domains.application",
+    "explorer.modules.domains.domain",
+    "explorer.modules.domains.facade",
+]
+allowed_importers = ["explorer.modules.domains"]
+
+[[tool.importlinter.contracts]]
 name = "modules keep facade above application above domain"
 type = "layers"
 containers = ["explorer.modules.*"]
@@ -88,7 +108,6 @@ forbidden_modules = [
     "explorer.api",
     "explorer.data",
     "explorer.cohorts",
-    "explorer.domains",
     "explorer.family",
     "explorer.saved",
     "explorer.protocol",
@@ -107,9 +126,9 @@ line-length = 120
 quote-style = "single"
 # Legacy files are not reformatted (see the comment above).
 exclude = [
-    "explorer/{__main__,app,api,data,cohorts,domains,family,saved,protocol,layout}.py",
+    "explorer/{__main__,app,api,data,cohorts,family,saved,protocol,layout}.py",
     "scripts/{audit_payloads,benchmark_explorer,build_dataset,download_batch,export_refine,make_proposal,validate_dataset,verify_downloads}.py",
-    "tests/test_{api,cohorts,domains,explorer,family,household_history,layout,performance,protocol,saved_trajectories}.py",
+    "tests/test_{api,cohorts,explorer,family,household_history,layout,performance,protocol,saved_trajectories}.py",
 ]
 
 [tool.ruff.lint]
@@ -121,9 +140,9 @@ force-sort-within-sections = true
 # Legacy exemptions: everything except F and E9 is ignored for the same files
 # that are excluded from `ruff format` above. Keep the three lists identical.
 [tool.ruff.lint.per-file-ignores]
-"explorer/{__main__,app,api,data,cohorts,domains,family,saved,protocol,layout}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
+"explorer/{__main__,app,api,data,cohorts,family,saved,protocol,layout}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
 "scripts/{audit_payloads,benchmark_explorer,build_dataset,download_batch,export_refine,make_proposal,validate_dataset,verify_downloads}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
-"tests/test_{api,cohorts,domains,explorer,family,household_history,layout,performance,protocol,saved_trajectories}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
+"tests/test_{api,cohorts,explorer,family,household_history,layout,performance,protocol,saved_trajectories}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
 
 [tool.mypy]
 python_version = "3.12"

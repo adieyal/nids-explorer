@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 
-from .model import Concept, Kind, SourceVariable
+from .model import Concept, Kind, SourceVariable, SurveyModule
 
 
 class Severity(StrEnum):
@@ -34,7 +34,7 @@ def validate(concepts: Iterable[Concept], variables: Iterable[SourceVariable]) -
     return tuple(issues)
 
 
-def _concept_issues(concept: Concept, dictionary: dict[tuple[int, str, str], SourceVariable]) -> list[Issue]:
+def _concept_issues(concept: Concept, dictionary: dict[tuple[int, SurveyModule, str], SourceVariable]) -> list[Issue]:
     issues: list[Issue] = []
 
     def error(wave: int | None, message: str) -> None:
@@ -43,30 +43,39 @@ def _concept_issues(concept: Concept, dictionary: dict[tuple[int, str, str], Sou
     states = {state.key for state in concept.states}
     bound: set[int] = set()
     for binding in concept.bindings:
+        waves = list(binding.waves)
         for wave in binding.waves:
             if wave in bound:
                 error(wave, 'wave is bound more than once')
             bound.add(wave)
-        for code, state in sorted(binding.codes.items()):
-            if state not in states:
+        if binding.minimum is not None and binding.maximum is not None and binding.minimum > binding.maximum:
+            error(None, f'the binding for waves {waves} has min {binding.minimum} above max {binding.maximum}')
+        for source in binding.sources:
+            name = f'{source.module}.{source.column}'
+            if source.module.entity is not concept.entity:
                 error(
-                    None,
-                    f'code {code} in the binding for waves {list(binding.waves)} maps to undefined state {state!r}',
+                    None, f'{name} holds {source.module.entity} records, but the concept is a {concept.entity} concept'
                 )
-        for wave in binding.waves:
-            for source in binding.sources:
+            for code, state in sorted(source.codes.items()):
+                if state not in states:
+                    error(
+                        None, f'{name} code {code} in the binding for waves {waves} maps to undefined state {state!r}'
+                    )
+            for wave in binding.waves:
                 variable = dictionary.get((wave, source.module, source.column))
                 if variable is None:
-                    error(wave, f'{source.module}.{source.column} is not in the variable dictionary')
+                    error(wave, f'{name} is not in the variable dictionary')
                     continue
                 if concept.kind is not Kind.CATEGORY:
                     continue
+                for code in sorted(source.codes):
+                    if code not in variable.codes:
+                        error(wave, f'{name} maps code {code}, which the dictionary does not label')
                 for code in sorted(variable.codes):
-                    if code not in binding.missing and code not in binding.codes and code not in binding.dropped:
+                    if code not in source.missing and code not in source.codes and code not in source.dropped:
                         error(
                             wave,
-                            f'{source.module}.{source.column} code {code} ({variable.codes[code]!r}) '
-                            'is neither missing, mapped nor dropped',
+                            f'{name} code {code} ({variable.codes[code]!r}) is neither missing, mapped nor dropped',
                         )
     columns = {(source.module, source.column) for binding in concept.bindings for source in binding.sources}
     for wave, module, column in sorted(dictionary):

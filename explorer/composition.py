@@ -1,21 +1,48 @@
-"""Builds adapters and module facades from configuration."""
+"""Builds adapters and module facades from configuration, and checks curated definitions at startup."""
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import duckdb
 
-from explorer.modules.concepts import ConceptsFacade
+from explorer.data import DATABASE
+from explorer.modules.concepts import ConceptDefinitionError, ConceptsFacade
+from explorer.modules.distributions import DistributionsFacade
+from explorer.modules.domains import DomainsFacade
+from explorer.persistence.duckdb.concepts.values import DuckDbConceptValues
 from explorer.persistence.duckdb.concepts.variable_catalogue import DuckDbVariableCatalogue
+from explorer.persistence.duckdb.distributions.counts import DuckDbValueCounts
 from explorer.persistence.files.concepts import TomlConceptRepository
 
-DATABASE = Path(__file__).resolve().parents[1] / 'data/derived/nids.duckdb'
 CONCEPTS_FILE = Path(__file__).with_name('concepts.toml')
+logger = logging.getLogger(__name__)
 
 
-def build_concepts(database: Path = DATABASE, concepts_file: Path = CONCEPTS_FILE) -> ConceptsFacade:
+def connect(database: Path = DATABASE) -> duckdb.DuckDBPyConnection:
+    """The read-only survey connection that every DuckDB adapter shares; whoever opens it closes it."""
+    return duckdb.connect(str(database), read_only=True)
+
+
+def build_concepts(connection: duckdb.DuckDBPyConnection, concepts_file: Path = CONCEPTS_FILE) -> ConceptsFacade:
     return ConceptsFacade.from_ports(
         concepts=TomlConceptRepository(concepts_file),
-        catalogue=DuckDbVariableCatalogue(duckdb.connect(str(database), read_only=True)),
+        catalogue=DuckDbVariableCatalogue(connection),
+        values=DuckDbConceptValues(connection),
     )
+
+
+def build_domains(connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade) -> DomainsFacade:
+    distributions = DistributionsFacade.from_ports(counts=DuckDbValueCounts(connection))
+    return DomainsFacade.from_ports(concepts=concepts, distributions=distributions)
+
+
+def check_concepts(concepts: ConceptsFacade) -> None:
+    """Refuses to start with invalid curated concepts; logs warnings."""
+    report = concepts.validate()
+    for issue in report.warnings:
+        logger.warning('concept %s, wave %s: %s', issue.concept, issue.wave, issue.message)
+    if report.errors:
+        details = '; '.join(f'{issue.concept} (wave {issue.wave}): {issue.message}' for issue in report.errors)
+        raise ConceptDefinitionError(f'Curated concepts are invalid: {details}')

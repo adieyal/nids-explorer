@@ -11,14 +11,16 @@ from explorer.modules.concepts import (
     Concept,
     ConceptDefinitionError,
     Entity,
+    FrozenMap,
     Kind,
     Source,
     State,
+    SurveyModule,
 )
 
 CONCEPT_KEYS = frozenset({'key', 'title', 'entity', 'kind', 'unit', 'note', 'states', 'binding'})
-BINDING_KEYS = frozenset({'waves', 'sources', 'missing', 'codes', 'dropped', 'min', 'max'})
-SOURCE_KEYS = frozenset({'module', 'column', 'group'})
+BINDING_KEYS = frozenset({'waves', 'source', 'min', 'max'})
+SOURCE_KEYS = frozenset({'module', 'column', 'group', 'missing', 'codes', 'dropped'})
 STATE_KEYS = frozenset({'key', 'label'})
 
 
@@ -79,41 +81,47 @@ def _state(raw: object, where: str) -> State:
 def _binding(raw: object, kind: Kind, where: str) -> Binding:
     entry = _table(raw, where)
     _check_keys(entry, BINDING_KEYS, where)
-    if kind is Kind.CATEGORY:
-        if 'min' in entry or 'max' in entry:
-            raise ConceptDefinitionError(f'{where}: category concepts have no range')
-        codes = {
-            _code(code, where): _str(state, f'{where} code {code}')
-            for code, state in _table(_required(entry, 'codes', where), f'{where} codes').items()
-        }
-    elif 'codes' in entry:
-        raise ConceptDefinitionError(f'{where}: only category concepts map codes')
-    else:
-        codes = {}
+    if kind is Kind.CATEGORY and ('min' in entry or 'max' in entry):
+        raise ConceptDefinitionError(f'{where}: category concepts have no range')
     waves = tuple(_int(wave, f'{where} waves') for wave in _list(_required(entry, 'waves', where), f'{where} waves'))
-    sources = tuple(_source(source, where) for source in _list(_required(entry, 'sources', where), f'{where} sources'))
+    sources = tuple(
+        _source(source, kind, f'{where} source')
+        for source in _list(_required(entry, 'source', where), f'{where} source')
+    )
     if not waves or not sources:
         raise ConceptDefinitionError(f'{where}: waves and sources must not be empty')
-    missing = frozenset(
-        _int(code, f'{where} missing') for code in _list(_required(entry, 'missing', where), f'{where} missing')
-    )
-    reasons = _table(entry.get('dropped', {}), f'{where} dropped')
-    dropped = {_code(code, where): _text(reasons, code, f'{where} dropped') for code in reasons}
     return Binding(
         waves=waves,
         sources=sources,
-        missing=missing,
-        codes=codes,
-        dropped=dropped,
         minimum=_number(entry, 'min', where),
         maximum=_number(entry, 'max', where),
     )
 
 
-def _source(raw: object, where: str) -> Source:
-    entry = _table(raw, f'{where} source')
-    _check_keys(entry, SOURCE_KEYS, f'{where} source')
-    return Source(*(_text(entry, name, f'{where} source') for name in ('module', 'column', 'group')))
+def _source(raw: object, kind: Kind, where: str) -> Source:
+    entry = _table(raw, where)
+    _check_keys(entry, SOURCE_KEYS, where)
+    if kind is Kind.CATEGORY:
+        codes = FrozenMap(
+            (_code(code, where), _str(state, f'{where} code {code}'))
+            for code, state in _table(_required(entry, 'codes', where), f'{where} codes').items()
+        )
+    elif 'codes' in entry:
+        raise ConceptDefinitionError(f'{where}: only category concepts map codes')
+    else:
+        codes = FrozenMap()
+    missing = frozenset(
+        _int(code, f'{where} missing') for code in _list(_required(entry, 'missing', where), f'{where} missing')
+    )
+    reasons = _table(entry.get('dropped', {}), f'{where} dropped')
+    return Source(
+        module=_choice(SurveyModule, entry, 'module', where),
+        column=_text(entry, 'column', where),
+        group=_text(entry, 'group', where),
+        missing=missing,
+        codes=codes,
+        dropped=FrozenMap((_code(code, where), _text(reasons, code, f'{where} dropped')) for code in reasons),
+    )
 
 
 def _check_keys(entry: Mapping[str, object], allowed: frozenset[str], where: str) -> None:
@@ -139,7 +147,7 @@ def _optional_text(entry: Mapping[str, object], name: str, where: str) -> str:
     return _str(entry[name], f'{where} {name}') if name in entry else ''
 
 
-def _choice[E: (Kind, Entity)](kind: type[E], entry: Mapping[str, object], name: str, where: str) -> E:
+def _choice[E: (Kind, Entity, SurveyModule)](kind: type[E], entry: Mapping[str, object], name: str, where: str) -> E:
     value = _text(entry, name, where)
     try:
         return kind(value)
