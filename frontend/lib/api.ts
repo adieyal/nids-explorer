@@ -225,7 +225,8 @@ const householdWaveSchema = z.object({
 export const indicatorSchema = z.object({
   indicator: z.object({
     title: z.string(),
-    kind: z.string(),
+    // "money", "number", "category", or "removed" for a concept that is gone.
+    measure: z.string(),
     unit: z.string(),
     note: z.string(),
   }),
