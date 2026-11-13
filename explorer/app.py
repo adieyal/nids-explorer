@@ -4,16 +4,16 @@ from __future__ import annotations
 import csv
 import hashlib
 import gzip
-from dataclasses import asdict
+from dataclasses import asdict, dataclass
 import io
 import re
 from pathlib import Path
-from typing import Iterator
+from typing import Iterable, Iterator
 from weakref import finalize
 from functools import lru_cache
 
 from flask import Flask, Response, abort, request, url_for, g
-from werkzeug.exceptions import HTTPException
+from werkzeug.exceptions import BadRequest, HTTPException
 
 from .data import Dataset, Filters, Module, Sort, LookupKind, PERSON_MODULES, HOUSEHOLD_MODULES
 from .modules.domains import Domain
@@ -23,12 +23,37 @@ from .family import household_family, family_svg
 from .api import CohortSummary, FamilySnapshot, RESIDENCY_VIEWS
 from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, StoryData, HouseholdData,
                        CohortData, VariablesData, SavedCohortsData, TrajectoryValues, FamilyTableBuilder,
-                       field_values, indicator_values, story_snapshots, variable_id)
+                       PredicateData, field_values, indicator_values, story_snapshots, variable_id)
 from .layout import family_layout
-from .composition import build_concepts, build_distributions, build_domains, check_concepts, connect
+from .composition import build_concepts, build_distributions, build_domains, build_rules, check_concepts, connect
 from .modules.concepts import ConceptNotFound
+from .modules.rules import And, FilterSyntaxError, Issue
 
 PAGE_SIZE = 40
+
+class FilterError(BadRequest):
+    """Filters that cannot be parsed or fail validation; the response lists each issue."""
+    def __init__(self, issues: tuple[Issue, ...]) -> None:
+        super().__init__(description='; '.join(issue.message for issue in issues))
+        self.issues = issues
+
+@dataclass(frozen=True)
+class Selection:
+    """The people a request's filters select: legacy parameters translated, then its `f=` filters, ANDed."""
+    filters: Filters
+    predicate: And | None
+    texts: tuple[str, ...]
+    warnings: tuple[Issue, ...]
+
+    @property
+    def data(self) -> PredicateData:
+        return PredicateData(self.texts,self.warnings)
+
+    @property
+    def extra(self) -> tuple[str, ...]:
+        """The `f=` filters that are not translated legacy parameters."""
+        legacy=self.filters.predicate_filters()
+        return tuple(text for text in self.texts if text not in legacy)
 
 def create_app(store_path: Path = STORE_PATH) -> Flask:
     app = Flask(__name__)
@@ -44,6 +69,7 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
     check_concepts(concepts)
     distributions = build_distributions(survey,concepts)
     domains = build_domains(concepts,distributions)
+    rules = build_rules(survey,concepts)
     catalog=MetadataCatalog(database,concepts,domains)
     catalog_json=app.json.dumps(catalog.data,separators=(',', ':'),sort_keys=True)
     metadata_version=hashlib.sha256(catalog_json.encode()).hexdigest()
@@ -62,9 +88,40 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
     def active_cohort() -> SavedCohort | None:
         return g.get('active_cohort')
 
-    def dataset() -> Dataset:
+    def dataset(chosen: Selection | None = None) -> Dataset:
         saved=active_cohort()
-        return Dataset(scope_ids=saved.members if saved else None,cohort_name=saved.summary.name if saved else None)
+        return Dataset(scope_ids=saved.members if saved else None,cohort_name=saved.summary.name if saved else None,
+                       selected=matching(chosen) if chosen else None)
+
+    def select(current: Filters, extra: Iterable[str]) -> Selection:
+        """Translate `current` and AND it with `extra` filters; raises `FilterError` for syntax or validation errors."""
+        texts=(*current.predicate_filters(),*extra)
+        try:
+            predicate=rules.parse_filters(texts)
+        except FilterSyntaxError as error:
+            concept,colon,_=error.text.partition(':')
+            raise FilterError((Issue(concept if colon else None,str(error)),)) from error
+        if predicate is None:
+            return Selection(current,None,(),())
+        report=rules.validate(predicate)
+        if report.errors:
+            raise FilterError(report.errors)
+        return Selection(current,predicate,rules.format_filters(predicate),report.warnings)
+
+    def requested(current: Filters) -> Selection:
+        return select(current,request.args.getlist('f'))
+
+    def matching(chosen: Selection) -> tuple[int, ...] | None:
+        return rules.matching_people(chosen.predicate,chosen.filters.wave) if chosen.predicate else None
+
+    def baseline_selection() -> Selection:
+        """The cohort baseline: the active saved cohort's definition, else the request's filters."""
+        saved=active_cohort()
+        if saved is None:
+            return requested(filters())
+        baseline=saved.summary.baseline
+        legacy=baseline.predicate_filters()
+        return select(baseline,(text for text in saved.filters if text not in legacy))
 
     def session_revision(summaries: tuple[SavedSummary, ...]) -> str:
         content=app.json.dumps(summaries,separators=(',', ':'),sort_keys=True)
@@ -201,9 +258,10 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
     def save_cohort() -> Response:
         try:
             baseline=Filters.parse(request.form)
-            with dataset() as data:
-                members=tuple(person.pid for person in data.people(baseline,limit=None))
-            saved=store.save(request.form.get('name',''),baseline,members)
+            chosen=select(baseline,request.form.getlist('f'))
+            with dataset(chosen) as data:
+                members=tuple(person.pid for person in data.people(baseline.wave,limit=None))
+            saved=store.save(request.form.get('name',''),baseline.wave,chosen.texts,members)
         except ValueError as error:
             abort(400,description=str(error))
         response=redirect_page(url_for('cohort',cohort_id=saved.summary.identifier))
@@ -228,13 +286,14 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
     @app.get('/')
     def overview() -> Response:
         current = filters()
+        chosen = requested(current)
         sort = selected_sort()
-        with dataset() as data:
-            summary = data.summary(current)
+        with dataset(chosen) as data:
+            summary = data.summary(current.wave,chosen.texts)
             pages = max(1,(summary.total+PAGE_SIZE-1)//PAGE_SIZE)
             page = min(positive_parameter('page'),pages)
-            people=data.people(current,PAGE_SIZE,(page-1)*PAGE_SIZE,sort)
-            return render_page('overview',OverviewData(current,sort,summary,people,page,pages))
+            people=data.people(current.wave,PAGE_SIZE,(page-1)*PAGE_SIZE,sort)
+            return render_page('overview',OverviewData(current,sort,summary,people,page,pages,chosen.data))
 
     @app.get('/lookup')
     def lookup() -> Response:
@@ -265,36 +324,42 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
         return app.json.response(key=key,waves=coverage)
 
     @lru_cache(maxsize=4)
-    def saved_history(baseline: Filters, members: tuple[int,...] | None) -> CohortHistory:
-        # Survey data and saved PID snapshots stay immutable while the app runs.
-        with Dataset(scope_ids=members) as data:
-            return cohort_history(data,baseline)
+    def saved_history(wave: int, texts: tuple[str, ...], members: tuple[int,...] | None) -> CohortHistory:
+        # Survey data and saved PID snapshots stay immutable while the app runs. A saved cohort follows its
+        # members; otherwise the baseline is the people the canonical filters `texts` select in `wave`.
+        predicate=rules.parse_filters(texts) if members is None else None
+        selected=rules.matching_people(predicate,wave) if predicate else None
+        with Dataset(scope_ids=members,selected=selected) as data:
+            return cohort_history(data,wave)
 
     @app.get('/cohort')
     def cohort() -> Response:
-        baseline = active_cohort().summary.baseline if active_cohort() else filters()
+        chosen = baseline_selection()
+        baseline = chosen.filters
         follow_wave = positive_parameter('follow_wave',4)
         if follow_wave not in range(1,5):
             abort(400,description='Choose an observation wave from 1 to 4.')
         state = follow_state()
         with dataset() as data:
             saved = active_cohort()
-            history = saved_history(baseline,saved.members if saved else None)
+            history = saved_history(baseline.wave,chosen.texts,saved.members if saved else None)
             records = history.people(follow_wave,state)
             pages = max(1,(len(records)+PAGE_SIZE-1)//PAGE_SIZE)
             page = min(positive_parameter('page'),pages)
             page_records=records[(page-1)*PAGE_SIZE:page*PAGE_SIZE]
             trajectory_values=trajectories(history)
             wire=CohortData(baseline,CohortSummary(history.baseline_wave,history.size,history.snapshots),follow_wave,state,
-                baseline_description(baseline,data.outcome_labels(baseline.wave)),page_records,len(records),page,pages,
-                TrajectoryValues(trajectory_values.waves,tuple((person.pid,tuple(catalog.data.states.index(value) for value in person.states)) for person in trajectory_values.people)))
+                baseline_description(baseline,data.outcome_labels(baseline.wave),chosen.extra),page_records,len(records),page,pages,
+                TrajectoryValues(trajectory_values.waves,tuple((person.pid,tuple(catalog.data.states.index(value) for value in person.states)) for person in trajectory_values.people)),
+                chosen.data)
             return render_page('cohort',wire)
 
     @app.get('/cohort.csv')
     def cohort_export() -> Response:
-        baseline = active_cohort().summary.baseline if active_cohort() else filters()
-        with dataset() as data:
-            history = cohort_history(data,baseline)
+        chosen = baseline_selection()
+        baseline = chosen.filters
+        saved = active_cohort()
+        history = saved_history(baseline.wave,chosen.texts,saved.members if saved else None)
         def rows() -> Iterator[str]:
             yield '\ufeff'
             stream = io.StringIO()
@@ -477,6 +542,8 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
     @app.get('/export.csv')
     def export() -> Response:
         current = filters()
+        chosen = requested(current)
+        selected = matching(chosen)
         sort = selected_sort()
         saved = active_cohort()
         def rows() -> Iterator[str]:
@@ -486,8 +553,9 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
             writer.writerow(['wave','pid','age_years','gender','education','employment','link_hhid',
                              'individual_outcome','household_residents','nominal_monthly_household_income_full_imputations'])
             yield stream.getvalue(); stream.seek(0); stream.truncate(0)
-            with Dataset(scope_ids=saved.members if saved else None,cohort_name=saved.summary.name if saved else None) as data:
-                for record in data.people(current,limit=None,sort=sort):
+            with Dataset(scope_ids=saved.members if saved else None,cohort_name=saved.summary.name if saved else None,
+                         selected=selected) as data:
+                for record in data.people(current.wave,limit=None,sort=sort):
                     writer.writerow([current.wave,*asdict(record).values()])
                     yield stream.getvalue(); stream.seek(0); stream.truncate(0)
         response = Response(rows(),mimetype='text/csv')
@@ -503,6 +571,8 @@ def create_app(store_path: Path = STORE_PATH) -> Flask:
 
     @app.errorhandler(HTTPException)
     def request_error(error: HTTPException) -> tuple[Response,int]:
+        if isinstance(error,FilterError):
+            return app.json.response(error=dict(status=error.code,message=error.description),issues=error.issues),error.code
         return app.json.response(error=dict(status=error.code or 500,message=error.description)),error.code or 500
 
     return app

@@ -122,9 +122,11 @@ def employment_state(observed: bool, employment_code: int | None, outcome_code: 
 def source_code(value: Scalar) -> int | None:
     return int(value) if isinstance(value,(float,int)) else None
 
-def cohort_history(data: Dataset, baseline: Filters) -> CohortHistory:
-    where,values = baseline.where()
-    baseline_sql=f'SELECT p.pid FROM person_profile p LEFT JOIN household_wave h USING(wave,hhid) WHERE {where}'
+def cohort_history(data: Dataset, baseline_wave: int) -> CohortHistory:
+    """Follow the baseline across waves: the active saved cohort if there is one, else the people `data` selects
+    (everyone with a record in `baseline_wave` when nothing is selected)."""
+    where,values = data.cohort_where(baseline_wave)
+    baseline_sql=f'SELECT p.pid FROM person_profile p WHERE {where}'
     if data.scope_ids is not None:
         baseline_sql='SELECT pid FROM active_cohort'
         values=[]
@@ -141,7 +143,7 @@ def cohort_history(data: Dataset, baseline: Filters) -> CohortHistory:
         interview = data.status(wave,outcome,bool(has_link),bool(has_admin)) if observed_pid is not None else 'No wave evidence'
         observations.append(CohortObservation(int(pid),int(wave),state,code,str(work_label or 'Not recorded'),
                             outcome_code,interview,positive_id(hhid),usable_integer(age,130),str(gender or 'Not recorded')))
-    size = sum(row.wave==baseline.wave for row in observations)
+    size = sum(row.wave==baseline_wave for row in observations)
     snapshots: list[WaveSnapshot] = []
     for wave in range(1,5):
         records = [row for row in observations if row.wave==wave]
@@ -151,9 +153,10 @@ def cohort_history(data: Dataset, baseline: Filters) -> CohortHistory:
                                       sum(row.employment_code==2 and row.state==EmploymentState.UNEMPLOYED for row in records),
                                       sum(row.employment_code==1 and row.state==EmploymentState.UNEMPLOYED for row in records),
                                       tuple(OutcomeCount(label,count) for label,count in missing.most_common())))
-    return CohortHistory(baseline.wave,size,tuple(snapshots),tuple(observations))
+    return CohortHistory(baseline_wave,size,tuple(snapshots),tuple(observations))
 
-def baseline_description(filters: Filters, outcome_labels: dict[str,str]) -> tuple[str, ...]:
+def baseline_description(filters: Filters, outcome_labels: dict[str,str], extra: tuple[str, ...] = ()) -> tuple[str, ...]:
+    """The legacy filters in words, followed by `extra`, the `f=` filters that are not legacy filters."""
     conditions: list[str] = []
     gender_labels = {'1':'Male','2':'Female','unknown':'Gender other / missing'}
     employment_labels = {'0':'Not economically active','1':'Unemployed: discouraged','2':'Unemployed: strict','unemployed':'Unemployed: strict + discouraged','3':'Employed','unknown':'Employment other / missing'}
@@ -172,4 +175,4 @@ def baseline_description(filters: Filters, outcome_labels: dict[str,str]) -> tup
         conditions.append(f'Household income ≥ R{filters.income_min:,}')
     if filters.income_max is not None:
         conditions.append(f'Household income < R{filters.income_max:,}')
-    return tuple(conditions) or ('All people with baseline-wave evidence',)
+    return (*conditions,*extra) or ('All people with baseline-wave evidence',)

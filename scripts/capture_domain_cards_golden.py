@@ -19,7 +19,7 @@ import tempfile
 import duckdb
 
 from explorer.app import create_app
-from explorer.data import DATABASE, Filters
+from explorer.data import DATABASE
 from explorer.saved import CohortStore
 
 OUTPUT = Path(__file__).resolve().parents[1] / 'tests/fixtures/domain_cards_golden.json'
@@ -163,7 +163,7 @@ def main() -> None:
     members = sorted(set(members) | insiders)
     with tempfile.TemporaryDirectory() as directory:
         store_path = Path(directory) / 'cohorts.sqlite'
-        cohort = CohortStore(store_path).save(COHORT_NAME, Filters(), tuple(members))
+        cohort = CohortStore(store_path).save(COHORT_NAME, 4, (), tuple(members))
         app = create_app(store_path)
         client = app.test_client()
         manifest = client.get('/metadata').get_json()

@@ -9,6 +9,7 @@ from .data import (Dataset, Employment, Field, Filters, Gender, HouseholdWave, M
 from .modules.concepts import Concept, ConceptsFacade, State
 from .modules.distributions import NumericPosition
 from .modules.domains import CategoryBar, ConceptCard, Domain, DomainsFacade
+from .modules.rules import Issue
 from .family import FamilyGraph, FamilyNode, LinkKind, Reading
 from .layout import FamilyLayout, family_layout
 
@@ -302,6 +303,13 @@ def story_snapshots(snapshots: list[FamilySnapshot], catalog: MetadataCatalog) -
 
 
 @dataclass(frozen=True)
+class PredicateData:
+    """The filters a page applied, as canonical `f=` filters, and their validation warnings."""
+    filters: tuple[str, ...]
+    warnings: tuple[Issue, ...]
+
+
+@dataclass(frozen=True)
 class OverviewData:
     filters: Filters
     sort: Sort
@@ -309,6 +317,7 @@ class OverviewData:
     people: list[Person]
     page: int
     pages: int
+    predicate: PredicateData
 
 
 @dataclass(frozen=True)
@@ -379,6 +388,7 @@ class CohortData:
     page: int
     pages: int
     trajectory_data: TrajectoryValues
+    predicate: PredicateData
 
 
 @dataclass(frozen=True)

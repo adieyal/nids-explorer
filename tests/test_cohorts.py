@@ -6,11 +6,12 @@ import unittest
 from explorer.app import create_app
 from explorer.cohorts import EmploymentState as State, cohort_history, employment_state
 from explorer.data import Dataset, Filters, Gender, Employment
+from tests.legacy_selection import selected
 
 class CohortTests(unittest.TestCase):
     def test_wave_one_employed_counts_and_constant_denominator(self) -> None:
-        with Dataset() as data:
-            history = cohort_history(data,Filters(wave=1,employment=Employment.EMPLOYED))
+        with selected(Filters(wave=1,employment=Employment.EMPLOYED)) as data:
+            history = cohort_history(data,1)
             self.assertEqual(history.size,6003)
             expected = [(6003,0,0,0,0),(2509,440,1246,180,1628),(2747,543,1115,334,1264),(2752,365,1175,476,1235)]
             for snapshot,counts in zip(history.snapshots,expected,strict=True):
@@ -23,13 +24,13 @@ class CohortTests(unittest.TestCase):
             self.assertEqual(history.snapshots[3].discouraged,51)
 
     def test_baseline_filters_never_reselect_later_people(self) -> None:
-        with Dataset() as data:
-            baseline = Filters(wave=1,employment=Employment.EMPLOYED,gender=Gender.FEMALE,age_min=25,age_max=34,income_min=2000,income_max=10000)
+        baseline = Filters(wave=1,employment=Employment.EMPLOYED,gender=Gender.FEMALE,age_min=25,age_max=34,income_min=2000,income_max=10000)
+        with selected(baseline) as data:
             expected = {int(row[0]) for row in data.db.execute('''SELECT p.pid FROM person_wave p
                 JOIN household_wave h USING(wave,hhid) WHERE p.wave=1 AND p.empl_stat=3 AND p.best_gen=2
                 AND p.best_age_yrs BETWEEN 25 AND 34 AND h.hhincome>=2000 AND h.hhincome<10000''').fetchall()}
             self.assertTrue(expected)
-            history = cohort_history(data,baseline)
+            history = cohort_history(data,baseline.wave)
             for wave in range(1,5):
                 self.assertEqual({row.pid for row in history.people(wave)},expected)
                 self.assertEqual(len(history.people(wave)),len(expected))
@@ -38,7 +39,7 @@ class CohortTests(unittest.TestCase):
 
     def test_missing_wave_slots_are_preserved(self) -> None:
         with Dataset() as data:
-            history = cohort_history(data,Filters(wave=1))
+            history = cohort_history(data,1)
             expected = {int(row[0]) for row in data.db.execute('''SELECT pid FROM person_wave WHERE wave=1
                 EXCEPT SELECT pid FROM person_wave WHERE wave=4''').fetchall()}
             self.assertTrue(expected)
@@ -48,11 +49,10 @@ class CohortTests(unittest.TestCase):
             self.assertEqual(len(history.observations),history.size*4)
 
     def test_later_baselines_include_same_people_and_missing_slots_in_all_waves(self) -> None:
-        with Dataset() as data:
-            for baseline_wave in (3,4):
-                baseline=Filters(wave=baseline_wave,employment=Employment.EMPLOYED)
+        for baseline_wave in (3,4):
+            with selected(Filters(wave=baseline_wave,employment=Employment.EMPLOYED)) as data:
                 expected={int(row[0]) for row in data.db.execute('SELECT pid FROM person_wave WHERE wave=? AND empl_stat=3',[baseline_wave]).fetchall()}
-                history=cohort_history(data,baseline)
+                history=cohort_history(data,baseline_wave)
                 self.assertEqual([snapshot.wave for snapshot in history.snapshots],[1,2,3,4])
                 self.assertEqual(history.size,len(expected))
                 for wave in range(1,5):

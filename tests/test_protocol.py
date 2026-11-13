@@ -8,6 +8,7 @@ import unittest
 from explorer.app import create_app
 from explorer.cohorts import cohort_history, trajectories
 from explorer.data import Dataset, Filters, Module
+from tests.legacy_selection import selected
 
 JSON = {'Accept': 'application/json'}
 
@@ -145,8 +146,8 @@ class ProtocolTests(unittest.TestCase):
         self.assertNotIn('selected', data)
         self.assertNotIn('state_labels', data)
         self.assertEqual(set(data['trajectory_data']), {'waves', 'people'})
-        with Dataset() as dataset:
-            expected = trajectories(cohort_history(dataset, Filters.parse({'wave': '2', 'age_min': '20', 'age_max': '20'})))
+        with selected(Filters.parse({'wave': '2', 'age_min': '20', 'age_max': '20'})) as dataset:
+            expected = trajectories(cohort_history(dataset, 2))
         decoded = [(pid, [self.metadata['states'][state] for state in states]) for pid, states in data['trajectory_data']['people']]
         self.assertEqual(decoded, [(person.pid, list(person.states)) for person in expected.people])
         self.assertEqual(data['trajectory_data']['waves'], list(expected.waves))

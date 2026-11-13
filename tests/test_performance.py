@@ -5,7 +5,7 @@ import tempfile
 import unittest
 
 from explorer.app import create_app
-from explorer.data import Dataset, Filters
+from explorer.data import Dataset
 from explorer.saved import CohortStore
 
 
@@ -17,7 +17,7 @@ class PaginationTests(unittest.TestCase):
                     p.hhid,p.ind_outcome,p.has_link_record,p.has_admin_record,h.hhsizer,h.hhincome
                     FROM person_profile p LEFT JOIN household_wave h USING(wave,hhid)
                     WHERE p.wave=? ORDER BY p.pid LIMIT 120''',[wave]).fetchall()
-                self.assertEqual(data.people(Filters(wave=wave),120),[data.person_from_row(wave,row) for row in rows])
+                self.assertEqual(data.people(wave,120),[data.person_from_row(wave,row) for row in rows])
 
     def test_cohort_pages_are_not_cacheable_and_reject_invalid_page(self) -> None:
         client=create_app().test_client()
@@ -31,7 +31,7 @@ class PaginationTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             path=Path(root)/'cohorts.sqlite'
             store=CohortStore(path)
-            groups=[store.save('A',Filters(wave=1),(314585,760135)),store.save('B',Filters(wave=1),(301013,))]
+            groups=[store.save('A',1,(),(314585,760135)),store.save('B',1,(),(301013,))]
             app=create_app(path)
 
             def members(index: int) -> set[int]:

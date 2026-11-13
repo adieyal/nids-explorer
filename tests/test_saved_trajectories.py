@@ -7,13 +7,14 @@ import unittest
 
 from explorer.app import create_app
 from explorer.cohorts import cohort_history,trajectories
-from explorer.data import Dataset,Filters,Employment
+from explorer.data import Filters,Employment
+from tests.legacy_selection import selected
 from explorer.saved import CohortStore
 
 class SavedTrajectoryTests(unittest.TestCase):
     def test_paths_and_links_are_actual_same_pid_transitions(self) -> None:
-        with Dataset() as data:
-            history=cohort_history(data,Filters(wave=1,employment=Employment.EMPLOYED))
+        with selected(Filters(wave=1,employment=Employment.EMPLOYED)) as data:
+            history=cohort_history(data,1)
             paths=trajectories(history)
             expected=data.db.execute('''SELECT count(*) FROM person_wave a JOIN person_wave b USING(pid)
                 JOIN person_wave c USING(pid) WHERE a.wave=1 AND a.empl_stat=3 AND b.wave=2
@@ -29,17 +30,17 @@ class SavedTrajectoryTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as root:
             path=Path(root)/'cohorts.sqlite'
             store=CohortStore(path)
-            saved=store.save('Under 25',Filters(wave=1,age_max=24),(314585,760135,314585))
+            saved=store.save('Under 25',1,('age:..24',),(314585,760135,314585))
             loaded=CohortStore(path).get(saved.summary.identifier)
             self.assertEqual(loaded.members,(314585,760135))
             self.assertEqual(loaded.summary.count,2)
-            with self.assertRaises(ValueError):store.save('under 25',Filters(),(1,))
+            with self.assertRaises(ValueError):store.save('under 25',4,(),(1,))
             self.assertEqual(store.get(saved.summary.identifier).members,(314585,760135))
 
     def test_named_scope_applies_to_overview_export_and_domain_peers(self) -> None:
         with tempfile.TemporaryDirectory() as root:
             path=Path(root)/'cohorts.sqlite'
-            saved=CohortStore(path).save('Known family',Filters(wave=4),(314585,760135))
+            saved=CohortStore(path).save('Known family',4,(),(314585,760135))
             client=create_app(path).test_client()
             response=client.get('/cohort?cohort_id='+saved.summary.identifier)
             self.assertEqual(response.status_code,200)

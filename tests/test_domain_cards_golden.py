@@ -10,7 +10,6 @@ import tempfile
 import unittest
 
 from explorer.app import create_app
-from explorer.data import Filters
 from explorer.saved import CohortStore
 
 FIXTURE = Path(__file__).with_name('fixtures') / 'domain_cards_golden.json'
@@ -25,9 +24,7 @@ class GoldenDomainCardTests(unittest.TestCase):
         cls.directory = tempfile.TemporaryDirectory()
         store_path = Path(cls.directory.name) / 'cohorts.sqlite'
         cohort = cls.golden['cohort']
-        cls.cohort_id = (
-            CohortStore(store_path).save(cohort['name'], Filters(), tuple(cohort['members'])).summary.identifier
-        )
+        cls.cohort_id = CohortStore(store_path).save(cohort['name'], 4, (), tuple(cohort['members'])).summary.identifier
         cls.app = create_app(store_path)
         cls.client = cls.app.test_client()
 

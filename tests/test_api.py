@@ -9,6 +9,7 @@ from unittest import mock
 from explorer.app import create_app
 from explorer.composition import CONCEPTS_FILE, build_concepts, connect
 from explorer.data import Dataset, Filters, Module
+from tests.legacy_selection import selected
 
 
 JSON = {'Accept': 'application/json'}
@@ -29,10 +30,11 @@ class ApiTests(unittest.TestCase):
         self.assertEqual(response.status_code, 200)
         payload = response.get_json()
         self.assertEqual(payload['page'], 'overview')
-        with Dataset() as data:
-            filters = Filters.parse({'wave': '2', 'age_min': '20', 'age_max': '30'})
-            self.assertEqual(payload['data']['summary'], self.app.json.loads(self.app.json.dumps(data.summary(filters))))
-            self.assertEqual(payload['data']['people'], [asdict(p) for p in data.people(filters)])
+        filters = Filters.parse({'wave': '2', 'age_min': '20', 'age_max': '30'})
+        with selected(filters) as data:
+            self.assertEqual(payload['data']['summary'], self.app.json.loads(self.app.json.dumps(data.summary(2, ('age:20..30',)))))
+            self.assertEqual(payload['data']['people'], [asdict(p) for p in data.people(2)])
+        self.assertEqual(payload['data']['predicate'], {'filters': ['age:20..30'], 'warnings': []})
         self.assertEqual(self.client.get('/session').get_json()['saved_cohorts'], [])
         self.assertIsNone(payload['active_cohort_id'])
         self.assertEqual(payload['metadata_version'], self.manifest['version'])
