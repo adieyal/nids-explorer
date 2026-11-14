@@ -16,7 +16,6 @@ import {
   attritionHref,
   loadAttrition,
   readAttritionParams,
-  DEFAULT_AT,
 } from "@/features/attrition";
 import { PendingLinks } from "@/features/trajectories";
 import { RailSummary, ShellSidebar } from "@/features/shell";
@@ -70,13 +69,28 @@ export default async function AttritionPage({ searchParams }: Props) {
     loadAttrition(search, params).catch(viewError),
     listConcepts(),
   ]);
-  const data = "message" in loaded ? null : loaded,
-    problem = "message" in loaded ? loaded : null,
-    baseline = (data?.baseline_wave ?? Number(search.get("wave") ?? 1)) as Wave,
-    at = data?.at ?? params.at ?? DEFAULT_AT,
+  // Without the payload there is no baseline or wave to show or link from.
+  if ("message" in loaded)
+    return (
+      <>
+        <PageHeader
+          breadcrumbs={[
+            { label: "Overview", href: href("/", scopeQuery(search)) },
+            { label: "Attrition" },
+          ]}
+          title="Who drops out"
+        />
+        <Panel title="Who is still followed">
+          <ErrorState title="Could not follow these people" {...loaded} />
+        </Panel>
+      </>
+    );
+  const data = loaded,
+    baseline = data.baseline_wave as Wave,
+    at = data.at,
     selection = selectionQuery(baseline, search),
     titles = new Map(concepts.map((concept) => [concept.key, concept.title])),
-    filterTexts = data?.filters ?? search.getAll("f"),
+    filterTexts = data.filters,
     chips = filterTexts.map((text) => {
       try {
         const filter = parseFilter(text);
@@ -90,7 +104,7 @@ export default async function AttritionPage({ searchParams }: Props) {
   return (
     <PendingLinks>
       <ShellSidebar>
-        <RailSummary wave={baseline} people={data?.size ?? 0} />
+        <RailSummary wave={baseline} people={data.size} />
         <FilterSummary concepts={filterConcepts(concepts)} texts={filterTexts} />
         <Link href={`/?${selection}`}>Edit filters on the overview</Link>
       </ShellSidebar>
@@ -120,15 +134,13 @@ export default async function AttritionPage({ searchParams }: Props) {
                 />
               </span>
             ) : null}
-            {data ? (
-              <BaselineConcepts
-                chosen={data.comparisons.map(({ concept }) => ({
-                  key: concept,
-                  title: titleOf(titles, concept),
-                }))}
-                concepts={filterConcepts(concepts)}
-              />
-            ) : null}
+            <BaselineConcepts
+              chosen={data.comparisons.map(({ concept }) => ({
+                key: concept,
+                title: titleOf(titles, concept),
+              }))}
+              concepts={filterConcepts(concepts)}
+            />
           </div>
         }
       />
@@ -141,11 +153,7 @@ export default async function AttritionPage({ searchParams }: Props) {
           ))}
         </ul>
       ) : null}
-      {problem ? (
-        <Panel title="Who is still followed">
-          <ErrorState title="Could not follow these people" {...problem} />
-        </Panel>
-      ) : data === null ? null : data.size === 0 ? (
+      {data.size === 0 ? (
         <Panel title="Who is still followed">
           <EmptyState
             title="No people match this baseline selection"

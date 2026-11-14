@@ -127,11 +127,27 @@ export default async function CohortPage({ searchParams }: Props) {
   const labels = catalog.trajectory_states,
     query = search.toString(),
     hrefFor = (at: At[]) => trajectoryHref(search, { at }),
-    data = failed(trajectory) ? null : trajectory.data,
-    baseline = (data?.baseline_wave ?? Number(search.get("wave") ?? 1)) as Wave,
     byKey = new Map(concepts.map((c) => [c.key, c]));
+  // Without the trajectory there is no baseline to show or link from.
+  if (failed(trajectory))
+    return (
+      <>
+        <PageHeader
+          breadcrumbs={[
+            { label: "Overview", href: href("/", scopeQuery(search)) },
+            { label: "Cohort over time" },
+          ]}
+          title={active.cohort?.name ?? "Selected people"}
+        />
+        <Panel>
+          <ErrorState title="Could not follow this concept" {...trajectory} />
+        </Panel>
+      </>
+    );
+  const data = trajectory.data,
+    baseline = data.baseline_wave as Wave;
 
-  const chips = (data?.filters ?? search.getAll("f")).map((text) => {
+  const chips = data.filters.map((text) => {
     try {
       const filter = parseFilter(text);
       return filterLabel(filter, byKey.get(filter.concept));
@@ -156,10 +172,10 @@ export default async function CohortPage({ searchParams }: Props) {
   return (
     <PendingLinks>
       <ShellSidebar>
-        <RailSummary wave={baseline} people={data?.size ?? 0} />
+        <RailSummary wave={baseline} people={data.size} />
         <FilterSummary
           concepts={filterConcepts(concepts)}
-          texts={data?.filters ?? search.getAll("f")}
+          texts={data.filters}
         />
         <Link href={`/?${selectionQuery(baseline, search)}`}>Edit filters on the overview</Link>
       </ShellSidebar>
@@ -170,15 +186,13 @@ export default async function CohortPage({ searchParams }: Props) {
         ]}
         title={active.cohort?.name ?? "Selected people"}
         description={
-          data ? (
-            <>
-              {formatNumber(data.size)} people in wave {data.baseline_wave}, followed
-              in all four waves
-            </>
-          ) : undefined
+          <>
+            {formatNumber(data.size)} people in wave {data.baseline_wave}, followed in all four
+            waves
+          </>
         }
         actions={
-          data && data.size > 0 ? (
+          data.size > 0 ? (
             <>
               {/* A selection within a cohort is a set intersection, not a
                   rule, so it is saved only over the entire dataset. */}
@@ -213,7 +227,7 @@ export default async function CohortPage({ searchParams }: Props) {
               concepts={filterConcepts(concepts)}
               concept={concept}
               title={title}
-              binning={data?.binning ?? null}
+              binning={data.binning}
             />
           </div>
         }
@@ -227,7 +241,7 @@ export default async function CohortPage({ searchParams }: Props) {
           ))}
         </ul>
       ) : null}
-      {data?.warnings.length ? (
+      {data.warnings.length ? (
         <ul className={styles.warnings}>
           {data.warnings.map((warning) => (
             <li key={warning.message}>
@@ -238,7 +252,7 @@ export default async function CohortPage({ searchParams }: Props) {
         </ul>
       ) : null}
       <Tabs label="Trajectory view" items={viewTabs} />
-      {!failed(trajectory) && trajectory.versus ? (
+      {trajectory.versus ? (
         <Compared
           trajectory={trajectory}
           versus={trajectory.versus}
@@ -248,9 +262,7 @@ export default async function CohortPage({ searchParams }: Props) {
         />
       ) : (
         <Panel>
-          {failed(trajectory) ? (
-            <ErrorState title="Could not follow this concept" {...trajectory} />
-          ) : trajectory.data.size === 0 ? (
+          {trajectory.data.size === 0 ? (
             <EmptyState
               title="No people match this baseline selection"
               body="Broaden the filters on the overview, or choose another baseline wave."
@@ -267,7 +279,7 @@ export default async function CohortPage({ searchParams }: Props) {
           )}
         </Panel>
       )}
-      {people && data ? (
+      {people ? (
         failed(people) ? (
           <ErrorState title="Could not list these people" {...people} />
         ) : (
