@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import assert_never
 
-from .compact import STATE, format_atom, format_bounds, format_number, wave_suffix
+from .compact import STATE, format_atom, format_bounds, format_number, relative_key, wave_suffix
 from .definitions import Bins, Definition, Flag, Formula, Recode
 from .tree import (
     And,
@@ -20,6 +20,8 @@ from .tree import (
     Every,
     Exists,
     FixedWave,
+    HouseholdAt,
+    HouseholdWave,
     InRange,
     InStates,
     IsMissing,
@@ -31,9 +33,9 @@ from .tree import (
     Or,
     Overlap,
     Predicate,
+    PreviousWave,
     Reading,
     Relation,
-    Relative,
     Value,
     ViewWave,
     WaveOrder,
@@ -139,14 +141,12 @@ class _Writer:
                 return word.join(self.operand(child, predicate) for child in _nonempty(children, 'an OR'))
             case Not(child):
                 return self.negation(predicate, child)
-            case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
-                raise NotImplementedError('relative conditions are phase 6 (P6-5)')
             case InStates() | InRange() | IsMissing():
                 return format_atom(predicate) if self.compact else self.condition(predicate)
             case Compare(left, relation, right):
                 return self.compare(left, relation, right)
-            case Moved():
-                raise NotImplementedError('moved is phase 6 (P6-5)')
+            case Moved(first, second):
+                return f'moved({_household_term(first)}{self.comma}{_household_term(second)})'
             case Exists(variables, constraints, body) | Every(variables, constraints, body):
                 return f'{self.binder(predicate, variables, constraints)}:{self.space}{self.predicate(body)}'
             case _:
@@ -163,34 +163,33 @@ class _Writer:
         if self.compact:
             return '!' + self.operand(child, predicate)
         match child:
-            case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
-                raise NotImplementedError('relative conditions are phase 6 (P6-5)')
             case InStates(concept, states, at) if len(states) == 1:
-                return f'{concept}{wave_suffix(at)} != {states[0]}'
+                return f'{relative_key(concept, child.of)}{wave_suffix(at)} != {states[0]}'
             case InStates(concept, states, at):
-                return f'{concept}{wave_suffix(at)} not in {{{", ".join(states)}}}'
+                return f'{relative_key(concept, child.of)}{wave_suffix(at)} not in {{{", ".join(states)}}}'
             case InRange(concept, None, maximum, True, at) if maximum is not None:
-                return f'{concept}{wave_suffix(at)} > {format_number(maximum)}'
+                return f'{relative_key(concept, child.of)}{wave_suffix(at)} > {format_number(maximum)}'
             case IsMissing(concept, reasons, at):
-                return f'{concept}{wave_suffix(at)} is not missing{self.reasons(reasons)}'
+                return f'{relative_key(concept, child.of)}{wave_suffix(at)} is not missing{self.reasons(reasons)}'
             case _:
                 return 'not ' + self.operand(child, predicate)
 
     def condition(self, condition: InStates | InRange | IsMissing) -> str:
+        key = relative_key(condition.concept, condition.of)
         match condition:
-            case InStates(concept, states, at) if len(states) == 1:
-                return f'{concept}{wave_suffix(at)} = {states[0]}'
-            case InStates(concept, states, at):
-                return f'{concept}{wave_suffix(at)} in {{{", ".join(states)}}}'
-            case InRange(concept, minimum, maximum, upper_inclusive, at):
-                reading = f'{concept}{wave_suffix(at)}'
+            case InStates(_, states, at) if len(states) == 1:
+                return f'{key}{wave_suffix(at)} = {states[0]}'
+            case InStates(_, states, at):
+                return f'{key}{wave_suffix(at)} in {{{", ".join(states)}}}'
+            case InRange(_, minimum, maximum, upper_inclusive, at):
+                reading = f'{key}{wave_suffix(at)}'
                 if minimum is not None and maximum is None:
                     return f'{reading} >= {format_number(minimum)}'
                 if minimum is None and maximum is not None:
                     return f'{reading} {"<=" if upper_inclusive else "<"} {format_number(maximum)}'
                 return f'{reading} in {format_bounds(minimum, maximum, upper_inclusive)}'
-            case IsMissing(concept, reasons, at):
-                return f'{concept}{wave_suffix(at)} is missing{self.reasons(reasons)}'
+            case IsMissing(_, reasons, at):
+                return f'{key}{wave_suffix(at)} is missing{self.reasons(reasons)}'
             case _:
                 assert_never(condition)
 
@@ -212,10 +211,8 @@ class _Writer:
 
     def value(self, value: Value) -> str:
         match value:
-            case Reading(of=Relative()):
-                raise NotImplementedError('relative readings are phase 6 (P6-5)')
             case Reading(concept, at):
-                return f'{concept}{wave_suffix(at)}'
+                return f'{relative_key(concept, value.of)}{wave_suffix(at)}'
             case Number(number):
                 return format_number(number)
             case Arithmetic(operator, left, right):
@@ -235,8 +232,8 @@ class _Writer:
                 if where is not None:
                     return f'{aggregate.value}(members where {self.predicate(where)})'
                 return f'{aggregate.value}(members)'
-            case Overlap():
-                raise NotImplementedError('resident_overlap is phase 6 (P6-5)')
+            case Overlap(first, second):
+                return f'resident_overlap({_household(first)}{self.comma}{_household(second)})'
             case _:
                 assert_never(value)
 
@@ -287,6 +284,25 @@ def _term(term: WaveTerm) -> str:
             return name
         case _:
             assert_never(term)
+
+
+def _household_term(at: HouseholdWave) -> str:
+    match at:
+        case ViewWave():
+            return 'view'
+        case FixedWave(number):
+            return str(number)
+        case WaveVar(name):
+            return name
+        case PreviousWave():
+            return 'previous'
+        case _:
+            assert_never(at)
+
+
+def _household(household: HouseholdAt) -> str:
+    """`household@wave`, or `household` for the view wave (docs/design/phase6.md §2.2)."""
+    return 'household' if isinstance(household.at, ViewWave) else f'household@{_household_term(household.at)}'
 
 
 def _nonempty(children: tuple[Predicate, ...], what: str) -> tuple[Predicate, ...]:

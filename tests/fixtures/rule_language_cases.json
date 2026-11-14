@@ -1,5 +1,5 @@
 {
- "description": "Rule language cases shared by explorer/modules/language (tests/test_language_syntax_shared.py and the other test_language_*.py) and, from phase 5 P5-2, frontend/features/language (syntax.test.ts); see docs/design/phase5.md §10.1. expressions: a rule text, its JSON document, its compact texts (one f= value per top-level conjunct) and its readable text. definitions: a definition text, its document and readable text. invalid: text the parser rejects, the span (code points, end exclusive) and the message; mode \"definition\" parses it as a definition. checks (run by Python only): validation errors and warnings with their paths, over the vocabulary. evaluation (Python only): the three-valued truth for one person, with values keyed \"concept@wave\" and {\"missing\": reason} for a missing value. completions (TypeScript only): what the editor offers at the cursor. phase6: the rows of docs/design/phase6.md §2.8 in the same shapes, keyed by section; neither runner reads them until phase 6 P6-5 moves them into their sections. Their evaluation rows key a relative reading \"relative.concept@wave\" and may carry \"households\": {\"resident\": {wave: hhid}, \"links\": [{\"first\": [wave, hhid], \"second\": [wave, hhid], \"shared\", \"first_residents\", \"second_residents\", \"continues\"}]}, the evaluator's HouseholdFacts (§2.5) with the earlier wave first.",
+ "description": "Rule language cases shared by explorer/modules/language (tests/test_language_syntax_shared.py and the other test_language_*.py) and, from phase 5 P5-2, frontend/features/language (syntax.test.ts); see docs/design/phase5.md §10.1. expressions: a rule text, its JSON document, its compact texts (one f= value per top-level conjunct) and its readable text. definitions: a definition text, its document and readable text. invalid: text the parser rejects, the span (code points, end exclusive) and the message; mode \"definition\" parses it as a definition. checks (run by Python only): validation errors and warnings with their paths, over the vocabulary. evaluation (Python only): the three-valued truth for one person, with values keyed \"concept@wave\" and {\"missing\": reason} for a missing value. completions (TypeScript only): what the editor offers at the cursor. Evaluation rows key a relative reading \"relative.concept@wave\" and may carry \"households\": {\"resident\": {wave: hhid}, \"links\": [{\"first\": [wave, hhid], \"second\": [wave, hhid], \"shared\", \"first_residents\", \"second_residents\", \"continues\"}]}, the evaluator's HouseholdFacts (§2.5) with the earlier wave first.",
  "expressions": [
   {
    "text": "age in 13..19 and employment_status@2 = employed",
@@ -1986,6 +1986,152 @@
     "count(members where age:..<15)>2"
    ],
    "readable": "count(members where age < 15) > 2"
+  },
+  {
+   "text": "mother.employment_status@2 = employed",
+   "predicate": {
+    "kind": "in",
+    "concept": "employment_status",
+    "states": [
+     "employed"
+    ],
+    "at": 2,
+    "of": "mother"
+   },
+   "compact": [
+    "mother.employment_status:employed@2"
+   ],
+   "readable": "mother.employment_status@2 = employed"
+  },
+  {
+   "text": "mother.age > 40",
+   "predicate": {
+    "kind": "not",
+    "child": {
+     "kind": "range",
+     "concept": "age",
+     "minimum": null,
+     "maximum": 40,
+     "upperInclusive": true,
+     "at": "view",
+     "of": "mother"
+    }
+   },
+   "compact": [
+    "!mother.age:..40"
+   ],
+   "readable": "mother.age > 40"
+  },
+  {
+   "text": "partner.highest_education is missing(no_relative)",
+   "predicate": {
+    "kind": "missing",
+    "concept": "highest_education",
+    "reasons": [
+     "no_relative"
+    ],
+    "at": "view",
+    "of": "partner"
+   },
+   "compact": [
+    "partner.highest_education:missing(no_relative)"
+   ],
+   "readable": "partner.highest_education is missing(no_relative)"
+  },
+  {
+   "text": "exists waves a -> b: moved(a, b)",
+   "predicate": {
+    "kind": "exists",
+    "variables": [
+     "a",
+     "b"
+    ],
+    "constraints": [
+     {
+      "left": {
+       "var": "a"
+      },
+      "order": "->",
+      "right": {
+       "var": "b"
+      }
+     }
+    ],
+    "body": {
+     "kind": "moved",
+     "first": {
+      "var": "a"
+     },
+     "second": {
+      "var": "b"
+     }
+    }
+   },
+   "compact": [
+    "exists waves a->b:moved(a,b)"
+   ],
+   "readable": "exists waves a -> b: moved(a, b)"
+  },
+  {
+   "text": "exists waves a < b: resident_overlap(household@a, household@b) < 0.5",
+   "predicate": {
+    "kind": "exists",
+    "variables": [
+     "a",
+     "b"
+    ],
+    "constraints": [
+     {
+      "left": {
+       "var": "a"
+      },
+      "order": "<",
+      "right": {
+       "var": "b"
+      }
+     }
+    ],
+    "body": {
+     "kind": "compare",
+     "left": {
+      "kind": "overlap",
+      "first": {
+       "at": {
+        "var": "a"
+       }
+      },
+      "second": {
+       "at": {
+        "var": "b"
+       }
+      }
+     },
+     "relation": "<",
+     "right": {
+      "kind": "number",
+      "value": 0.5
+     }
+    }
+   },
+   "compact": [
+    "exists waves a<b:resident_overlap(household@a,household@b)<0.5"
+   ],
+   "readable": "exists waves a < b: resident_overlap(household@a, household@b) < 0.5"
+  },
+  {
+   "text": "not moved(1, 4)",
+   "predicate": {
+    "kind": "not",
+    "child": {
+     "kind": "moved",
+     "first": 1,
+     "second": 4
+    }
+   },
+   "compact": [
+    "!moved(1,4)"
+   ],
+   "readable": "not moved(1, 4)"
   }
  ],
  "definitions": [
@@ -2367,6 +2513,49 @@
     ]
    },
    "readable": "bins household_income:\n  low = 0..<1000.5\n  middle \"Say \\\"middle\\\"\" = 1000.5..10000\n  high = 10000.."
+  },
+  {
+   "text": "moved(previous, view)",
+   "definition": {
+    "kind": "flag",
+    "predicate": {
+     "kind": "moved",
+     "first": "previous",
+     "second": "view"
+    }
+   },
+   "readable": "moved(previous, view)"
+  },
+  {
+   "text": "marital_status@previous != married and marital_status = married",
+   "definition": {
+    "kind": "flag",
+    "predicate": {
+     "kind": "and",
+     "children": [
+      {
+       "kind": "not",
+       "child": {
+        "kind": "in",
+        "concept": "marital_status",
+        "states": [
+         "married"
+        ],
+        "at": "previous"
+       }
+      },
+      {
+       "kind": "in",
+       "concept": "marital_status",
+       "states": [
+        "married"
+       ],
+       "at": "view"
+      }
+     ]
+    }
+   },
+   "readable": "marital_status@previous != married and marital_status = married"
   }
  ],
  "invalid": [
@@ -2435,12 +2624,6 @@
    "start": 24,
    "end": 27,
    "message": "round needs a whole number of digits"
-  },
-  {
-   "text": "moved(a, b)",
-   "start": 0,
-   "end": 5,
-   "message": "unknown function 'moved'"
   },
   {
    "text": "exists wave count: age@count > 3",
@@ -2710,6 +2893,24 @@
    "end": 26,
    "message": "expected 'and', 'or' or the end of the definition, found 'extra'",
    "mode": "definition"
+  },
+  {
+   "text": "mother.mother.age = 3",
+   "start": 7,
+   "end": 13,
+   "message": "a relative's relative can't be read; write mother.age"
+  },
+  {
+   "text": "moved(a)",
+   "start": 0,
+   "end": 8,
+   "message": "moved needs two waves: moved(a, b)"
+  },
+  {
+   "text": "resident_overlap(household@1, age)",
+   "start": 30,
+   "end": 33,
+   "message": "expected household or household@wave, found 'age'"
   }
  ],
  "vocabulary": {
@@ -3421,6 +3622,48 @@
     }
    ],
    "warnings": []
+  },
+  {
+   "text": "marital_status@previous = married",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "previous is for concept definitions; in a rule write the wave (marital_status@1) or use exists waves a -> b",
+     "path": []
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "moved(2, 2)",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [],
+   "warnings": [
+    {
+     "message": "moved(2, 2) compares a household with itself and is always false",
+     "path": []
+    }
+   ]
   }
  ],
  "evaluation": [
@@ -3959,6 +4202,384 @@
     }
    },
    "truth": "unknown"
+  },
+  {
+   "text": "mother.age > 40",
+   "view_wave": 2,
+   "values": {
+    "mother.age@2": 45
+   },
+   "truth": "true"
+  },
+  {
+   "text": "mother.age > 40",
+   "view_wave": 2,
+   "values": {
+    "mother.age@2": {
+     "missing": "no_record"
+    }
+   },
+   "truth": "unknown"
+  },
+  {
+   "text": "mother.age > 40",
+   "view_wave": 2,
+   "values": {
+    "mother.age@2": {
+     "missing": "no_relative"
+    }
+   },
+   "truth": "unknown"
+  },
+  {
+   "text": "mother.age is missing(no_relative)",
+   "view_wave": 2,
+   "values": {
+    "mother.age@2": {
+     "missing": "no_relative"
+    }
+   },
+   "truth": "true"
+  },
+  {
+   "text": "mother.age is missing(no_relative)",
+   "view_wave": 2,
+   "values": {
+    "mother.age@2": {
+     "missing": "no_record"
+    }
+   },
+   "truth": "false"
+  },
+  {
+   "text": "moved(2, 2)",
+   "view_wave": 4,
+   "values": {},
+   "truth": "false",
+   "households": {
+    "resident": {
+     "1": 101,
+     "2": 201
+    },
+    "links": []
+   }
+  },
+  {
+   "text": "moved(1, 2)",
+   "view_wave": 4,
+   "values": {},
+   "truth": "unknown",
+   "households": {
+    "resident": {
+     "1": 101
+    },
+    "links": []
+   }
+  },
+  {
+   "text": "moved(1, 2)",
+   "view_wave": 4,
+   "values": {},
+   "truth": "false",
+   "households": {
+    "resident": {
+     "1": 101,
+     "2": 201
+    },
+    "links": [
+     {
+      "first": [
+       1,
+       101
+      ],
+      "second": [
+       2,
+       201
+      ],
+      "shared": 4,
+      "first_residents": 5,
+      "second_residents": 4,
+      "continues": true
+     }
+    ]
+   }
+  },
+  {
+   "text": "moved(2, 1)",
+   "view_wave": 4,
+   "values": {},
+   "truth": "false",
+   "households": {
+    "resident": {
+     "1": 101,
+     "2": 201
+    },
+    "links": [
+     {
+      "first": [
+       1,
+       101
+      ],
+      "second": [
+       2,
+       201
+      ],
+      "shared": 4,
+      "first_residents": 5,
+      "second_residents": 4,
+      "continues": true
+     }
+    ]
+   }
+  },
+  {
+   "text": "moved(1, 2)",
+   "view_wave": 4,
+   "values": {},
+   "truth": "true",
+   "households": {
+    "resident": {
+     "1": 101,
+     "2": 201
+    },
+    "links": [
+     {
+      "first": [
+       1,
+       101
+      ],
+      "second": [
+       2,
+       201
+      ],
+      "shared": 2,
+      "first_residents": 5,
+      "second_residents": 4,
+      "continues": false
+     }
+    ]
+   }
+  },
+  {
+   "text": "moved(2, 1)",
+   "view_wave": 4,
+   "values": {},
+   "truth": "true",
+   "households": {
+    "resident": {
+     "1": 101,
+     "2": 201
+    },
+    "links": [
+     {
+      "first": [
+       1,
+       101
+      ],
+      "second": [
+       2,
+       201
+      ],
+      "shared": 2,
+      "first_residents": 5,
+      "second_residents": 4,
+      "continues": false
+     }
+    ]
+   }
+  },
+  {
+   "text": "moved(1, 2)",
+   "view_wave": 4,
+   "values": {},
+   "truth": "true",
+   "households": {
+    "resident": {
+     "1": 101,
+     "2": 201
+    },
+    "links": []
+   }
+  },
+  {
+   "text": "exists waves a -> b: moved(a, b)",
+   "view_wave": 4,
+   "values": {},
+   "truth": "true",
+   "households": {
+    "resident": {
+     "1": 101,
+     "2": 201,
+     "3": 301
+    },
+    "links": [
+     {
+      "first": [
+       1,
+       101
+      ],
+      "second": [
+       2,
+       201
+      ],
+      "shared": 4,
+      "first_residents": 5,
+      "second_residents": 4,
+      "continues": true
+     },
+     {
+      "first": [
+       2,
+       201
+      ],
+      "second": [
+       3,
+       301
+      ],
+      "shared": 1,
+      "first_residents": 4,
+      "second_residents": 3,
+      "continues": false
+     }
+    ]
+   }
+  },
+  {
+   "text": "every waves a -> b: not moved(a, b)",
+   "view_wave": 4,
+   "values": {},
+   "truth": "false",
+   "households": {
+    "resident": {
+     "1": 101,
+     "2": 201,
+     "3": 301
+    },
+    "links": [
+     {
+      "first": [
+       1,
+       101
+      ],
+      "second": [
+       2,
+       201
+      ],
+      "shared": 4,
+      "first_residents": 5,
+      "second_residents": 4,
+      "continues": true
+     },
+     {
+      "first": [
+       2,
+       201
+      ],
+      "second": [
+       3,
+       301
+      ],
+      "shared": 1,
+      "first_residents": 4,
+      "second_residents": 3,
+      "continues": false
+     }
+    ]
+   }
+  },
+  {
+   "text": "resident_overlap(household@1, household@2) < 0.5",
+   "view_wave": 4,
+   "values": {},
+   "truth": "unknown",
+   "households": {
+    "resident": {
+     "1": 101
+    },
+    "links": []
+   }
+  },
+  {
+   "text": "resident_overlap(household@2, household@2) = 1",
+   "view_wave": 4,
+   "values": {},
+   "truth": "true",
+   "households": {
+    "resident": {
+     "1": 101,
+     "2": 201
+    },
+    "links": []
+   }
+  },
+  {
+   "text": "resident_overlap(household@1, household@2) < 0.5",
+   "view_wave": 4,
+   "values": {},
+   "truth": "true",
+   "households": {
+    "resident": {
+     "1": 101,
+     "2": 201
+    },
+    "links": [
+     {
+      "first": [
+       1,
+       101
+      ],
+      "second": [
+       2,
+       201
+      ],
+      "shared": 2,
+      "first_residents": 5,
+      "second_residents": 4,
+      "continues": false
+     }
+    ]
+   }
+  },
+  {
+   "text": "resident_overlap(household@2, household@1) < 0.5",
+   "view_wave": 4,
+   "values": {},
+   "truth": "false",
+   "households": {
+    "resident": {
+     "1": 101,
+     "2": 201
+    },
+    "links": [
+     {
+      "first": [
+       1,
+       101
+      ],
+      "second": [
+       2,
+       201
+      ],
+      "shared": 2,
+      "first_residents": 5,
+      "second_residents": 4,
+      "continues": false
+     }
+    ]
+   }
+  },
+  {
+   "text": "resident_overlap(household@1, household@2) = 0",
+   "view_wave": 4,
+   "values": {},
+   "truth": "true",
+   "households": {
+    "resident": {
+     "1": 101,
+     "2": 201
+    },
+    "links": []
+   }
   }
  ],
  "completions": [
@@ -4094,644 +4715,5 @@
     ]
    }
   }
- ],
- "phase6": {
-  "expressions": [
-   {
-    "text": "mother.employment_status@2 = employed",
-    "predicate": {
-     "kind": "in",
-     "concept": "employment_status",
-     "states": [
-      "employed"
-     ],
-     "at": 2,
-     "of": "mother"
-    },
-    "compact": [
-     "mother.employment_status:employed@2"
-    ],
-    "readable": "mother.employment_status@2 = employed"
-   },
-   {
-    "text": "mother.age > 40",
-    "predicate": {
-     "kind": "not",
-     "child": {
-      "kind": "range",
-      "concept": "age",
-      "minimum": null,
-      "maximum": 40,
-      "upperInclusive": true,
-      "at": "view",
-      "of": "mother"
-     }
-    },
-    "compact": [
-     "!mother.age:..40"
-    ],
-    "readable": "mother.age > 40"
-   },
-   {
-    "text": "partner.highest_education is missing(no_relative)",
-    "predicate": {
-     "kind": "missing",
-     "concept": "highest_education",
-     "reasons": [
-      "no_relative"
-     ],
-     "at": "view",
-     "of": "partner"
-    },
-    "compact": [
-     "partner.highest_education:missing(no_relative)"
-    ],
-    "readable": "partner.highest_education is missing(no_relative)"
-   },
-   {
-    "text": "exists waves a -> b: moved(a, b)",
-    "predicate": {
-     "kind": "exists",
-     "variables": [
-      "a",
-      "b"
-     ],
-     "constraints": [
-      {
-       "left": {
-        "var": "a"
-       },
-       "order": "->",
-       "right": {
-        "var": "b"
-       }
-      }
-     ],
-     "body": {
-      "kind": "moved",
-      "first": {
-       "var": "a"
-      },
-      "second": {
-       "var": "b"
-      }
-     }
-    },
-    "compact": [
-     "exists waves a->b:moved(a,b)"
-    ],
-    "readable": "exists waves a -> b: moved(a, b)"
-   },
-   {
-    "text": "exists waves a < b: resident_overlap(household@a, household@b) < 0.5",
-    "predicate": {
-     "kind": "exists",
-     "variables": [
-      "a",
-      "b"
-     ],
-     "constraints": [
-      {
-       "left": {
-        "var": "a"
-       },
-       "order": "<",
-       "right": {
-        "var": "b"
-       }
-      }
-     ],
-     "body": {
-      "kind": "compare",
-      "left": {
-       "kind": "overlap",
-       "first": {
-        "at": {
-         "var": "a"
-        }
-       },
-       "second": {
-        "at": {
-         "var": "b"
-        }
-       }
-      },
-      "relation": "<",
-      "right": {
-       "kind": "number",
-       "value": 0.5
-      }
-     }
-    },
-    "compact": [
-     "exists waves a<b:resident_overlap(household@a,household@b)<0.5"
-    ],
-    "readable": "exists waves a < b: resident_overlap(household@a, household@b) < 0.5"
-   },
-   {
-    "text": "not moved(1, 4)",
-    "predicate": {
-     "kind": "not",
-     "child": {
-      "kind": "moved",
-      "first": 1,
-      "second": 4
-     }
-    },
-    "compact": [
-     "!moved(1,4)"
-    ],
-    "readable": "not moved(1, 4)"
-   }
-  ],
-  "definitions": [
-   {
-    "text": "moved(previous, view)",
-    "definition": {
-     "kind": "flag",
-     "predicate": {
-      "kind": "moved",
-      "first": "previous",
-      "second": "view"
-     }
-    },
-    "readable": "moved(previous, view)"
-   },
-   {
-    "text": "marital_status@previous != married and marital_status = married",
-    "definition": {
-     "kind": "flag",
-     "predicate": {
-      "kind": "and",
-      "children": [
-       {
-        "kind": "not",
-        "child": {
-         "kind": "in",
-         "concept": "marital_status",
-         "states": [
-          "married"
-         ],
-         "at": "previous"
-        }
-       },
-       {
-        "kind": "in",
-        "concept": "marital_status",
-        "states": [
-         "married"
-        ],
-        "at": "view"
-       }
-      ]
-     }
-    },
-    "readable": "marital_status@previous != married and marital_status = married"
-   }
-  ],
-  "invalid": [
-   {
-    "text": "mother.mother.age = 3",
-    "start": 7,
-    "end": 13,
-    "message": "a relative's relative can't be read; write mother.age"
-   },
-   {
-    "text": "moved(a)",
-    "start": 0,
-    "end": 8,
-    "message": "moved needs two waves: moved(a, b)"
-   },
-   {
-    "text": "resident_overlap(household@1, age)",
-    "start": 30,
-    "end": 33,
-    "message": "expected household or household@wave, found 'age'"
-   }
-  ],
-  "checks": [
-   {
-    "text": "marital_status@previous = married",
-    "terms": [
-     "age",
-     "employment_status",
-     "gender",
-     "household_income",
-     "household_size",
-     "marital_status",
-     "monthly_earnings",
-     "net_worth",
-     "weekly_work_hours"
-    ],
-    "errors": [
-     {
-      "message": "previous is for concept definitions; in a rule write the wave (marital_status@1) or use exists waves a -> b",
-      "path": []
-     }
-    ],
-    "warnings": []
-   },
-   {
-    "text": "moved(2, 2)",
-    "terms": [
-     "age",
-     "employment_status",
-     "gender",
-     "household_income",
-     "household_size",
-     "marital_status",
-     "monthly_earnings",
-     "net_worth",
-     "weekly_work_hours"
-    ],
-    "errors": [],
-    "warnings": [
-     {
-      "message": "moved(2, 2) compares a household with itself and is always false",
-      "path": []
-     }
-    ]
-   }
-  ],
-  "evaluation": [
-   {
-    "text": "mother.age > 40",
-    "view_wave": 2,
-    "values": {
-     "mother.age@2": 45
-    },
-    "truth": "true"
-   },
-   {
-    "text": "mother.age > 40",
-    "view_wave": 2,
-    "values": {
-     "mother.age@2": {
-      "missing": "no_record"
-     }
-    },
-    "truth": "unknown"
-   },
-   {
-    "text": "mother.age > 40",
-    "view_wave": 2,
-    "values": {
-     "mother.age@2": {
-      "missing": "no_relative"
-     }
-    },
-    "truth": "unknown"
-   },
-   {
-    "text": "mother.age is missing(no_relative)",
-    "view_wave": 2,
-    "values": {
-     "mother.age@2": {
-      "missing": "no_relative"
-     }
-    },
-    "truth": "true"
-   },
-   {
-    "text": "mother.age is missing(no_relative)",
-    "view_wave": 2,
-    "values": {
-     "mother.age@2": {
-      "missing": "no_record"
-     }
-    },
-    "truth": "false"
-   },
-   {
-    "text": "moved(2, 2)",
-    "view_wave": 4,
-    "values": {},
-    "truth": "false",
-    "households": {
-     "resident": {
-      "1": 101,
-      "2": 201
-     },
-     "links": []
-    }
-   },
-   {
-    "text": "moved(1, 2)",
-    "view_wave": 4,
-    "values": {},
-    "truth": "unknown",
-    "households": {
-     "resident": {
-      "1": 101
-     },
-     "links": []
-    }
-   },
-   {
-    "text": "moved(1, 2)",
-    "view_wave": 4,
-    "values": {},
-    "truth": "false",
-    "households": {
-     "resident": {
-      "1": 101,
-      "2": 201
-     },
-     "links": [
-      {
-       "first": [
-        1,
-        101
-       ],
-       "second": [
-        2,
-        201
-       ],
-       "shared": 4,
-       "first_residents": 5,
-       "second_residents": 4,
-       "continues": true
-      }
-     ]
-    }
-   },
-   {
-    "text": "moved(2, 1)",
-    "view_wave": 4,
-    "values": {},
-    "truth": "false",
-    "households": {
-     "resident": {
-      "1": 101,
-      "2": 201
-     },
-     "links": [
-      {
-       "first": [
-        1,
-        101
-       ],
-       "second": [
-        2,
-        201
-       ],
-       "shared": 4,
-       "first_residents": 5,
-       "second_residents": 4,
-       "continues": true
-      }
-     ]
-    }
-   },
-   {
-    "text": "moved(1, 2)",
-    "view_wave": 4,
-    "values": {},
-    "truth": "true",
-    "households": {
-     "resident": {
-      "1": 101,
-      "2": 201
-     },
-     "links": [
-      {
-       "first": [
-        1,
-        101
-       ],
-       "second": [
-        2,
-        201
-       ],
-       "shared": 2,
-       "first_residents": 5,
-       "second_residents": 4,
-       "continues": false
-      }
-     ]
-    }
-   },
-   {
-    "text": "moved(2, 1)",
-    "view_wave": 4,
-    "values": {},
-    "truth": "true",
-    "households": {
-     "resident": {
-      "1": 101,
-      "2": 201
-     },
-     "links": [
-      {
-       "first": [
-        1,
-        101
-       ],
-       "second": [
-        2,
-        201
-       ],
-       "shared": 2,
-       "first_residents": 5,
-       "second_residents": 4,
-       "continues": false
-      }
-     ]
-    }
-   },
-   {
-    "text": "moved(1, 2)",
-    "view_wave": 4,
-    "values": {},
-    "truth": "true",
-    "households": {
-     "resident": {
-      "1": 101,
-      "2": 201
-     },
-     "links": []
-    }
-   },
-   {
-    "text": "exists waves a -> b: moved(a, b)",
-    "view_wave": 4,
-    "values": {},
-    "truth": "true",
-    "households": {
-     "resident": {
-      "1": 101,
-      "2": 201,
-      "3": 301
-     },
-     "links": [
-      {
-       "first": [
-        1,
-        101
-       ],
-       "second": [
-        2,
-        201
-       ],
-       "shared": 4,
-       "first_residents": 5,
-       "second_residents": 4,
-       "continues": true
-      },
-      {
-       "first": [
-        2,
-        201
-       ],
-       "second": [
-        3,
-        301
-       ],
-       "shared": 1,
-       "first_residents": 4,
-       "second_residents": 3,
-       "continues": false
-      }
-     ]
-    }
-   },
-   {
-    "text": "every waves a -> b: not moved(a, b)",
-    "view_wave": 4,
-    "values": {},
-    "truth": "false",
-    "households": {
-     "resident": {
-      "1": 101,
-      "2": 201,
-      "3": 301
-     },
-     "links": [
-      {
-       "first": [
-        1,
-        101
-       ],
-       "second": [
-        2,
-        201
-       ],
-       "shared": 4,
-       "first_residents": 5,
-       "second_residents": 4,
-       "continues": true
-      },
-      {
-       "first": [
-        2,
-        201
-       ],
-       "second": [
-        3,
-        301
-       ],
-       "shared": 1,
-       "first_residents": 4,
-       "second_residents": 3,
-       "continues": false
-      }
-     ]
-    }
-   },
-   {
-    "text": "resident_overlap(household@1, household@2) < 0.5",
-    "view_wave": 4,
-    "values": {},
-    "truth": "unknown",
-    "households": {
-     "resident": {
-      "1": 101
-     },
-     "links": []
-    }
-   },
-   {
-    "text": "resident_overlap(household@2, household@2) = 1",
-    "view_wave": 4,
-    "values": {},
-    "truth": "true",
-    "households": {
-     "resident": {
-      "1": 101,
-      "2": 201
-     },
-     "links": []
-    }
-   },
-   {
-    "text": "resident_overlap(household@1, household@2) < 0.5",
-    "view_wave": 4,
-    "values": {},
-    "truth": "true",
-    "households": {
-     "resident": {
-      "1": 101,
-      "2": 201
-     },
-     "links": [
-      {
-       "first": [
-        1,
-        101
-       ],
-       "second": [
-        2,
-        201
-       ],
-       "shared": 2,
-       "first_residents": 5,
-       "second_residents": 4,
-       "continues": false
-      }
-     ]
-    }
-   },
-   {
-    "text": "resident_overlap(household@2, household@1) < 0.5",
-    "view_wave": 4,
-    "values": {},
-    "truth": "false",
-    "households": {
-     "resident": {
-      "1": 101,
-      "2": 201
-     },
-     "links": [
-      {
-       "first": [
-        1,
-        101
-       ],
-       "second": [
-        2,
-        201
-       ],
-       "shared": 2,
-       "first_residents": 5,
-       "second_residents": 4,
-       "continues": false
-      }
-     ]
-    }
-   },
-   {
-    "text": "resident_overlap(household@1, household@2) = 0",
-    "view_wave": 4,
-    "values": {},
-    "truth": "true",
-    "households": {
-     "resident": {
-      "1": 101,
-      "2": 201
-     },
-     "links": []
-    }
-   }
-  ]
- }
+ ]
 }

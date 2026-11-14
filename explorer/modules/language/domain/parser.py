@@ -15,7 +15,7 @@ from dataclasses import dataclass
 from itertools import pairwise
 from typing import assert_never
 
-from .compact import CONCEPT, KEY, RESERVED, STATE, WAVE, parse_atom
+from .compact import CONCEPT, KEY, RESERVED, STATE, WAVE, parse_atom, relative_prefix
 from .definitions import Bin, Bins, Definition, Flag, Formula, Group, Recode
 from .spans import FilterSyntaxError, Path, RuleSyntaxError, Span
 from .tree import (
@@ -28,6 +28,8 @@ from .tree import (
     Exists,
     FixedWave,
     Function,
+    HouseholdAt,
+    HouseholdWave,
     InRange,
     InStates,
     IsMissing,
@@ -42,9 +44,9 @@ from .tree import (
     Order,
     Overlap,
     Predicate,
+    PreviousWave,
     Reading,
     Relation,
-    Relative,
     Value,
     ViewWave,
     WaveOrder,
@@ -468,7 +470,7 @@ class _Parser:
             if isinstance(right.item, Reading) and not isinstance(left.item, Reading):
                 raise self.error(right.span.start, right.span.end, f'{state!r} is a state; only a reading can equal it')
             if isinstance(left.item, Reading) and STATE.fullmatch(state):
-                condition = InStates(left.item.concept, (state,), left.item.at)
+                condition = InStates(left.item.concept, (state,), left.item.at, of=left.item.of)
                 if relation is Relation.EQUAL:
                     return _Node(condition, span, {(): span})
                 return _Node(Not(condition), span, {(): span, (0,): span})
@@ -476,15 +478,16 @@ class _Parser:
         right_value = self.value(right)
         if isinstance(left_value, Reading) and isinstance(right_value, Number) and right.bare is not None:
             number = right_value.value
+            concept, at, of = left_value.concept, left_value.at, left_value.of
             match relation:
                 case Relation.AT_LEAST:
-                    return _Node(InRange(left_value.concept, number, None, True, left_value.at), span, {(): span})
+                    return _Node(InRange(concept, number, None, True, at, of=of), span, {(): span})
                 case Relation.AT_MOST:
-                    return _Node(InRange(left_value.concept, None, number, True, left_value.at), span, {(): span})
+                    return _Node(InRange(concept, None, number, True, at, of=of), span, {(): span})
                 case Relation.LESS:
-                    return _Node(InRange(left_value.concept, None, number, False, left_value.at), span, {(): span})
+                    return _Node(InRange(concept, None, number, False, at, of=of), span, {(): span})
                 case Relation.GREATER:
-                    condition_range = InRange(left_value.concept, None, number, True, left_value.at)
+                    condition_range = InRange(concept, None, number, True, at, of=of)
                     return _Node(Not(condition_range), span, {(): span, (0,): span})
                 case Relation.EQUAL | Relation.NOT_EQUAL:
                     pass
@@ -502,10 +505,10 @@ class _Parser:
         condition: Predicate
         if token.kind == 'symbol' and token.text == '{':
             states, end = self.states()
-            condition = InStates(reading.concept, states, reading.at)
+            condition = InStates(reading.concept, states, reading.at, of=reading.of)
         else:
             minimum, maximum, upper_inclusive, end = self.range(operator, 'a set {…} or a range a..b')
-            condition = InRange(reading.concept, minimum, maximum, upper_inclusive, reading.at)
+            condition = InRange(reading.concept, minimum, maximum, upper_inclusive, reading.at, of=reading.of)
         span = Span(left.span.start, end)
         if negated:
             return _Node(Not(condition), span, {(): span, (0,): span})
@@ -597,7 +600,7 @@ class _Parser:
         if opening.kind == 'symbol' and opening.text == '(':
             reasons, end = self.reasons()
         span = Span(left.span.start, end)
-        condition = IsMissing(reading.concept, reasons, reading.at)
+        condition = IsMissing(reading.concept, reasons, reading.at, of=reading.of)
         if negated:
             return _Node(Not(condition), span, {(): span, (0,): span})
         return _Node(condition, span, {(): span})
@@ -664,6 +667,9 @@ class _Parser:
         if token.kind == 'ident' and token.text in FUNCTIONS.keys() | AGGREGATES.keys():
             if token.end < len(self.text) and self.text[token.end] == '(':
                 return self.call()
+        if token.kind == 'ident' and token.text in ('moved', 'resident_overlap'):
+            if token.end < len(self.text) and self.text[token.end] == '(':
+                return self.moved() if token.text == 'moved' else self.overlap()
         if token.kind == 'symbol' and token.text == '(':
             return self.group()
         if token.kind == 'symbol' and token.text == '-':
@@ -711,8 +717,10 @@ class _Parser:
 
     def reading_node(self) -> _Node:
         token = self.take()
-        if not CONCEPT.fullmatch(token.text):
-            raise self.error(token.start, token.end, f'{token.text!r} is not a concept key')
+        of, prefix = relative_prefix(self.text, token.start, token.text)
+        concept = token.text[prefix:]
+        if not CONCEPT.fullmatch(concept):
+            raise self.error(token.start + prefix, token.end, f'{concept!r} is not a concept key')
         at: WaveRef = ViewWave()
         end = token.end
         bare: str | None = token.text
@@ -722,7 +730,7 @@ class _Parser:
             at, end = self.wave_ref(sign)
             bare = None
         span = Span(token.start, end)
-        return _Node(Reading(token.text, at), span, {(): span}, bare)
+        return _Node(Reading(concept, at, of=of), span, {(): span}, bare)
 
     def wave_ref(self, sign: _Token) -> tuple[WaveRef, int]:
         start = sign.end
@@ -737,6 +745,8 @@ class _Parser:
             return FixedWave(int(written)), end
         if written == 'view':
             return ViewWave(), end
+        if written == 'previous':
+            return PreviousWave(), end
         for which in Observed:
             if written == which.value:
                 return ObservedWave(which), end
@@ -850,6 +860,78 @@ class _Parser:
         if child is not None:
             spans.update(_under(0, child.spans))
         return _Node(Members(aggregate, where, of), span, spans)
+
+    # Households (docs/design/phase6.md §2.2)
+
+    def moved(self) -> _Node:
+        name = self.take()
+        self.deeper(name)
+        opening = self.take()
+        waves: list[HouseholdWave] = []
+        if not ((closing := self.peek()).kind == 'symbol' and closing.text == ')'):
+            waves.append(self.household_wave(opening))
+            while (separator := self.peek()).kind == 'symbol' and separator.text == ',':
+                waves.append(self.household_wave(self.take()))
+        end = self.close_call(name)
+        self.depth -= 1
+        span = Span(name.start, end)
+        if len(waves) != 2:
+            raise self.error(span.start, span.end, 'moved needs two waves: moved(a, b)')
+        return _Node(Moved(waves[0], waves[1]), span, {(): span})
+
+    def household_wave(self, after: _Token) -> HouseholdWave:
+        """`INT | VAR | view | previous`, an argument of `moved`."""
+        token = self.peek()
+        if token.kind == 'number' and WAVE.fullmatch(token.text):
+            self.take()
+            return FixedWave(int(token.text))
+        if token.kind == 'ident' and token.text == 'view':
+            self.take()
+            return ViewWave()
+        if token.kind == 'ident' and token.text == 'previous':
+            self.take()
+            return PreviousWave()
+        if token.kind == 'ident' and token.text in RESERVED:
+            raise self.error(token.start, token.end, f'{token.text!r} is a reserved word, not a wave variable')
+        if token.kind == 'ident' and KEY.fullmatch(token.text):
+            self.take()
+            return WaveVar(token.text)
+        if token.kind == 'end':
+            raise self.error(after.start, after.end, f'a wave is missing after {after.text!r}')
+        raise self.error(token.start, token.end, f'expected a wave, found {token.text!r}')
+
+    def overlap(self) -> _Node:
+        name = self.take()
+        self.deeper(name)
+        self.take()  # (
+        households = [self.household(name)]
+        while (separator := self.peek()).kind == 'symbol' and separator.text == ',':
+            self.take()
+            households.append(self.household(name))
+        end = self.close_call(name)
+        self.depth -= 1
+        span = Span(name.start, end)
+        if len(households) != 2:
+            message = 'resident_overlap needs two households: resident_overlap(household@a, household@b)'
+            raise self.error(span.start, span.end, message)
+        return _Node(Overlap(households[0], households[1]), span, {(): span})
+
+    def household(self, name: _Token) -> HouseholdAt:
+        """`household [@ wave]`, an argument of `resident_overlap`; `household` alone is the view wave."""
+        token = self.peek()
+        if token.kind != 'ident' or token.text != 'household':
+            if token.kind == 'end':
+                raise self.error(name.start, len(self.text), f"{self.text[name.start :]!r} has no closing ')'")
+            raise self.error(token.start, token.end, f'expected household or household@wave, found {token.text!r}')
+        self.take()
+        sign = self.peek()
+        if not (sign.kind == 'symbol' and sign.text == '@'):
+            return HouseholdAt(ViewWave())
+        self.take()
+        at, _ = self.wave_ref(sign)
+        if isinstance(at, ObservedWave):
+            raise self.error(sign.end, self.position, f'{at.which.value!r} is not a household wave')
+        return HouseholdAt(at)
 
     # Quantifiers
 
@@ -1074,24 +1156,22 @@ def _names(predicate: Predicate) -> Iterator[str]:
                     if isinstance(term, WaveVar):
                         yield term.name
             yield from _names(body)
-        case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
-            raise NotImplementedError('relative conditions are phase 6 (P6-5)')
         case InStates(_, _, at) | InRange(_, _, _, _, at) | IsMissing(_, _, at):
             if isinstance(at, WaveVar):
                 yield at.name
         case Compare(left, _, right):
             yield from _value_names(left)
             yield from _value_names(right)
-        case Moved():
-            raise NotImplementedError('moved is phase 6 (P6-5)')
+        case Moved(first, second):
+            for at in (first, second):
+                if isinstance(at, WaveVar):
+                    yield at.name
         case _:
             assert_never(predicate)
 
 
 def _value_names(value: Value) -> Iterator[str]:
     match value:
-        case Reading(of=Relative()):
-            raise NotImplementedError('relative readings are phase 6 (P6-5)')
         case Reading(_, at):
             if isinstance(at, WaveVar):
                 yield at.name
@@ -1108,8 +1188,10 @@ def _value_names(value: Value) -> Iterator[str]:
                 yield from _names(where)
             if of is not None:
                 yield from _value_names(of)
-        case Overlap():
-            raise NotImplementedError('resident_overlap is phase 6 (P6-5)')
+        case Overlap(first, second):
+            for household in (first, second):
+                if isinstance(household.at, WaveVar):
+                    yield household.at.name
         case _:
             assert_never(value)
 
@@ -1138,12 +1220,13 @@ def _replace_view(predicate: Predicate, variable: WaveVar) -> Predicate:
     def term(reference: WaveTerm) -> WaveTerm:
         return variable if isinstance(reference, ViewWave) else reference
 
+    def household(reference: HouseholdWave) -> HouseholdWave:
+        return variable if isinstance(reference, ViewWave) else reference
+
     def value(node: Value) -> Value:
         match node:
-            case Reading(of=Relative()):
-                raise NotImplementedError('relative readings are phase 6 (P6-5)')
             case Reading(concept, reference):
-                return Reading(concept, at(reference))
+                return Reading(concept, at(reference), of=node.of)
             case Number():
                 return node
             case Arithmetic(operator, left, right):
@@ -1152,8 +1235,8 @@ def _replace_view(predicate: Predicate, variable: WaveVar) -> Predicate:
                 return Call(function, tuple(value(argument) for argument in arguments))
             case Members(aggregate, where, of):
                 return Members(aggregate, None if where is None else walk(where), None if of is None else value(of))
-            case Overlap():
-                raise NotImplementedError('resident_overlap is phase 6 (P6-5)')
+            case Overlap(first, second):
+                return Overlap(HouseholdAt(household(first.at)), HouseholdAt(household(second.at)))
             case _:
                 assert_never(node)
 
@@ -1168,18 +1251,16 @@ def _replace_view(predicate: Predicate, variable: WaveVar) -> Predicate:
             case Exists(variables, constraints, body) | Every(variables, constraints, body):
                 replaced = tuple(WaveOrder(term(item.left), item.order, term(item.right)) for item in constraints)
                 return type(node)(variables, replaced, walk(body))
-            case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
-                raise NotImplementedError('relative conditions are phase 6 (P6-5)')
             case InStates(concept, states, reference):
-                return InStates(concept, states, at(reference))
+                return InStates(concept, states, at(reference), of=node.of)
             case InRange(concept, minimum, maximum, upper_inclusive, reference):
-                return InRange(concept, minimum, maximum, upper_inclusive, at(reference))
+                return InRange(concept, minimum, maximum, upper_inclusive, at(reference), of=node.of)
             case IsMissing(concept, reasons, reference):
-                return IsMissing(concept, reasons, at(reference))
+                return IsMissing(concept, reasons, at(reference), of=node.of)
             case Compare(left, relation, right):
                 return Compare(value(left), relation, value(right))
-            case Moved():
-                raise NotImplementedError('moved is phase 6 (P6-5)')
+            case Moved(first, second):
+                return Moved(household(first), household(second))
             case _:
                 assert_never(node)
 

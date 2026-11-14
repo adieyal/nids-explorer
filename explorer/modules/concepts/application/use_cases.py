@@ -102,7 +102,8 @@ def get_plan(concepts: ConceptRepository, store: UserConceptStore, raw: RawVaria
         always = 'yes' if definition else 'no'
         raise ConceptInvalid(key, (Diagnostic(f'{key} is always {always} in wave {wave}', key, None),))
     inputs = {
-        (name, at): get_plan(concepts, store, raw, name, at) for name, at in definition_readings(definition, wave)
+        (name, at): get_plan(concepts, store, raw, name, at)
+        for name, at, *_ in definition_readings(definition, wave)  # a relative's reading shares the concept's plan
     }
     return derived_plan(concept, wave, definition, inputs)
 

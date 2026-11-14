@@ -14,9 +14,9 @@ from .domain.definitions import (
     definition_to_document,
 )
 from .domain.documents import PredicateDocumentError, from_document, to_document
-from .domain.evaluation import Missing, ReadingValue, Truth, derive, evaluate
+from .domain.evaluation import HouseholdFacts, HouseholdLink, Missing, ReadingValue, Truth, derive, evaluate
 from .domain.formatting import format_compact, format_definition, format_filters, format_readable
-from .domain.grounding import definition_readings, ground, readings
+from .domain.grounding import definition_readings, ground, household_waves, readings
 from .domain.inference import Inferred, infer
 from .domain.parser import ParsedDefinition, ParsedRule, parse_definition, parse_filters, parse_rule
 from .domain.spans import FilterSyntaxError, Path, RuleSyntaxError, Span
@@ -90,6 +90,8 @@ __all__ = [
     'Function',
     'Group',
     'HouseholdAt',
+    'HouseholdFacts',
+    'HouseholdLink',
     'HouseholdWave',
     'InRange',
     'InStates',
@@ -148,6 +150,7 @@ __all__ = [
     'format_readable',
     'from_document',
     'ground',
+    'household_waves',
     'infer',
     'parse_definition',
     'parse_filters',
