@@ -64,7 +64,6 @@ class MatchClass(IntEnum):
     EXACT = 0      # normalised text equals the query
     PREFIX = 1     # text starts with the query
     WORDS = 2      # every query word is a prefix of some word of the text, in any order
-    SUBSTRING = 3  # the query occurs in the text
 
 def normalise(text: str) -> str          # casefold, trim, collapse whitespace
 def words(text: str) -> tuple[str, ...]  # split the normalised text on any non-alphanumeric run
