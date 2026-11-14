@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from functools import lru_cache
+from types import MappingProxyType
 
 import duckdb
 
@@ -10,10 +12,15 @@ from explorer.modules.concepts import Entity, Kind, MissingReason, ValuePlan
 from explorer.modules.distributions import Counts, GroupCounts, Outcome, Reading
 from explorer.persistence.duckdb.concepts.values import Parameter, concept_value, relation
 
+# Cached tallies, keyed on the plans and the people. The survey is read-only and a plan carries its concept's whole
+# reading, so the same key always counts the same rows; an edited concept or cohort is a different key.
+TALLY_CACHE = 128  # a key holds the people: up to about 1 MB for a whole wave
+
 
 class DuckDbValueCounts:
     def __init__(self, connection: duckdb.DuckDBPyConnection) -> None:
         self._connection = connection
+        self._tally = lru_cache(maxsize=TALLY_CACHE)(self._count_tally)
 
     def counts(self, plan: ValuePlan, persons: frozenset[int] | None, current: int | None) -> Counts:
         population = relation(plan, persons)
@@ -62,6 +69,11 @@ class DuckDbValueCounts:
     def tally(
         self, plans: tuple[ValuePlan, ...], wave: int, persons: frozenset[int] | None, unit: Entity
     ) -> Mapping[tuple[Reading, ...], int]:
+        return self._tally(plans, wave, persons, unit)
+
+    def _count_tally(
+        self, plans: tuple[ValuePlan, ...], wave: int, persons: frozenset[int] | None, unit: Entity
+    ) -> Mapping[tuple[Reading, ...], int]:
         parameters: dict[str, Parameter] = {'wave': wave}
         scope = ''
         if persons is not None:
@@ -102,7 +114,7 @@ class DuckDbValueCounts:
         for row in rows:
             readings = tuple(_reading(plan, row[2 * index], row[2 * index + 1]) for index, plan in enumerate(plans))
             counts[readings] = counts.get(readings, 0) + int(row[-1])
-        return counts
+        return MappingProxyType(counts)  # shared by every hit of the cache
 
 
 def _reading(plan: ValuePlan, reason: object, observed: object) -> Reading:
