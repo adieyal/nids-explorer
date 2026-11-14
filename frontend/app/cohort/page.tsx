@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { CohortProblem, loadScope } from "@/features/cohorts";
+import { attritionHref } from "@/features/attrition";
 import { listConcepts } from "@/features/concepts";
 import {
   FilterSummary,
@@ -185,6 +186,12 @@ export default async function CohortPage({ searchParams }: Props) {
                 <Button href={`/cohorts/new?${saveQuery(data.baseline_wave, data.filters)}`}>
                   Save cohort
                 </Button>
+              )}
+              {/* Attrition follows the baseline into a later wave. */}
+              {data.baseline_wave < 4 && (
+                <Link href={attritionHref(selectionQuery(baseline, search))}>
+                  Who drops out →
+                </Link>
               )}
               <a className={styles.export} href={exportHref(search)} download>
                 Export history (CSV)
