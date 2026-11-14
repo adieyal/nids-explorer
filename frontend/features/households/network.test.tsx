@@ -119,6 +119,12 @@ describe("HouseholdNetwork", () => {
     expect(merged).toContain(">Merged<");
   });
 
+  it("explains the link styles and the main line in a key", () => {
+    expect(html).toContain("</span>Continues</li>");
+    expect(html).toContain("Linked, does not continue");
+    expect(html).toContain("Main line");
+  });
+
   it("offers the links as a table", () => {
     expect(html).toContain("Show as table");
     expect(html.match(/<tr>/g)).toHaveLength(3); // header and two links

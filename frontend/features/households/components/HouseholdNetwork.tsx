@@ -131,6 +131,20 @@ export function HouseholdNetwork({
             })}
           </svg>
         </div>
+        <ul className={styles.legend}>
+          <li>
+            <span className={styles.keyLine} aria-hidden="true" />
+            Continues
+          </li>
+          <li>
+            <span className={styles.keyLine} data-dashed="" aria-hidden="true" />
+            Linked, does not continue
+          </li>
+          <li>
+            <span className={styles.keyNode} aria-hidden="true" />
+            Main line
+          </li>
+        </ul>
         <Disclosure summary="Show as table">
           <table className={styles.table}>
             <thead>

@@ -11,6 +11,8 @@
 .network {
   display: block;
   max-width: none;
+  /* Centred when the panel is wider; a narrower panel scrolls it instead. */
+  margin-inline: auto;
 }
 .wave {
   fill: var(--ink-2);
@@ -30,6 +32,7 @@
   stroke-width: 2px;
 }
 .node:hover {
+  fill: var(--surface-sunken);
   stroke: var(--accent);
 }
 .title {
@@ -77,4 +80,37 @@
   color: var(--ink-2);
   font-size: var(--text-xs);
   font-weight: var(--weight-semibold);
+}
+/* The key under the diagram: a line style or shade beside its meaning. */
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+.legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.keyLine {
+  flex: none;
+  width: 24px;
+  border-top: 2px solid var(--ink-2);
+}
+.keyLine[data-dashed] {
+  border-top: 2px dashed var(--ink-3);
+}
+.keyNode {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: var(--accent-wash);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
