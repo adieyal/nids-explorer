@@ -447,6 +447,3 @@ export async function jsonRequest(
   }
   return value;
 }
-export const suggestionsSchema = z.array(
-  z.object({ identifier: z.number(), detail: z.string() }),
-);

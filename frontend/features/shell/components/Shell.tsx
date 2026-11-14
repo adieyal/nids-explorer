@@ -11,11 +11,11 @@ import {
   type ReactNode,
 } from "react";
 import { ADD_FILTER, selectionQuery } from "@/features/filters";
+import { CommandPalette, SearchTrigger } from "@/features/search";
 import { refresh } from "@/lib/actions";
 import { href } from "@/lib/api";
 import { scopeQuery } from "@/lib/scope";
 import { NavigationPending, ProgressBar } from "@/ui";
-import { Lookup } from "./Lookup";
 import { ShellContext, type NavigateOptions } from "./ShellContext";
 import styles from "./Shell.module.css";
 
@@ -64,7 +64,7 @@ function viewedWave(pathname: string, search: URLSearchParams) {
   return wave && /^[1-4]$/.test(wave) ? Number(wave) : 4;
 }
 
-type Panel = "rail" | "menu" | "search" | null;
+type Panel = "rail" | "menu" | null;
 
 // `cohortPanel` heads the rail: the cohort scope, read from the URL, with the
 // saved cohorts the root layout fetched (a mutation's revalidation refetches
@@ -81,9 +81,10 @@ export function Shell({
     router = useRouter(),
     [pending, startTransition] = useTransition(),
     [sidebarSlot, setSidebarSlot] = useState<HTMLElement | null>(null),
-    // The one narrow-screen panel that is open: the rail drawer, the menu or
-    // the lookup.
+    // The one narrow-screen panel that is open: the rail drawer or the menu.
     [panel, setPanel] = useState<Panel>(null),
+    // The command palette, a modal dialog of its own.
+    [searchOpen, setSearchOpen] = useState(false),
     [panelPathname, setPanelPathname] = useState(pathname),
     filtersToggle = useRef<HTMLButtonElement>(null),
     closeButton = useRef<HTMLButtonElement>(null),
@@ -113,6 +114,7 @@ export function Shell({
   if (panelPathname !== pathname) {
     setPanelPathname(pathname);
     setPanel(null);
+    setSearchOpen(false);
   }
   const rail = railRoutes.has(pathname),
     drawerOpen = rail && panel === "rail",
@@ -138,21 +140,32 @@ export function Shell({
     if (adding && !matchMedia(wideScreen).matches) setPanel("rail");
   }, [adding]);
   useEffect(() => {
-    // Escape closes the open panel. Cmd/Ctrl+K opens the lookup.
+    // Escape closes the open panel. Cmd/Ctrl+K toggles the palette, even in a
+    // text field; "/" opens it when focus is not in an editable element.
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") setPanel(null);
       if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
         event.preventDefault();
-        setPanel("search");
-        document.getElementById("lookup-id")?.focus();
+        setSearchOpen((open) => !open);
+      } else if (
+        event.key === "/" &&
+        !event.metaKey &&
+        !event.ctrlKey &&
+        !event.altKey &&
+        !(
+          event.target instanceof Element &&
+          event.target.closest(
+            'input, textarea, select, [contenteditable=""], [contenteditable="true"]',
+          )
+        )
+      ) {
+        event.preventDefault();
+        setSearchOpen(true);
       }
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
   }, []);
-  useEffect(() => {
-    if (panel === "search") document.getElementById("lookup-id")?.focus();
-  }, [panel]);
   useEffect(() => {
     if (drawerOpen) closeButton.current?.focus();
     else if (wasOpen.current && !matchMedia(wideScreen).matches)
@@ -206,13 +219,8 @@ export function Shell({
               </ul>
             ))}
           </nav>
-          <div
-            id="shell-search"
-            className={styles.search}
-            data-open={panel === "search"}
-          >
-            {/* Keyed so each route starts with a fresh lookup, as before. */}
-            <Lookup key={pathname} wave={wave} />
+          <div className={styles.search}>
+            <SearchTrigger onOpen={() => setSearchOpen(true)} />
           </div>
           <div className={styles.compact}>
             {rail && (
@@ -230,19 +238,6 @@ export function Shell({
             <button
               type="button"
               className={styles.iconButton}
-              aria-controls="shell-search"
-              aria-expanded={panel === "search"}
-              aria-label="Find a person or household"
-              onClick={() => toggle("search")}
-            >
-              <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
-                <circle cx="8.5" cy="8.5" r="5.5" fill="none" stroke="currentColor" strokeWidth="2" />
-                <path d="M13 13l4.5 4.5" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-              </svg>
-            </button>
-            <button
-              type="button"
-              className={styles.iconButton}
               aria-controls="shell-menu"
               aria-expanded={panel === "menu"}
               aria-label="Menu"
@@ -255,6 +250,11 @@ export function Shell({
           </div>
           <ProgressBar />
         </header>
+        <CommandPalette
+          open={searchOpen}
+          onClose={() => setSearchOpen(false)}
+          navigate={navigate}
+        />
         <div className={styles.body} data-rail={rail}>
           {rail && (
             <aside

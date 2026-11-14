@@ -166,7 +166,7 @@ frontend/
   styles/tokens.css   colours, spacing, type scale as CSS custom properties
 ```
 
-Features match backend modules where one exists (`concepts`, `distributions`, `people`, `households`, `cohorts`, `trajectories`, `survey`), plus UI-only features such as `shell` and `lookup`.
+Features match backend modules where one exists (`concepts`, `distributions`, `people`, `households`, `cohorts`, `trajectories`, `survey`), plus UI-only features such as `shell` and `search` (the Cmd-K palette).
 
 ### Rules
 
