@@ -42,6 +42,18 @@ class MaterialisedRelations:
         with ThreadPoolExecutor(max_workers=WARM_THREADS, thread_name_prefix='relations-warm') as pool:
             list(pool.map(self._frame, wanted))
 
+    def people_by_state(self, plan: ValuePlan) -> dict[str, frozenset[int]]:
+        """The ids holding each state in the whole wave, read from the plan's cached frame (any collected plan)."""
+        frame = self._frame(plan)
+        if not isinstance(frame['state'].dtype, pandas.CategoricalDtype):
+            return {}  # the relation holds no state (see `_categorical`)
+        codes = frame['state'].cat.codes.to_numpy()
+        ids = frame['id'].to_numpy()
+        return {
+            str(state): frozenset(ids[codes == code].tolist())
+            for code, state in enumerate(frame['state'].cat.categories)
+        }
+
     def relation(self, plan: ValuePlan, persons: frozenset[int] | None, prefix: str, frames: Frames) -> Relation:
         """The same rows as `values.relation(plan, persons, prefix)`. A collected derived or relation plan reads its
         cached whole-wave frame, which the caller registers on its cursor under the name added to `frames` (see

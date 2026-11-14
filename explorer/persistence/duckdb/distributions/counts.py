@@ -10,7 +10,7 @@ import duckdb
 
 from explorer.modules.concepts import DERIVED_GROUP, Entity, Kind, MissingReason, ValuePlan
 from explorer.modules.distributions import Counts, GroupCounts, Outcome, Reading, StatePeople
-from explorer.persistence.duckdb.concepts.materialised import Frames, MaterialisedRelations, register
+from explorer.persistence.duckdb.concepts.materialised import MaterialisedRelations
 from explorer.persistence.duckdb.concepts.values import Parameter, concept_value, relation
 
 # Cached tallies, keyed on the plans and the people. The survey is read-only and a plan carries its concept's whole
@@ -75,15 +75,7 @@ class DuckDbValueCounts:
         }
 
     def state_people(self, plan: ValuePlan) -> StatePeople:
-        frames: Frames = {}
-        population = self._relations.relation(plan, None, '', frames)
-        with self._connection.cursor() as cursor:
-            register(cursor, frames)
-            rows = cursor.execute(
-                f'SELECT state, list(id) FROM ({population.sql}) WHERE state IS NOT NULL GROUP BY state',
-                dict(population.parameters),
-            ).fetchall()
-        states = {str(state): frozenset(int(person) for person in people) for state, people in rows}
+        states = self._relations.people_by_state(plan)
         return StatePeople(states, frozenset().union(*states.values()))
 
     def tally(
