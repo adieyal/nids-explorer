@@ -23,6 +23,7 @@ from explorer.modules.language import (
     Arithmetic,
     Call,
     Compare,
+    FixedWave,
     InRange,
     InStates,
     IsMissing,
@@ -30,6 +31,7 @@ from explorer.modules.language import (
     Moved,
     Number,
     Observed,
+    ObservedWave,
     Overlap,
     Predicate,
     Reading,
@@ -74,16 +76,19 @@ def selection(
         where = 'FALSE' if predicate is False else 'TRUE'
     else:
         observed, relatives, pairs = _found(predicate, view_wave)
-        for index, (concept, which) in enumerate(sorted(observed)):
-            name = f'o{index}'
-            order = WAVES if which is Observed.FIRST else tuple(reversed(WAVES))
-            tables.append(f'{name} AS ({_observed_reading([leaves[(concept, wave)] for wave in order])})')
-            leaves[(concept, which)] = name
-            joined.append(name)
         for index, (concept, wave, relative) in enumerate(sorted(relatives)):
             name = f'k{index}'
             tables.append(f'{name} AS ({_reading(plans[(concept, wave)], name, parameters, relative)})')
             leaves[(concept, wave, relative)] = name
+            joined.append(name)
+        for index, (concept, which, whose) in enumerate(
+            sorted(observed, key=lambda item: (item[0], item[1], item[2] or ''))
+        ):
+            name = f'o{index}'
+            order = WAVES if which is Observed.FIRST else tuple(reversed(WAVES))
+            waves = [leaves[leaf_key(concept, FixedWave(wave), 0, whose)] for wave in order]
+            tables.append(f'{name} AS ({_observed_reading(waves)})')
+            leaves[leaf_key(concept, ObservedWave(which), 0, whose)] = name
             joined.append(name)
         household, names = household_tables(pairs, 'pid', parameters)
         tables.extend(household)
@@ -165,7 +170,7 @@ def _observed_reading(leaves: list[str]) -> str:
     return f'SELECT pid, {", ".join(columns)} FROM population{joins}'
 
 
-type Found = tuple[set[tuple[str, Observed]], set[tuple[str, int, Relative]], set[HouseholdPair]]
+type Found = tuple[set[tuple[str, Observed, Relative | None]], set[tuple[str, int, Relative]], set[HouseholdPair]]
 """What a ground predicate reads beyond the plans' own readings: first or last observed readings, relatives'
 readings, and the household pairs of `moved` and `resident_overlap`."""
 
@@ -211,8 +216,10 @@ def _found_values(value: Value, view_wave: int, found: Found) -> None:
 def _read(concept: str, at: WaveRef, relative: Relative | None, view_wave: int, found: Found) -> None:
     key = leaf_key(concept, at, view_wave, relative)
     match key:
-        case (str(), Observed() as which):
-            found[0].add((concept, which))
+        case (str(), Observed() as which, *_):
+            found[0].add((concept, which, relative))
+            if relative is not None:
+                found[1].update((concept, wave, relative) for wave in WAVES)
         case (str(), int(), Relative() as whose):
             found[1].add((concept, key[1], whose))
         case _:

@@ -21,6 +21,7 @@ from explorer.modules.language import (
     Bins,
     Call,
     Compare,
+    FixedWave,
     Flag,
     Formula,
     Function,
@@ -32,6 +33,7 @@ from explorer.modules.language import (
     Not,
     Number,
     Observed,
+    ObservedWave,
     Operator,
     Or,
     Overlap,
@@ -57,7 +59,12 @@ from explorer.persistence.duckdb.expressions import (
     value,
 )
 
-type Reads = tuple[set[tuple[str, int]], set[tuple[str, Observed]], set[tuple[str, int, Relative]], set[HouseholdPair]]
+type Reads = tuple[
+    set[tuple[str, int]],
+    set[tuple[str, Observed, Relative | None]],
+    set[tuple[str, int, Relative]],
+    set[HouseholdPair],
+]
 """The `(concept, wave)` readings of a definition, its first or last observed readings, the `(concept, wave, relative)`
 readings of relatives, and the household pairs of `moved` and `resident_overlap`."""
 
@@ -210,17 +217,20 @@ def _readings(
         body = _leaf(derivation.inputs[reading], plan.entity, 'population', name, prefix, parameters)
         tables.append(f'{name} AS ({body})')
         leaves[reading] = name
-    for index, (concept, which) in enumerate(sorted(observed)):
-        name = f'o{index}'
-        order = WAVES if which is Observed.FIRST else tuple(reversed(WAVES))
-        tables.append(f'{name} AS ({_observed([leaves[(concept, at)] for at in order])})')
-        leaves[(concept, which)] = name
     for index, (concept, number, relative) in enumerate(sorted(relatives)):
         name = f'k{index}'
         stem = f'{prefix}{name}_'
         body = relative_reading(derivation.inputs[(concept, number)], 'population', 'id', stem, relative, parameters)
         tables.append(f'{name} AS ({body})')
         leaves[(concept, number, relative)] = name
+    for index, (concept, which, whose) in enumerate(
+        sorted(observed, key=lambda item: (item[0], item[1], item[2] or ''))
+    ):
+        name = f'o{index}'
+        order = WAVES if which is Observed.FIRST else tuple(reversed(WAVES))
+        waves = [leaves[leaf_key(concept, FixedWave(at), 0, whose)] for at in order]
+        tables.append(f'{name} AS ({_observed(waves)})')
+        leaves[leaf_key(concept, ObservedWave(which), 0, whose)] = name
     household, names = household_tables(pairs, 'id', parameters, prefix)
     tables.extend(household)
     leaves.update(names)
@@ -368,7 +378,7 @@ def _reason(
             raise ValueError('a member aggregate is read through its own CTE')
         case Overlap(first, second):
             pair = HouseholdPair(household_wave(first.at, view_wave), household_wave(second.at, view_wave))
-            absent = parameter(parameters, MissingReason.NO_RECORD.value)
+            absent = parameter(parameters, MissingReason.INCOMPLETE.value)
             return f'CASE WHEN {leaves[pair]}.overlap IS NULL THEN {absent} END'
         case _:
             assert_never(expression)
@@ -441,9 +451,12 @@ def _lift_condition(predicate: Predicate, wave: int, aggregates: list[Members], 
 def _read(concept: str, at: WaveRef, relative: Relative | None, wave: int, reads: Reads) -> None:
     direct, observed, relatives, _ = reads
     match leaf_key(concept, at, wave, relative):
-        case (str(), Observed() as which):
-            observed.add((concept, which))
-            direct.update((concept, number) for number in WAVES)
+        case (str(), Observed() as which, *_):
+            observed.add((concept, which, relative))
+            if relative is None:
+                direct.update((concept, number) for number in WAVES)
+            else:
+                relatives.update((concept, number, relative) for number in WAVES)
         case (str(), int() as number, Relative() as whose):
             relatives.add((concept, number, whose))
         case (str(), int() as number):

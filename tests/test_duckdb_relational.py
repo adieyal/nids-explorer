@@ -33,8 +33,6 @@ from explorer.modules.language import (
     Moved,
     Not,
     Number,
-    Observed,
-    ObservedWave,
     Or,
     Overlap,
     Predicate,
@@ -336,10 +334,6 @@ class RelativeReadingTests(Relational):
             len(found),
         )
 
-    def test_a_relative_has_no_first_or_last_observed_wave(self) -> None:
-        with self.assertRaisesRegex(ValueError, 'one wave'):
-            self.select(InRange('age', 1, None, True, ObservedWave(Observed.FIRST), of=MOTHER), 1, ('age', 1))
-
     def test_the_explained_sql_is_runnable_and_names_no_parameter(self) -> None:
         predicate = Or(
             (
@@ -388,11 +382,11 @@ class DerivedRelationalTests(Relational):
         with self.assertRaisesRegex(ValueError, 'before wave 1'):
             relation(plan, None)
 
-    def test_an_overlap_formula_is_a_share_with_no_record_where_a_household_is_missing(self) -> None:
+    def test_an_overlap_formula_is_a_share_and_incomplete_where_a_household_is_missing(self) -> None:
         formula = Formula(Overlap(HouseholdAt(PreviousWave()), HouseholdAt(ViewWave())))
         counts = self.rows(self.derived(formula, 2, kind=Kind.NUMBER), 'value IS NOT NULL, missing_reason')
         self.assertEqual(RESIDENT_IN_BOTH[(1, 2)], counts[(True, None)])
-        self.assertEqual({(True, None), (False, MissingReason.NO_RECORD.value)}, set(counts))
+        self.assertEqual({(True, None), (False, MissingReason.INCOMPLETE.value)}, set(counts))
 
     def test_a_relative_reading_in_a_flag_and_in_a_formula(self) -> None:
         employed = Flag(InStates('employment_status', ('employed',), ViewWave(), of=MOTHER))

@@ -57,9 +57,9 @@ class HouseholdPair:
     second: int
 
 
-type LeafKey = tuple[str, int | Observed] | tuple[str, int, Relative] | HouseholdPair
-"""A CTE a ground predicate reads: a concept in a wave, its first or last observed value, a relative's concept in a
-wave, or the households of a pair of waves."""
+type LeafKey = tuple[str, int | Observed] | tuple[str, int | Observed, Relative] | HouseholdPair
+"""A CTE a ground predicate reads: a concept in a wave or its first or last observed value, the same for a relative, or
+the households of a pair of waves."""
 
 RELATIONS = {
     Relation.EQUAL: '=',
@@ -73,19 +73,14 @@ OPERATORS = {Operator.ADD: '+', Operator.SUBTRACT: '-', Operator.MULTIPLY: '*'}
 
 
 def leaf_key(concept: str, at: WaveRef, view_wave: int, of: Relative | None = None) -> LeafKey:
-    """The CTE a ground reading reads; raises `ValueError` for a wave variable (ground the predicate first). A
-    relative's reading is at one wave, never a first or last observed one."""
+    """The CTE a ground reading reads; raises `ValueError` for a wave variable (ground the predicate first)."""
     match at:
         case ViewWave():
             wave = view_wave
         case FixedWave(number):
             wave = number
         case ObservedWave(which):
-            if of is not None:
-                raise ValueError(
-                    f'{of.value}.{concept} cannot be read at {which.value}: a relative is read at one wave'
-                )
-            return concept, which
+            return (concept, which) if of is None else (concept, which, of)
         case WaveVar(name):
             raise ValueError(f'wave variable {name!r} is not ground')
         case PreviousWave():
