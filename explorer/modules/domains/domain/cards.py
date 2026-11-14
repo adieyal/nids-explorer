@@ -81,6 +81,9 @@ def concept_card(
     unselected = concept.entity is Entity.HOUSEHOLD and not household_selected
     raw = record.value if record is not None else None
     usable = record is not None and record.missing_reason is None
+    labelled = {state.key: state.label for state in concept.states}
+    # A derived category has no codes: its record and bars are states.
+    state = record.state if record is not None and usable and concept.definition is not None else None
     shown: str | float
     if record is None:
         shown = 'No household selected' if unselected else 'No source record'
@@ -90,7 +93,13 @@ def concept_card(
             else 'No record in this source module for this person and wave.'
         )
     else:
-        shown = raw if raw is not None and usable and concept.kind is not Kind.CATEGORY else display(raw, labels)
+        shown = (
+            labelled[state]
+            if state is not None
+            else raw
+            if raw is not None and usable and concept.kind is not Kind.CATEGORY
+            else display(raw, labels)
+        )
         explanation = '' if usable else UNUSABLE
     who = 'people' if position.source is None else POPULATIONS[position.source.module]
     population = f'Wave {wave} · {who} with usable values'
@@ -98,7 +107,11 @@ def concept_card(
         population = f'Saved cohort “{cohort_name}” · ' + population
     bars = tuple(
         CategoryBar(
-            display(share.value, labels) if share.value is not None else 'Other responses',
+            'Other responses'
+            if share.value is None
+            else labelled[share.value]
+            if isinstance(share.value, str)
+            else display(share.value, labels),
             share.count,
             share.percent,
             share.current,
@@ -109,7 +122,7 @@ def concept_card(
         concept.key,
         position.source,
         shown,
-        display(raw, {}),
+        state if state is not None else display(raw, {}),
         usable,
         population,
         position.total,

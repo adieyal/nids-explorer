@@ -3,6 +3,7 @@ seed concepts and the consumers read them. Read-only on the survey file; the use
 
 from __future__ import annotations
 
+from collections import Counter
 import math
 import unittest
 
@@ -252,10 +253,28 @@ class DerivedConsumerTests(Derived):
         self.assertEqual((card.source, card.available, card.value), (None, False, 'No household selected'))
         self.assertEqual(card.population, 'Wave 1 · people with usable values')
 
-    def test_the_sample_position_of_a_derived_category_is_not_supported_yet(self) -> None:
+    def test_a_card_counts_a_derived_category_by_state(self) -> None:
+        """A user flag and a user recode: the card's bars, shares and shown value are states, not source codes."""
         domains = build_domains(self.concepts, build_distributions(self.survey, self.concepts), self.store_path)
-        with self.assertRaises(NotImplementedError):
-            domains.card('my.partnered', 1, pid=min(self.links[1]), hhid=None, persons=None, cohort_name=None)
+        for key in ('my.employed_teen', 'my.partnered'):
+            with self.subTest(key=key):
+                rows = {row.id: row for row in self.concepts.values(key, 1)}
+                labels = {state.key: state.label for state in self.concepts.get_concept(key).states}
+                usable = Counter(row.state for row in rows.values() if row.missing_reason is None)
+                pid = next(pid for pid in sorted(rows) if rows[pid].missing_reason is None)
+                state = rows[pid].state
+                self.assertIsNotNone(state)
+                card = domains.card(key, 1, pid=pid, hhid=None, persons=None, cohort_name=None)
+                self.assertEqual(
+                    (card.available, card.source, card.value, card.raw), (True, None, labels[str(state)], state)
+                )
+                self.assertEqual((card.total, card.excluded), (len(rows), len(rows) - sum(usable.values())))
+                self.assertAlmostEqual(card.same_percent or 0, 100 * usable[state] / sum(usable.values()))
+                self.assertEqual(
+                    {bar.label: bar.count for bar in card.categories},
+                    {labels[str(each)]: count for each, count in usable.items()},
+                )
+                self.assertEqual([bar.label for bar in card.categories if bar.current], [labels[str(state)]])
 
     def test_a_rule_selects_by_a_derived_reading(self) -> None:
         rules = build_rules(self.survey, self.concepts)

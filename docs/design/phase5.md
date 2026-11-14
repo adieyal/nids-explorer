@@ -646,7 +646,7 @@ Every `not plan.sources` check becomes `not plan.collected` (concepts `get_value
 
 The Python reference is `language.derive(definition, values, members) -> Value`; adapter tests compare SQL against it on known households and people.
 
-**Decided after P5-5b (2026-11-14).** A derived category concept has states but no raw codes, so its sample position and domain card count readings by **state key** where a sourced category counts by raw code. P5-5b left `counts()` raising `NotImplementedError` for this case; P5-6 implements it before user flag, recode and bins concepts become creatable. Open: DuckDB `round(x, n)` and the evaluator's `round_half_away` differ on exact ties of binary doubles (household 106715: 288.27 against 288.28). One must be made to match the other before `round` appears in rule comparisons; until then the adapter test allows 0.01.
+**Decided after P5-5b (2026-11-14).** A derived category concept has states but no raw codes, so its sample position and domain card count readings by **state key** where a sourced category counts by raw code. P5-5b left `counts()` raising `NotImplementedError` for this case; P5-6 implements it before user flag, recode and bins concepts become creatable: `GroupCounts` gains `states` (state key to count), which a derived category fills and leaves `values` empty, and the card's bars and shown value are state labels. Open: DuckDB `round(x, n)` and the evaluator's `round_half_away` differ on exact ties of binary doubles (household 106715: 288.27 against 288.28). One must be made to match the other before `round` appears in rule comparisons; until then the adapter test allows 0.01.
 
 ### 5.6 User concepts: store and facade
 

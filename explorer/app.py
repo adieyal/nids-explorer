@@ -21,7 +21,7 @@ from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, Stor
                        VariablesData, FamilyTableBuilder,
                        PredicateData, WireIndicatorCard, FamilySnapshot, RESIDENCY_VIEWS, concept_detail, domain_indicators, field_values, indicator_metadata,
                        story_snapshots, variable_id)
-from .api import VERSUS, Versus, cohort_routes, flag_json, kinship_routes, quality_routes, ref_json, scope, scope_errors, trajectories_blueprint, view_routes
+from .api import VERSUS, Versus, cohort_routes, concept_routes, flag_json, kinship_routes, quality_routes, ref_json, rule_routes, scope, scope_errors, trajectories_blueprint, view_routes
 from .composition import STORE_PATH, build_cohorts, build_concepts, build_distributions, build_domains, build_households, build_kinship, build_quality, build_rules, build_trajectories, build_views, check_concepts, connect
 from .modules.cohorts import ResolvedCohort
 from .modules.concepts import ConceptNotFound, Entity, Kind, Provenance
@@ -121,6 +121,8 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     app.register_blueprint(kinship_routes(kinship))
     app.register_blueprint(view_routes(build_views(concepts,store_path)))
     app.register_blueprint(cohort_routes(cohorts,rules))
+    app.register_blueprint(rule_routes(rules,cohorts))
+    app.register_blueprint(concept_routes(concepts,distributions,lambda concept,waves: asdict(concept_detail(concept,waves))))
     app.register_blueprint(scope_errors())
     trajectory_facade = build_trajectories(survey,concepts,distributions)
     quality = build_quality(concepts)
@@ -384,29 +386,6 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
             if data.household(current.wave,identifier) is None:
                 abort(404,description=f'Household {identifier} was not found in wave {current.wave}.')
             return redirect_page(household_url(current.wave,identifier,current))
-
-    @app.get('/concepts/<key>/coverage')
-    def concept_coverage(key: str) -> Response:
-        try:
-            coverage = distributions.coverage(key)
-        except ConceptNotFound:
-            abort(404,description=f'No concept is called {key!r}.')
-        return app.json.response(key=key,waves=coverage)
-
-    @app.get('/concepts/search')
-    def concept_search() -> Response:
-        limit=positive_parameter('limit',20)
-        if limit>100:
-            abort(400,description='limit must be at most 100.')
-        return app.json.response(concepts.search(text_parameter('q'),limit))
-
-    @app.get('/concepts/<key>')
-    def concept(key: str) -> Response:
-        try:
-            found=concepts.get_concept(key)
-        except ConceptNotFound:
-            abort(404,description=f'No concept is called {key!r}.')
-        return app.json.response(concept_detail(found,concepts.bound_waves(key)))
 
     def domain_body(allowed: frozenset[str]) -> dict[str, object]:
         body=request.get_json(silent=True)
