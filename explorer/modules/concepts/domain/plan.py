@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import KW_ONLY, dataclass
 
-from explorer.modules.language import Definition, Relative
+from explorer.modules.language import WAVES, Definition, Relative
 
 from .model import Concept, Entity, FrozenMap, Kind, MissingReason, Source
 
@@ -68,6 +68,8 @@ class ConceptValue:
 
 
 def value_plan(concept: Concept, wave: int) -> ValuePlan:
+    if concept.relation is not None and wave in WAVES:
+        return ValuePlan(concept.key, wave, concept.entity, concept.kind, (), None, None, relation=concept.relation)
     for binding in concept.bindings:
         if wave in binding.waves:
             return ValuePlan(

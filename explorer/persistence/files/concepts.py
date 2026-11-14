@@ -17,13 +17,13 @@ from explorer.modules.concepts import (
     State,
     SurveyModule,
 )
-from explorer.modules.language import Definition, RuleSyntaxError, parse_definition
+from explorer.modules.language import Definition, Relative, RuleSyntaxError, parse_definition
 
 CONCEPT_KEYS = frozenset(
-    {'key', 'title', 'entity', 'kind', 'unit', 'note', 'states', 'binding', 'buckets', 'definition'}
+    {'key', 'title', 'entity', 'kind', 'unit', 'note', 'states', 'binding', 'buckets', 'definition', 'relation'}
 )
 BINDING_KEYS = frozenset({'waves', 'source', 'min', 'max'})
-SOURCE_KEYS = frozenset({'module', 'column', 'group', 'missing', 'codes', 'dropped'})
+SOURCE_KEYS = frozenset({'module', 'column', 'group', 'missing', 'codes', 'dropped', 'skip_null'})
 STATE_KEYS = frozenset({'key', 'label'})
 
 
@@ -53,6 +53,8 @@ def _concept(raw: object) -> Concept:
     key = _text(entry, 'key', 'concept')
     where = f'concept {key!r}'
     kind = _choice(Kind, entry, 'kind', where)
+    if 'relation' in entry:
+        return _related(entry, key, kind, where)
     if 'definition' in entry:
         return _derived(entry, key, kind, where)
     if kind is Kind.CATEGORY:
@@ -95,6 +97,27 @@ def _derived(entry: Mapping[str, object], key: str, kind: Kind, where: str) -> C
         bindings=(),
         buckets=tuple(_edge(edge, f'{where} buckets') for edge in _list(entry.get('buckets', []), f'{where} buckets')),
         definition=_definition(_text(entry, 'definition', where), where),
+    )
+
+
+def _related(entry: Mapping[str, object], key: str, kind: Kind, where: str) -> Concept:
+    """A curated relation concept: a relation instead of bindings, with its states stated (docs/design/phase6.md
+    §4.1)."""
+    for name in ('definition', 'binding', 'buckets', 'unit'):
+        if name in entry:
+            raise ConceptDefinitionError(f'{where}: a relation concept has no {name!r}')
+    if kind is not Kind.CATEGORY:
+        raise ConceptDefinitionError(f'{where}: a relation concept is a category')
+    return Concept(
+        key=key,
+        title=_text(entry, 'title', where),
+        entity=_choice(Entity, entry, 'entity', where),
+        kind=kind,
+        unit='',
+        note=_optional_text(entry, 'note', where),
+        states=tuple(_state(state, where) for state in _list(_required(entry, 'states', where), f'{where} states')),
+        bindings=(),
+        relation=_choice(Relative, entry, 'relation', where),
     )
 
 
@@ -154,6 +177,7 @@ def _source(raw: object, kind: Kind, where: str) -> Source:
         missing=missing,
         codes=codes,
         dropped=FrozenMap((_code(code, where), _text(reasons, code, f'{where} dropped')) for code in reasons),
+        skip_null=_flag(entry, 'skip_null', where),
     )
 
 
@@ -180,7 +204,9 @@ def _optional_text(entry: Mapping[str, object], name: str, where: str) -> str:
     return _str(entry[name], f'{where} {name}') if name in entry else ''
 
 
-def _choice[E: (Kind, Entity, SurveyModule)](kind: type[E], entry: Mapping[str, object], name: str, where: str) -> E:
+def _choice[E: (Kind, Entity, SurveyModule, Relative)](
+    kind: type[E], entry: Mapping[str, object], name: str, where: str
+) -> E:
     value = _text(entry, name, where)
     try:
         return kind(value)
@@ -197,6 +223,15 @@ def _number(entry: Mapping[str, object], name: str, where: str) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         raise ConceptDefinitionError(f'{where}: {name} must be a number')
     return float(value)
+
+
+def _flag(entry: Mapping[str, object], name: str, where: str) -> bool:
+    if name not in entry:
+        return False
+    value = entry[name]
+    if not isinstance(value, bool):
+        raise ConceptDefinitionError(f'{where}: {name} must be true or false')
+    return value
 
 
 def _edge(value: object, where: str) -> float:

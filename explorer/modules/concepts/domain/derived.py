@@ -9,6 +9,7 @@ import re
 from typing import assert_never
 
 from explorer.modules.language import (
+    WAVES,
     Bins,
     ConceptTerms,
     Definition,
@@ -72,7 +73,10 @@ def user_title(text: str) -> str:
 
 
 def from_sources(concept: Concept) -> Resolved:
-    """A curated or automatic concept read from survey sources."""
+    """A curated or automatic concept read from survey sources, or a relation concept read from the household graph
+    in every wave."""
+    if concept.relation is not None:
+        return Resolved(concept, frozenset(WAVES), 0)
     return Resolved(concept, frozenset(wave for binding in concept.bindings for wave in binding.waves), 0)
 
 

@@ -336,7 +336,7 @@ class ConceptEndpointTests(unittest.TestCase):
         self.assertEqual((missing.status_code, missing.get_json()['error']['status']), (404, 404))
 
     def test_the_catalogue_stays_curated(self) -> None:
-        self.assertEqual(len(self.metadata['concepts']), 24)
+        self.assertEqual(len(self.metadata['concepts']), 37)
         self.assertNotIn('provenance', self.metadata['concepts'][0])
         self.assertFalse(any('.' in concept['key'] for concept in self.metadata['concepts']))
 

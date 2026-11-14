@@ -22,10 +22,11 @@ from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, Stor
                        PredicateData, WireIndicatorCard, FamilySnapshot, RESIDENCY_VIEWS, concept_detail, domain_indicators, field_values, indicator_metadata,
                        story_snapshots, variable_id)
 from .api import VERSUS, Versus, cohort_routes, concept_routes, flag_json, kinship_routes, quality_routes, ref_json, rule_routes, scope, scope_errors, trajectories_blueprint, view_routes
+from .api.scope import error_response
 from .composition import STORE_PATH, build_cohorts, build_concepts, build_distributions, build_domains, build_households, build_kinship, build_quality, build_rules, build_trajectories, build_views, check_concepts, connect
 from .modules.cohorts import ResolvedCohort
 from .modules.concepts import ConceptNotFound, Entity, Kind, Provenance
-from .modules.distributions import Category, Comparison, Crosstab, CrosstabSide, Distribution
+from .modules.distributions import Category, Comparison, Crosstab, CrosstabSide, Distribution, InvalidStateRequest
 from .modules.rules import And, FilterSyntaxError, InRange, Issue, RulesFacade
 from .modules.trajectories import Cohort, Observation, PersonNotFound, TimelineRow
 
@@ -329,6 +330,20 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
             return app.json.response(distribution_json(distributions.distribution(key,current.wave,persons,chosen.predicate),rules))
         except ConceptNotFound as error:
             abort(400,description=f'No concept is called {error.args[0]!r}.')
+
+    @app.get('/distribution/states')
+    def distribution_states() -> Response | tuple[Response,int]:
+        """How many people hold one state of several category concepts in each wave (docs/design/phase6.md §11.3), over
+        the scope `/members` reads; everyone without one."""
+        active=active_cohort()
+        current=filters() if 'wave' in request.args or active is None else filters().at_wave(active.wave)
+        persons=narrowed(active.members if active else None,requested(current))
+        try:
+            found=distributions.state_counts(tuple(request.args.getlist('c')),request.args.get('state',''),persons)
+        except InvalidStateRequest as error:
+            return error_response(400,'invalid_request',str(error)),400
+        return app.json.response(state=found.state,size=len(persons) if persons is not None else len(database.person_ids()),
+            rows=[{'concept':row.concept,'waves':[[entry.wave,entry.count,entry.observed] for entry in row.waves]} for row in found.rows])
 
     @app.get('/members')
     def members() -> Response:

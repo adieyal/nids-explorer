@@ -1004,3 +1004,286 @@ entity = "household"
 kind = "number"
 note = "Resident members under 15 and 65 or over, per resident member aged 15 to 64."
 definition = "(count(members where age < 15) + count(members where age >= 65)) / count(members where age in 15..<65)"
+
+# Enrolment and life events (docs/design/phase6.md §4, §5).
+
+[[concept]]
+key = "currently_enrolled"
+title = "Currently enrolled in education"
+entity = "person"
+kind = "category"
+note = "Asked of a subset of each questionnaire's respondents; wave 4 asks it per interview year."
+states = [
+  { key = "yes", label = "Enrolled" },
+  { key = "no", label = "Not enrolled" },
+]
+
+[[concept.binding]]
+waves = [1]
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_ed08cur"
+group = "enrolment"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "yes"
+2 = "no"
+
+[[concept.binding.source]]
+module = "child"
+column = "c_ed08cur"
+group = "enrolment"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "yes"
+2 = "no"
+
+[[concept.binding.source]]
+module = "proxy"
+column = "p_ed08cur"
+group = "enrolment"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "yes"
+2 = "no"
+
+[[concept.binding]]
+waves = [2]
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_ed10cur"
+group = "enrolment"
+missing = [-9, -8, -5, -3, -2]
+[concept.binding.source.codes]
+1 = "yes"
+2 = "no"
+
+[[concept.binding.source]]
+module = "child"
+column = "c_ed10cur"
+group = "enrolment"
+missing = [-9, -8, -5, -3, -2]
+[concept.binding.source.codes]
+1 = "yes"
+2 = "no"
+
+[[concept.binding.source]]
+module = "proxy"
+column = "p_ed10cur"
+group = "enrolment"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "yes"
+2 = "no"
+
+[[concept.binding]]
+waves = [3]
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_ed12cur"
+group = "enrolment"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "yes"
+2 = "no"
+
+[[concept.binding.source]]
+module = "child"
+column = "c_ed12cur"
+group = "enrolment"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "yes"
+2 = "no"
+
+[[concept.binding.source]]
+module = "proxy"
+column = "p_ed12cur"
+group = "enrolment"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "yes"
+2 = "no"
+
+[[concept.binding]]
+waves = [4]
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_ed14cur"
+group = "enrolment"
+missing = [-9, -8, -5, -3]
+skip_null = true
+[concept.binding.source.codes]
+1 = "yes"
+2 = "no"
+
+[[concept.binding.source]]
+module = "adult"
+column = "a_ed15cur"
+group = "enrolment"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "yes"
+2 = "no"
+
+[[concept.binding.source]]
+module = "child"
+column = "c_ed14cur"
+group = "enrolment"
+missing = [-9, -8, -5, -3]
+skip_null = true
+[concept.binding.source.codes]
+1 = "yes"
+2 = "no"
+
+[[concept.binding.source]]
+module = "child"
+column = "c_ed15cur"
+group = "enrolment"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "yes"
+2 = "no"
+
+[[concept.binding.source]]
+module = "proxy"
+column = "p_ed14cur"
+group = "enrolment"
+missing = [-9, -8, -5, -3]
+skip_null = true
+[concept.binding.source.codes]
+1 = "yes"
+2 = "no"
+
+[[concept.binding.source]]
+module = "proxy"
+column = "p_ed15cur"
+group = "enrolment"
+missing = [-9, -8, -5, -3]
+[concept.binding.source.codes]
+1 = "yes"
+2 = "no"
+
+# Relation concepts: read from the household graph instead of a column (docs/design/phase6.md §4.1). Their states are
+# the co-residence states of `kinship`; a unit test checks that they match.
+
+[[concept]]
+key = "mother_coresidence"
+title = "Co-residence with mother"
+entity = "person"
+kind = "category"
+relation = "mother"
+note = "Read from the linked mother and the household roster; a person with no record in the wave is missing."
+states = [
+  { key = "co_resident", label = "Lives with mother" },
+  { key = "in_other_household", label = "Mother in another household" },
+  { key = "absent", label = "Mother lives elsewhere" },
+  { key = "deceased", label = "Mother deceased" },
+]
+
+[[concept]]
+key = "father_coresidence"
+title = "Co-residence with father"
+entity = "person"
+kind = "category"
+relation = "father"
+note = "Read from the linked father and the household roster; a person with no record in the wave is missing."
+states = [
+  { key = "co_resident", label = "Lives with father" },
+  { key = "in_other_household", label = "Father in another household" },
+  { key = "absent", label = "Father lives elsewhere" },
+  { key = "deceased", label = "Father deceased" },
+]
+
+[[concept]]
+key = "partner_coresidence"
+title = "Co-residence with partner"
+entity = "person"
+kind = "category"
+relation = "partner"
+note = "Waves 2 and 3 barely use the roster's no-spouse code, so partner co-residence is mostly missing there."
+states = [
+  { key = "co_resident", label = "Lives with partner" },
+  { key = "in_other_household", label = "Partner in another household" },
+  { key = "absent", label = "Partner lives elsewhere" },
+  { key = "deceased", label = "Partner deceased" },
+  { key = "no_partner", label = "No partner" },
+]
+
+# Life events: each is a flag comparing a wave with the previous one (docs/design/phase6.md §5.1). Wave 1 has no previous
+# wave, so the events that read it are not collected there.
+
+[[concept]]
+key = "event_birth"
+title = "Born since the previous wave"
+entity = "person"
+kind = "category"
+note = "Aged 2 or under and not recorded in the previous wave. People first seen older joined a household and are not births."
+definition = "age <= 2 and age@previous is missing(no_record)"
+
+[[concept]]
+key = "event_death"
+title = "Died since the previous wave"
+entity = "person"
+kind = "category"
+note = "Taken from the link file, which records a death once, in the wave after the last interview."
+definition = "interview_outcome = deceased_this_wave"
+
+[[concept]]
+key = "event_marriage"
+title = "Married since the previous wave"
+entity = "person"
+kind = "category"
+note = "Includes cohabiting then married."
+definition = "marital_status@previous != married and marital_status = married"
+
+[[concept]]
+key = "event_separation"
+title = "Divorced or separated since the previous wave"
+entity = "person"
+kind = "category"
+note = "Includes cohabiting then never married, which is how the survey records an ended cohabitation. Married then never married is inconsistent data and is left out."
+definition = "(marital_status@previous in {married, living_with_partner} and marital_status = divorced_separated) or (marital_status@previous = living_with_partner and marital_status = never_married)"
+
+[[concept]]
+key = "event_moved_household"
+title = "Moved to another household since the previous wave"
+entity = "person"
+kind = "category"
+note = "Misses whole-household relocations (about half of self-reported movers) and flags about 8% of reported stayers."
+definition = "moved(previous, view)"
+
+[[concept]]
+key = "event_job_gained"
+title = "Started work since the previous wave"
+entity = "person"
+kind = "category"
+definition = "employment_status@previous != employed and employment_status = employed"
+
+[[concept]]
+key = "event_job_lost"
+title = "Stopped work since the previous wave"
+entity = "person"
+kind = "category"
+note = "Counts leaving employment for any state, including inactivity."
+definition = "employment_status@previous = employed and employment_status != employed"
+
+[[concept]]
+key = "event_school_entry"
+title = "Enrolled since the previous wave"
+entity = "person"
+kind = "category"
+note = "Undercounts first entry into school: enrolment is not asked of young children, so those people are missing in the previous wave."
+definition = "currently_enrolled@previous = no and currently_enrolled = yes"
+
+[[concept]]
+key = "event_school_exit"
+title = "Left education since the previous wave"
+entity = "person"
+kind = "category"
+definition = "currently_enrolled@previous = yes and currently_enrolled = no"
+
