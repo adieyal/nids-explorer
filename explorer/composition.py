@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Mapping
 from contextlib import closing
 import logging
 from pathlib import Path
+from types import MappingProxyType
 
 import duckdb
 
@@ -21,6 +22,7 @@ from explorer.modules.rules import RulesFacade
 from explorer.modules.trajectories import TrajectoriesFacade
 from explorer.modules.views import ViewsFacade
 from explorer.persistence.duckdb.concepts.materialised import MaterialisedRelations
+from explorer.persistence.duckdb.concepts.materialised import Seeds as Seeds  # re-exported for the app and server
 from explorer.persistence.duckdb.concepts.raw_variables import DuckDbRawVariables
 from explorer.persistence.duckdb.concepts.values import DuckDbConceptValues
 from explorer.persistence.duckdb.concepts.variable_catalogue import DuckDbVariableCatalogue
@@ -61,14 +63,19 @@ def build_concepts(
     )
 
 
-def build_relations(connection: duckdb.DuckDBPyConnection) -> MaterialisedRelations:
-    """The cache of whole-wave derived and relation concepts that distributions and trajectories share."""
-    return MaterialisedRelations(connection)
+def build_relations(
+    connection: duckdb.DuckDBPyConnection, seeds: Seeds = MappingProxyType({})
+) -> MaterialisedRelations:
+    """The cache of whole-wave derived and relation concepts that distributions and trajectories share, holding `seeds`
+    (see `prepare_store`)."""
+    return MaterialisedRelations(connection, seeds)
 
 
-def warm_relations(relations: MaterialisedRelations, concepts: ConceptsFacade, keys: Sequence[str]) -> None:
-    """Computes the whole-wave relations of the derived and relation concepts among `keys`, in every wave."""
-    relations.warm(concepts.plan(key, wave) for key in keys for wave in concepts.bound_waves(key))
+def warm_life_events(relations: MaterialisedRelations, concepts: ConceptsFacade, domains: DomainsFacade) -> Seeds:
+    """Computes the whole-wave relations of the life events, in every wave, and returns them. They are the same for
+    every person, and a person's life-events timeline would otherwise compute them all (seconds) the first time."""
+    keys = domains.get_domain('life_events').concepts
+    return relations.warm(concepts.plan(key, wave) for key in keys for wave in concepts.bound_waves(key))
 
 
 def build_distributions(
@@ -89,6 +96,17 @@ def migrate_store(store_path: Path = STORE_PATH, database: Path = DATABASE) -> N
     processes runs this once first, so that each process finds nothing left to migrate."""
     with closing(connect(database)) as connection:
         build_cohorts(build_rules(connection, build_concepts(connection, store_path)), store_path)
+
+
+def prepare_store(store_path: Path = STORE_PATH, database: Path = DATABASE) -> Seeds:
+    """`migrate_store`, then the life events' relations (`warm_life_events`), which every app process this one starts is
+    seeded with, so that they are computed once rather than in every process."""
+    with closing(connect(database)) as connection:
+        concepts = build_concepts(connection, store_path)
+        build_cohorts(build_rules(connection, concepts), store_path)
+        relations = build_relations(connection)
+        distributions = build_distributions(connection, concepts, relations)
+        return warm_life_events(relations, concepts, build_domains(concepts, distributions, store_path))
 
 
 def _legacy_filters(fields: Mapping[str, str]) -> tuple[int, tuple[str, ...]]:

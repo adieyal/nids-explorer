@@ -11,9 +11,10 @@ row) read back as VARCHAR, and a NaN value is flagged, because a frame's NaN wou
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from concurrent.futures import ThreadPoolExecutor
 from functools import lru_cache
+from types import MappingProxyType
 
 import duckdb
 import pandas  # type: ignore[import-untyped]  # pandas ships no type hints
@@ -30,17 +31,24 @@ WARM_THREADS = 8  # DuckDB releases the GIL while it computes a relation
 type Frames = dict[str, pandas.DataFrame]
 """The frames a statement reads, by the name it reads each under."""
 
+type Seeds = Mapping[ValuePlan, pandas.DataFrame]
+"""Frames read by another process for the same survey, by plan (see `warm`)."""
+
 
 class MaterialisedRelations:
-    def __init__(self, connection: duckdb.DuckDBPyConnection) -> None:
+    def __init__(self, connection: duckdb.DuckDBPyConnection, seeds: Seeds = MappingProxyType({})) -> None:
+        """`seeds` are kept as well as, and outside the bound of, the frames read here: they are keyed on the plan too,
+        so a seed this process never asks for is only unused memory."""
         self._connection = connection
-        self._frame = lru_cache(maxsize=RELATION_CACHE)(self._read_frame)
+        self._seeds = seeds
+        self._read = lru_cache(maxsize=RELATION_CACHE)(self._read_frame)
 
-    def warm(self, plans: Iterable[ValuePlan]) -> None:
-        """Reads the frames of `plans` concurrently, so that later statements find them cached."""
+    def warm(self, plans: Iterable[ValuePlan]) -> dict[ValuePlan, pandas.DataFrame]:
+        """Reads the frames of the derived and relation plans among `plans` concurrently, so that later statements find
+        them cached, and returns them, so that another process can be seeded with them."""
         wanted = [plan for plan in dict.fromkeys(plans) if plan.collected and _materialised(plan)]
         with ThreadPoolExecutor(max_workers=WARM_THREADS, thread_name_prefix='relations-warm') as pool:
-            list(pool.map(self._frame, wanted))
+            return dict(zip(wanted, pool.map(self._frame, wanted), strict=True))
 
     def people_by_state(self, plan: ValuePlan) -> dict[str, frozenset[int]]:
         """The ids holding each state in the whole wave, read from the plan's cached frame (any collected plan)."""
@@ -79,6 +87,10 @@ class MaterialisedRelations:
             f'NULL::BIGINT AS record FROM {name}{scope}'
         )
         return Relation(sql, parameters)
+
+    def _frame(self, plan: ValuePlan) -> pandas.DataFrame:
+        seeded = self._seeds.get(plan)
+        return seeded if seeded is not None else self._read(plan)
 
     def _read_frame(self, plan: ValuePlan) -> pandas.DataFrame:
         compiled = relation(plan, None)
