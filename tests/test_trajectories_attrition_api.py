@@ -12,6 +12,7 @@ from flask import Flask
 from explorer.app import create_app
 from explorer.composition import build_concepts, build_distributions, build_trajectories, connect
 from explorer.modules.trajectories import CLASS_ORDER, DEFAULT_BASELINE_CONCEPTS, AttritionClass, Cohort
+from tests.user_concepts import temp_store_path
 
 type Json = dict[str, Json] | list[Json] | str | int | float | bool | None
 
@@ -64,7 +65,7 @@ class RealAttritionTests(unittest.TestCase):
     def test_the_wave_one_baseline_splits_as_the_design_table(self) -> None:
         connection = connect()
         try:
-            concepts = build_concepts(connection)
+            concepts = build_concepts(connection, temp_store_path())
             facade = build_trajectories(connection, concepts, build_distributions(connection, concepts))
             found = facade.attrition(Cohort(1, None), 4, ('gender',))
             self.assertEqual(31141, found.size.n)

@@ -35,9 +35,9 @@ class CategoryShare:
 @dataclass(frozen=True)
 class SamplePosition:
     """A record's place in its comparison group: the group of the source that holds its record, or else the group
-    of the plan's first source. `current` None means no source holds a record."""
+    of the plan's first source; a derived concept has no source and one group. `current` None means no record."""
 
-    source: Source
+    source: Source | None
     current: ConceptValue | None
     total: int
     excluded: int

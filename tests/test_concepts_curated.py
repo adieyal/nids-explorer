@@ -8,6 +8,7 @@ import unittest
 
 from explorer.composition import build_concepts, connect
 from explorer.modules.concepts import ConceptNotFound, Kind, MissingReason, SurveyModule
+from tests.user_concepts import temp_store_path
 
 # Its labels say 'Refused/ Not Available', but refusal is an interview outcome here, not a missing answer.
 OUTCOME = 'interview_outcome'
@@ -30,7 +31,7 @@ class CuratedConceptTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.connection = connect()
-        cls.facade = build_concepts(cls.connection)
+        cls.facade = build_concepts(cls.connection, temp_store_path())
 
     @classmethod
     def tearDownClass(cls) -> None:

@@ -31,6 +31,7 @@ from explorer.modules.distributions import (
 )
 from explorer.modules.distributions.domain.statistics import quantile
 from explorer.persistence.duckdb.distributions.counts import DuckDbValueCounts
+from tests.user_concepts import temp_store_path
 
 ADULT = Source(SurveyModule.ADULT, 'a_hldes', 'adult', frozenset({-9}), FrozenMap({1: 'good', 2: 'poor'}), FrozenMap())
 CHILD = Source(SurveyModule.CHILD, 'c_hldes', 'child', frozenset({-9}), FrozenMap({1: 'good', 2: 'poor'}), FrozenMap())
@@ -226,7 +227,7 @@ class DuckDbValueCountsTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.connection = connect()
-        cls.concepts = build_concepts(cls.connection)
+        cls.concepts = build_concepts(cls.connection, temp_store_path())
         cls.counter = DuckDbValueCounts(cls.connection)
 
     @classmethod

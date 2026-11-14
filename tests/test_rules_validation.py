@@ -18,6 +18,7 @@ from explorer.modules.rules import (
     ValidationReport,
     ViewWave,
 )
+from tests.user_concepts import temp_store_path
 
 VIEW = ViewWave()
 REASONS = frozenset({'not_collected', 'no_record', 'missing_code', 'out_of_range', 'unmapped'})
@@ -226,7 +227,7 @@ class RealConceptsTest(unittest.TestCase):
     def test_composition_wires_rules_with_the_concepts_facade(self) -> None:
         connection = connect()
         self.addCleanup(connection.close)
-        rules = build_rules(connection, build_concepts(connection))
+        rules = build_rules(connection, build_concepts(connection, temp_store_path()))
         valid = And(
             (
                 InRange('age', 13, 19, True, VIEW),

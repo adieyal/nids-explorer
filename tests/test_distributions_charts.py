@@ -19,6 +19,7 @@ from explorer.modules.distributions.domain.charts import (
 )
 from explorer.modules.rules import And, InRange, InStates, ViewWave
 from explorer.persistence.duckdb.distributions.counts import DuckDbValueCounts
+from tests.user_concepts import temp_store_path
 
 JSON = {'Accept': 'application/json'}
 BINDING = Binding(waves=(1,), sources=(), minimum=None, maximum=None)
@@ -186,7 +187,7 @@ class CountingTests(unittest.TestCase):
 
 class TallyAdapterTests(unittest.TestCase):
     connection = connect()
-    concepts = build_concepts(connection)
+    concepts = build_concepts(connection, temp_store_path())
     counts = DuckDbValueCounts(connection)
 
     @classmethod

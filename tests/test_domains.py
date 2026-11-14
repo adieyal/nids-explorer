@@ -8,6 +8,7 @@ from explorer.app import create_app
 from explorer.composition import build_concepts, build_distributions, build_domains, connect
 from explorer.modules.concepts import SurveyModule
 from explorer.modules.domains import ConceptCard, Domain
+from tests.user_concepts import temp_store_path
 
 # create_app() migrates its store, so the tests never use the real data/cohorts.sqlite.
 _STORE_DIR = tempfile.TemporaryDirectory()
@@ -25,7 +26,7 @@ class DomainTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.connection = connect()
-        cls.concepts = build_concepts(cls.connection)
+        cls.concepts = build_concepts(cls.connection, temp_store_path())
         cls.directory = tempfile.TemporaryDirectory()
         store = Path(cls.directory.name) / 'cohorts.sqlite'
         cls.domains = build_domains(cls.concepts, build_distributions(cls.connection, cls.concepts), store)

@@ -208,7 +208,7 @@ class ConceptEndpointTests(unittest.TestCase):
         self.assertLess(text.index(original), text.index('key = "reported_gender"'))
         edited = Path(self.directory.name) / 'concepts.toml'
         edited.write_text(text.replace(original, '{ key = "male", label = "Men" }', 1), encoding='utf-8')
-        with mock.patch('explorer.app.build_concepts', lambda connection: build_concepts(connection, edited)):
+        with mock.patch('explorer.app.build_concepts', lambda connection, store_path: build_concepts(connection, store_path, edited)):
             other = create_app(Path(self.directory.name) / 'other.sqlite').test_client()
         manifest = other.get('/metadata').get_json()
         self.assertNotEqual(manifest['version'], self.version)

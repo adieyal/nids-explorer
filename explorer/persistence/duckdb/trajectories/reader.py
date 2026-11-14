@@ -221,8 +221,8 @@ def _join(
     joins: list[str],
 ) -> str | None:
     """Joins the plan's concept relation for the cohort, on the person or their `person_wave` household in `wave`;
-    None when the plan has no sources."""
-    if not plan.sources:
+    None when the plan is not collected."""
+    if not plan.collected:
         return None
     compiled = relation(plan, cohort.persons, prefix)
     parameters.update(compiled.parameters)

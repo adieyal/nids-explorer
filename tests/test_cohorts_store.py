@@ -27,6 +27,7 @@ from explorer.modules.rules import InStates, RulesFacade, ViewWave
 from explorer.persistence.sqlite.cohort_schema import StoreMigrationError, backup_path, migrate
 from explorer.persistence.sqlite.cohorts import SqliteCohortStore
 from explorer.persistence.sqlite.domains import SqliteDomainStore
+from tests.user_concepts import temp_store_path
 
 LEGACY_SCHEMA = """CREATE TABLE IF NOT EXISTS cohorts (
     id TEXT PRIMARY KEY,name TEXT NOT NULL COLLATE NOCASE UNIQUE,
@@ -53,7 +54,7 @@ GIRLS = InStates('gender', ('female',), ViewWave())
 
 def rules() -> RulesFacade:
     survey = connect()
-    return build_rules(survey, build_concepts(survey))
+    return build_rules(survey, build_concepts(survey, temp_store_path()))
 
 
 RULES = rules()

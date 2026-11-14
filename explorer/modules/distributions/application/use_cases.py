@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from explorer.modules.concepts import Kind, ValuePlan
+from explorer.modules.concepts import DERIVED_GROUP, Kind, ValuePlan
 from explorer.modules.rules import And
 
 from ..domain import charts
@@ -13,8 +13,9 @@ def sample_position(
     counter: ValueCounts, plan: ValuePlan, current: int | None, persons: frozenset[int] | None
 ) -> SamplePosition:
     counts = counter.counts(plan, persons, current)
-    source = counts.current.source if counts.current is not None else plan.sources[0]
-    group = next((item for item in counts.groups if item.group == source.group), GroupCounts(source.group, {}, 0))
+    source = counts.current.source if counts.current is not None else (plan.sources[0] if plan.sources else None)
+    name = DERIVED_GROUP if source is None else source.group
+    group = next((item for item in counts.groups if item.group == name), GroupCounts(name, {}, 0))
     value = counts.current.value if counts.current is not None and counts.current.missing_reason is None else None
     total = sum(group.values.values()) + group.unusable
     if plan.kind is Kind.CATEGORY:

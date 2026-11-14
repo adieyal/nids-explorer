@@ -111,7 +111,7 @@ class DuckDbPeopleMatcher:
 
 def _reading(plan: ValuePlan, name: str, parameters: dict[str, Parameter]) -> str:
     """One row per person in the population: `pid, reason, state, value`, with `value` NULL when missing."""
-    if not plan.sources:
+    if not plan.collected:
         parameters[f'{name}_absent'] = MissingReason.NOT_COLLECTED.value
         return f'SELECT pid, ${name}_absent AS reason, NULL AS state, NULL::DOUBLE AS value FROM population'
     parameters[f'{name}_absent'] = MissingReason.NO_RECORD.value

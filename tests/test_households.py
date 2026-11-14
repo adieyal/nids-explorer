@@ -16,6 +16,7 @@ from explorer.modules.domains import DomainsFacade
 from explorer.modules.households import Frame, HouseholdsFacade, Link
 from explorer.modules.households.domain.continuity import main_line
 from explorer.persistence.duckdb.households.links import DuckDbHouseholdLinks
+from tests.user_concepts import temp_store_path
 
 FIXTURES = Path(__file__).parent / 'fixtures' / 'trajectories'
 
@@ -95,7 +96,7 @@ class DuckDbHouseholdTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.connection = connect()
-        cls.concepts = build_concepts(cls.connection)
+        cls.concepts = build_concepts(cls.connection, temp_store_path())
         cls.directory = tempfile.TemporaryDirectory()
         distributions = build_distributions(cls.connection, cls.concepts)
         cls.domains = build_domains(cls.concepts, distributions, Path(cls.directory.name) / 'store.sqlite')

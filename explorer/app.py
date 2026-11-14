@@ -110,7 +110,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     finalize(app,database.close)
     survey = connect()
     finalize(app,survey.close)
-    concepts = build_concepts(survey)
+    concepts = build_concepts(survey,store_path)
     check_concepts(concepts)
     rules = build_rules(survey,concepts)
     cohorts = build_cohorts(rules,store_path)  # migrates the user store once, at startup, before other stores open it

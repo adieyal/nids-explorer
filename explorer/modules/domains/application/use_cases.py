@@ -29,12 +29,12 @@ def domain_cards(
     for key in keys:
         concept = concepts.get_concept(key)
         plan = concepts.plan(key, wave)
-        if not plan.sources:
+        if not plan.collected:
             cards.append(not_collected_card(concept, wave))
             continue
         current = pid if concept.entity is Entity.PERSON else hhid
         position = distributions.position(plan, current=current, persons=persons)
-        variable = concepts.source_variable(wave, position.source)
+        variable = concepts.source_variable(wave, position.source) if position.source is not None else None
         labels = variable.codes if variable is not None else {}
         cards.append(concept_card(concept, wave, position, labels, hhid is not None, cohort_name))
     return tuple(cards)
