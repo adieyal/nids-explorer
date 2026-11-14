@@ -3,8 +3,9 @@ import { waveSchema } from "@/lib/api";
 import { backendJson } from "@/lib/backend";
 import { backendQuery, type AttritionParams } from "./params";
 
-// `GET /attrition` (docs/design/phase7.md §3.3). The P7-0 fixture,
-// tests/fixtures/phase7/attrition.json, parses with this schema.
+// `GET /attrition` (docs/design/phase7.md §3.3). The fixtures,
+// tests/fixtures/phase7/attrition.json and attrition_weighted.json, parse with
+// this schema.
 
 // The classes of a followed person in a later wave, in the order the API sends
 // them (ADR 0021).
@@ -21,23 +22,38 @@ export type AttritionClass = (typeof CLASSES)[number];
 const count = z.number().int().nonnegative();
 const classSchema = z.enum(CLASSES);
 
+// How an estimate was weighted (docs/design/phase7.md §2.5): the people in the
+// cohort who carry the weight, those left out, and the population estimated.
+const unitSchema = z.enum(["people", "households"]);
+export const weightingSchema = z.object({
+  kind: z.enum(["cs", "panel"]),
+  concept: z.string(),
+  wave: waveSchema,
+  unit: unitSchema,
+  covered: count,
+  uncovered: count,
+  population: count,
+});
+
 const rowSchema = z.object({
   key: z.string(),
   label: z.string(),
   retained: count,
   attrited: count,
+  // Weighted only: the units behind retained and attrited.
+  n: z.tuple([count, count]).optional(),
   // Percent, 0–100; null when nobody in the row is retained or attrited.
   rate: z.number().nullable(),
 });
 
 const comparisonSchema = z.object({
   concept: z.string(),
-  // The route sends the entity, "person" or "household"; W3 renames both to
-  // "people" and "households" (docs/design/phase7.md §2.5).
-  unit: z.enum(["person", "household"]),
+  unit: unitSchema,
   rows: z.array(rowSchema),
   // Units missing the concept at baseline: [retained, attrited].
   missing: z.tuple([count, count]),
+  // Weighted only: the units behind `missing`.
+  missing_n: z.tuple([count, count]).optional(),
   // Medians at baseline, [retained, attrited]; null for a category.
   medians: z.tuple([z.number().nullable(), z.number().nullable()]).nullable(),
 });
@@ -45,10 +61,12 @@ const comparisonSchema = z.object({
 export const attritionSchema = z.object({
   baseline_wave: waveSchema,
   at: waveSchema,
+  // Weighted, the population estimated, and `size_n` the people behind it.
   size: count,
+  size_n: count.optional(),
   filters: z.array(z.string()),
-  // Always null until W3 adds weights.
-  weighting: z.null(),
+  // Null when unweighted.
+  weighting: weightingSchema.nullable(),
   classes: z.array(classSchema),
   // The `f=` text that selects each class at `at`; null where no predicate
   // expresses the class.
@@ -65,6 +83,8 @@ export const attritionSchema = z.object({
     z.object({
       wave: waveSchema,
       counts: z.array(count),
+      // Weighted only: the people behind each count.
+      n: z.array(count).optional(),
     }),
   ),
   // Overall percent attrited at `at`; null when nobody is retained or attrited.
@@ -73,6 +93,7 @@ export const attritionSchema = z.object({
 });
 
 export type Attrition = z.infer<typeof attritionSchema>;
+export type Weighting = z.infer<typeof weightingSchema>;
 export type BaselineComparison = Attrition["comparisons"][number];
 
 // The attrition of the cohort the page URL `search` names, for `params`.

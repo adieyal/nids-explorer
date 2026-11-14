@@ -3,6 +3,7 @@ export {
   type Attrition,
   type AttritionClass,
   type BaselineComparison,
+  type Weighting,
 } from "./api";
 export {
   attritionHref,
