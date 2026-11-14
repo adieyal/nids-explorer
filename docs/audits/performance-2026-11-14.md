@@ -127,3 +127,70 @@ cProfile: 86 of 113 ms is the `paths` statement in `DuckDbTrajectoryReader.paths
 5. **Overview charts**: six distributions contend for the Flask process (48–65 ms each concurrently, 10–38 ms alone). Already under target; a cache would take 30–40 ms off `/`.
 6. **Manifest**: 2–8 identical `/metadata` fetches per page, all in parallel with other work; no critical-path gain expected.
 7. **HTTP `Cache-Control`**: no gain. The pages are server-first; the browser fetches none of these endpoints.
+
+## After
+
+Same method and isolated servers, on commits `c08ce11` to `e941ce0`. Page totals come from the final build without instrumentation, two runs of 7 at load average 7 to 9 (higher than the "before" run at 5 to 9), given as run 1 / run 2. The fetch breakdowns come from an instrumented build of the same code.
+
+### Pages (production, warm)
+
+| Page | Before ms | After ms | Target 200 ms |
+|---|---:|---:|---|
+| `/` | 136 | 129 / 111 | met |
+| `/?wave=1` | 96 | 107 / 97 | met |
+| `/concepts` | 17 | 27 / 22 | met (unchanged; no backend work beyond the layout) |
+| `/cohort` | 168 | 92 / 67 | met |
+| `/cohort?wave=1` | 195 | 91 / 76 | met |
+| `/people/301016` | 299 | 74 / 67 | met |
+| `/people/301016?wave=1` | 282 | 66 / 56 | met |
+| `/people/301016/households?wave=1` | 65 | 57 / 50 | met |
+| `/households/1/103046` | 75 | 94 / 87; 80 and 93 on reruns; 57 in the instrumented run at load 5 | met; the spread is machine load (see below) |
+
+A person page for someone not visited since the backend started (nine different people, one request each): median 123 ms, range 107 to 187 ms (before: about 300 ms for any visit).
+
+### What changed in each page's requests
+
+- **`/people/<pid>`**: the timeline went from 243 ms to 7–10 ms warm (Next's view). The relatives fetch now starts at +2 ms with the others instead of at +251 ms. Critical path 272 ms → 23 ms.
+- **`/cohort`**: the trajectory went from 127 ms to 14–16 ms. Critical path 129 ms → 20 ms. What is left is the server render of the 260 KB page (41 to 53 ms), which carries the expanded trajectories in the RSC payload; that is phase 3 PR F1's to remove (see the 2026-11-13 audit).
+- **`/households/<w>/<id>`**: the network fetch starts at +5 ms instead of +48 ms; critical path 64 ms → 39 ms in the instrumented run. The page has four to five concurrent backend requests, so it is the most sensitive to load on a single Flask process; at load 8 its total rose back to 80 to 94 ms.
+- **`/`**: the six charts now cost 2–3 ms each alone (were 10–38 ms), but under the page's ten concurrent requests they still take 30–50 ms because the requests queue on the single Flask development server and the GIL. The overview view itself (26 ms alone, 64–73 ms concurrent) is now the critical path.
+- **Every page**: one `/metadata` manifest fetch per request (was 2 to 8).
+
+### Backend endpoints (sequential, warm)
+
+| Endpoint | Before ms | After ms |
+|---|---:|---:|
+| `/people/301016/timeline?wave=1` | 333 | **3.9** (first visit to a person: about 60–130 ms) |
+| `/trajectories?wave=1&view=sankey` | 95 | **10.9** |
+| `/trajectories?view=sankey` | 149 | **12.8** |
+| `/distribution?wave=1&concept=…` (5 of 6) | 10–17 | **2.2–3.0** |
+| `/distribution?wave=1&concept=household_income` | 38 | 24 (Python quartiles over about 5,800 distinct values; not cached) |
+| `/` and `/?wave=1` | 19–20 | 26–28 (unchanged code; load) |
+| `/people/301016?wave=1` | 37 | 36 |
+| `/people/301016/relatives` | 23 | 28 |
+| `/people/301016/households?wave=1` | 26 | 32 |
+| `/households/1/103046` | 29 | 36 |
+| `/households/1/103046/filmstrip` | 16 | 19 |
+| `/households/1/103046/cards` | 17 | 26 |
+| `/households/1/103046/network` | 17 | 24 |
+| `/cohorts`, `/views`, `/metadata`, `/domains`, `/concepts/<key>` | 1–2 | 2–3 |
+
+Every endpoint these pages call answers warm in under 100 ms. The uncached rows moved by +10 to +50%, in line with the higher load during the second run; their code did not change.
+
+### Caches added
+
+| Where | Key | Bound | Invalidation |
+|---|---|---|---|
+| `DuckDbTrajectoryReader.person` (per plan) | `((plan,), pid)` | 4,096 | none needed: the key is the plan's whole content (sources, codes, range, bins, death states), so an edited concept is a new key; the survey is read-only |
+| `DuckDbTrajectoryReader.paths` | `(plan, cohort)`; the cohort holds its baseline wave and member set | 32 | none needed: an edited cohort has a different member set, hence a new key (tested in `test_a_cohort_edit_is_not_answered_from_a_cached_result`) |
+| `DuckDbValueCounts.tally` | `(plans, wave, persons, unit)` | 128 | as above (same test) |
+| Next, `readManifest` in `lib/backend.ts` | none (React `cache()`) | one server request | ends with the request |
+
+No cache keys on a cohort id or the store revision: the adapters see only the resolved people and the compiled plans, so a cohort edit or a user-concept edit can never be answered from a stale entry. Memory: each `paths` or `tally` key holds a member set (up to about 1 MB for a whole wave), so the worst case is about 160 MB if 160 distinct whole-wave cohorts are charted; typical keys share the same few sets.
+
+### Not done, and why
+
+- **Next fetch cache (`force-cache`) for dataset-only endpoints.** After the backend caches, those endpoints answer in 2–4 ms; the remaining cost on `/` is queueing in Flask, not the fetches themselves. Next's data cache also persists across restarts and would survive a rebuilt `nids.duckdb` (as WP-C did), which a process-lifetime cache does not.
+- **HTTP `Cache-Control`.** The pages are server-first; the browser fetches none of these endpoints.
+- **The timeline's 4 ms per concept relation** is spent compiling the relation SQL in `persistence/duckdb/concepts/values.py`; inlining the person id saves only 30%, and that file is being changed for user concepts.
+- **Flask concurrency.** The single development-server process serialises the page's concurrent requests on the GIL. A multi-process server (for example gunicorn with several workers) would let `/` and the household page use their parallelism; it changes how the app is run, so it is left to the user.
