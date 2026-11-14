@@ -71,7 +71,7 @@ A module is created with its first real operation, never as empty scaffolding. N
 | `cohorts` | Dynamic and snapshot cohorts, versions, set algebra (ADR 0009) | Cohorts and their versions (sqlite) | Phase 4 |
 | `views` | Saved views: named lists of one page's view parameters (ADR 0011) | Saved views (sqlite `saved_view`) | Phase 4 |
 | `trajectories` | A cohort followed across waves; states and transitions per concept; one person's timeline over many concepts (ADR 0007); attrition classes and the retained-vs-attrited baseline comparison (ADR 0021) | — | Phase 3; attrition phase 7 |
-| `households` | Snapshots, membership, continuity, a person's households across waves | — | Phase 3 (continuity) |
+| `households` | Snapshots, membership, continuity (the main line and the continuity network), a person's households across waves | — | Phase 3 (continuity) |
 | `kinship` | A person's mother, father and partner per wave with co-residence; the household family graph, its DOT, SVG annotation and layout (ADR 0019) | — | Phase 6 (moved from legacy `family.py` and `layout.py`) |
 | `quality` | Data-quality flag catalogue and its built-in evaluator, until phase 5's engine replaces the evaluator (ADR 0022) | — | Phase 7 |
 

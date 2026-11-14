@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections import defaultdict
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 
 WAVES = (1, 2, 3, 4)
@@ -54,3 +55,28 @@ def _linked(link: Link, wave: int, hhid: int, target: int) -> int | None:
     if (link.to_wave, link.to_hhid, link.from_wave) == (wave, hhid, target):
         return link.from_hhid
     return None
+
+
+def continuing(links: Iterable[Link]) -> frozenset[tuple[int, int, int, int]]:
+    """(from_wave, from_hhid, to_wave, to_hhid) of each link whose households are each other's best match by shared
+    residents (ties: lower hhid), computed separately for every pair of waves present in `links` (§3.1)."""
+    by_waves: defaultdict[tuple[int, int], list[Link]] = defaultdict(list)
+    for link in links:
+        by_waves[link.from_wave, link.to_wave].append(link)
+    found: set[tuple[int, int, int, int]] = set()
+    for pair in by_waves.values():
+        successor: dict[int, Link] = {}
+        predecessor: dict[int, Link] = {}
+        for link in pair:
+            successor[link.from_hhid] = max(
+                (link, successor.get(link.from_hhid, link)), key=lambda each: (each.shared, -each.to_hhid)
+            )
+            predecessor[link.to_hhid] = max(
+                (link, predecessor.get(link.to_hhid, link)), key=lambda each: (each.shared, -each.from_hhid)
+            )
+        found.update(
+            (link.from_wave, link.from_hhid, link.to_wave, link.to_hhid)
+            for link in successor.values()
+            if predecessor[link.to_hhid] == link
+        )
+    return frozenset(found)
