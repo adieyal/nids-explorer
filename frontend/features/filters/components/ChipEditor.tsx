@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from "react";
 import type { FilterConcept } from "../labels";
 import { textsFromExpression, type Literal } from "../compound";
 import { FilterSyntaxError, type Filter as Condition } from "@/features/language";
+import { RuleEditor } from "@/features/rules";
 import { ConceptPicker } from "./ConceptPicker";
 import styles from "./Filters.module.css";
 
@@ -13,6 +14,8 @@ import styles from "./Filters.module.css";
 // the field open.
 export function ChipEditor({
   text,
+  wave,
+  cohort,
   literals,
   error,
   label,
@@ -26,6 +29,8 @@ export function ChipEditor({
   onDone,
 }: {
   text: string;
+  wave: number;
+  cohort: string | null;
   literals: Literal[] | null;
   error: string | undefined;
   label: (condition: Condition) => string;
@@ -118,7 +123,15 @@ export function ChipEditor({
           </button>
         ))}
       {/* Remounted with the chip's text, so the field shows what the URL holds. */}
-      <TextEditor key={text} text={text} error={error} open={!literals} onTexts={onTexts} />
+      <TextEditor
+        key={text}
+        text={text}
+        wave={wave}
+        cohort={cohort}
+        error={error}
+        open={!literals}
+        onTexts={onTexts}
+      />
       <button type="button" className={styles.done} onClick={onDone}>
         Done
       </button>
@@ -126,17 +139,22 @@ export function ChipEditor({
   );
 }
 
-// The chip's decoded `f=` text in a field. Applying parses it with the URL
-// codec: an error is shown with its fragment and nothing changes; otherwise
-// the chip becomes the expression's canonical chips. `error` is why the URL's
-// own text does not parse.
+// The chip's decoded `f=` text in the rule editor (docs/design/phase5.md
+// §9.2), which marks syntax errors as you type and checks the rule in `wave`.
+// Applying parses it with the URL codec: an error is shown with its fragment
+// and nothing changes; otherwise the chip becomes the expression's canonical
+// chips. `error` is why the URL's own text does not parse.
 function TextEditor({
   text,
+  wave,
+  cohort,
   error,
   open,
   onTexts,
 }: {
   text: string;
+  wave: number;
+  cohort: string | null;
   error: string | undefined;
   open: boolean;
   onTexts: (texts: string[]) => void;
@@ -160,19 +178,17 @@ function TextEditor({
     <details className={styles.asText} open={open}>
       <summary>Edit as text</summary>
       <form onSubmit={apply} className={styles.textForm}>
-        <label>
-          Filter text
-          <input
-            value={draft}
-            spellCheck={false}
-            autoComplete="off"
-            aria-invalid={problem ? true : undefined}
-            onChange={(event) => setDraft(event.target.value)}
-          />
-        </label>
+        <RuleEditor
+          value={draft}
+          mode="rule"
+          wave={wave}
+          cohort={cohort}
+          onChange={setDraft}
+          onCheck={() => undefined}
+        />
         <p className={styles.hint}>
-          <code>|</code> or, <code>;</code> and, <code>!</code> not,{" "}
-          <code>( )</code> groups.
+          <code>or</code> or <code>|</code>, <code>and</code> or <code>;</code>,{" "}
+          <code>not</code> or <code>!</code>, <code>( )</code> groups.
         </p>
         {problem ? (
           <p className={styles.problem} role="alert">

@@ -70,6 +70,7 @@ export function CohortEditor({
             predicate={undefined}
             current={false}
             issues={countIssues}
+            wave={wave}
           />
           <p className={styles.count} aria-live="polite">
             {count === null

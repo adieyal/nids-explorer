@@ -57,6 +57,7 @@ export function Overview({
             predicate={view?.data.predicate}
             current={view !== null}
             issues={problem?.filterIssues ?? []}
+            wave={wave}
           />
         </section>
       </ShellSidebar>

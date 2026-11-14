@@ -1,0 +1,204 @@
+/* The rule editor, its check panel and the save forms. Colour stays for
+   data and state (design audit §3): syntax is set in weight and ink, errors
+   in --danger. */
+.hint {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.problem {
+  margin: 0;
+  color: var(--danger);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+
+.field {
+  display: grid;
+  gap: var(--space-2);
+}
+.editor {
+  min-height: calc(var(--leading-sm) * 3);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-control);
+  background: var(--surface);
+  font-family: var(--font-mono);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.editor:focus-within {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.editor :global(.cm-editor) {
+  outline: none;
+}
+.editor :global(.cm-scroller) {
+  font-family: inherit;
+  line-height: inherit;
+}
+.editor :global(.cm-content) {
+  padding: var(--space-2) var(--space-3);
+  caret-color: var(--ink);
+}
+.editor :global(.cm-lintRange-error) {
+  background-image: none;
+  text-decoration: underline wavy var(--danger);
+  text-underline-offset: 3px;
+}
+.editor :global(.cm-lintRange-warning) {
+  background-image: none;
+  text-decoration: underline dotted var(--focus);
+  text-underline-offset: 3px;
+}
+.editor :global(.cm-tooltip) {
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow-overlay);
+  font-family: var(--font-body);
+}
+.editor :global(.cm-tooltip-autocomplete > ul) {
+  max-height: 16rem;
+  font-family: var(--font-mono);
+}
+.editor :global(.cm-tooltip-autocomplete > ul > li[aria-selected]) {
+  background: var(--accent-wash);
+  color: var(--ink);
+}
+.editor :global(.cm-completionDetail) {
+  margin-left: var(--space-2);
+  color: var(--ink-2);
+  font-family: var(--font-body);
+  font-style: normal;
+}
+.editor :global(.cm-diagnostic) {
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+}
+
+.keyword {
+  color: var(--ink);
+  font-weight: var(--weight-semibold);
+}
+.number,
+.string {
+  color: var(--ink-2);
+}
+.atom {
+  color: var(--ink);
+}
+.symbol {
+  color: var(--ink-3);
+}
+.bad {
+  text-decoration: underline wavy var(--danger);
+}
+
+.workbench {
+  display: grid;
+  gap: var(--space-5);
+}
+.workbench code {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+}
+
+.check {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--line);
+}
+.count {
+  margin: 0;
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+.errors,
+.warnings {
+  padding: var(--space-2) var(--space-3);
+  border-left: 3px solid var(--danger);
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.warnings {
+  border-left-color: var(--focus);
+}
+.errors p {
+  margin: 0;
+}
+.errors h3,
+.warnings h3 {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.errors ul,
+.warnings ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.place {
+  margin-right: var(--space-2);
+  color: var(--ink-2);
+  font-family: var(--font-mono);
+}
+.sql summary {
+  color: var(--accent);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.sql pre {
+  overflow-x: auto;
+  margin: var(--space-2) 0;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+
+.saves {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(18rem, 1fr));
+  gap: var(--space-4);
+  align-items: start;
+}
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+.kinds {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.kinds legend {
+  margin-bottom: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.kinds label {
+  display: flex;
+  gap: var(--space-2);
+  align-items: baseline;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.kinds input {
+  margin: 0;
+  accent-color: var(--accent);
+}
