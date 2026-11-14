@@ -18,7 +18,7 @@ import { loadPage, searchOf, viewError } from "@/lib/page";
 import { readCatalogue } from "@/lib/protocol";
 import { href } from "@/lib/api";
 import { readScope, scopeQuery, withScope } from "@/lib/scope";
-import { ErrorState, PageHeader, Skeleton, formatNumber, type Wave } from "@/ui";
+import { ErrorState, PageHeader, Panel, Skeleton, formatNumber, type Wave } from "@/ui";
 import { WaveRuler } from "@/ui/charts";
 
 type Props = {
@@ -35,7 +35,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // the rest of the page does not wait for it.
 async function NetworkPanel({ wave, hhid, scope }: { wave: number; hhid: number; scope: URLSearchParams }) {
   const network = await loadNetwork(wave, hhid).catch(viewError);
-  if ("message" in network) return <ErrorState title="Could not load linked households" {...network} />;
+  if ("message" in network)
+    return (
+      <Panel title="Household over time">
+        <ErrorState title="Could not load linked households" {...network} />
+      </Panel>
+    );
   return <HouseholdNetwork network={network} scope={scope} />;
 }
 
@@ -122,7 +127,13 @@ export default async function HouseholdPage({ params, searchParams }: Props) {
         view={view}
         filmstrip={
           <>
-            <Suspense fallback={<Skeleton shape="chart" />}>
+            <Suspense
+              fallback={
+                <Panel title="Household over time">
+                  <Skeleton shape="chart" />
+                </Panel>
+              }
+            >
               <NetworkPanel wave={wave} hhid={hhid} scope={scopeQuery(search)} />
             </Suspense>
             <Filmstrip frames={frames} wave={wave} scope={scopeQuery(search)} />

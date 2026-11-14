@@ -320,19 +320,6 @@ tbody tr:hover {
 .detail-stats {
   margin-bottom: 20px;
 }
-.family-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-  font-size: 0.8rem;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 23px;
-  margin-top: 26px;
-}
-.family-strip .muted {
-  flex-basis: 100%;
-  font-size: var(--text-xs);
-}
 .source-section {
   margin-top: 45px;
 }
@@ -555,9 +542,6 @@ tbody tr:hover {
   }
   .inline-form button {
     width: 100%;
-  }
-  .family-strip {
-    gap: 14px;
   }
   .empty {
     padding: 25px;

@@ -123,8 +123,6 @@ const observationSchema = z.object({
   person: personSchema.nullable(),
   questionnaire: z.string(),
   income_source: z.string(),
-  mother: relationshipSchema,
-  father: relationshipSchema,
 });
 export const variableSchema = z.object({
   wave: waveSchema,
