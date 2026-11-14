@@ -74,7 +74,7 @@ class Case(unittest.TestCase):
         weighting = mapping(block)
         self.assertEqual(WEIGHTING_KEYS, set(weighting))
         self.assertEqual((kind, concept), (weighting['kind'], weighting['concept']))
-        self.assertIn(weighting['unit'], ('person', 'household'))
+        self.assertIn(weighting['unit'], ('people', 'households'))
         self.assertGreater(number(weighting['covered']), 0)
         self.assertGreaterEqual(number(weighting['uncovered']), 0)
         return weighting

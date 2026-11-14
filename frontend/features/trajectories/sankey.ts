@@ -38,7 +38,9 @@ export function sankeyLayout({
   gap,
 }: {
   waves: { wave: number; counts: number[] }[];
-  flows: [number, number, number, number][];
+  // from_wave, source, target, count; a weighted flow also carries its n,
+  // which the layout ignores.
+  flows: [number, number, number, number, (number | undefined)?][];
   height: number;
   // Space between the occupied segments of one bar.
   gap: number;

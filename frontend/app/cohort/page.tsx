@@ -14,6 +14,12 @@ import { FilterSyntaxError, parseFilter } from "@/features/language";
 import { EventTable, loadEventCounts } from "@/features/life-events";
 import { RailSummary, ShellSidebar } from "@/features/shell";
 import {
+  INDIVIDUALS_NOTE,
+  WeightToggle,
+  WeightingNote,
+  WeightsProblem,
+} from "@/features/weights";
+import {
   DEFAULT_CONCEPT,
   IndividualsView,
   PendingLinks,
@@ -50,6 +56,7 @@ import {
   formatNumber,
   type Wave,
 } from "@/ui";
+import { formatEstimate } from "@/ui/format";
 import styles from "./cohort.module.css";
 
 type Props = {
@@ -66,7 +73,7 @@ const VIEW_TABS = [
 
 // Why a part of the page could not be loaded: the API's message and its
 // objections to the URL's filters.
-type Problem = { message: string; issues: string[] };
+type Problem = { message: string; issues: string[]; code: string | null };
 const attempt = <T,>(promise: Promise<T>): Promise<T | Problem> =>
   promise.catch((error: unknown) => viewError(error));
 const failed = (value: unknown): value is Problem =>
@@ -140,12 +147,19 @@ export default async function CohortPage({ searchParams }: Props) {
           title={active.cohort?.name ?? "Selected people"}
         />
         <Panel>
-          <ErrorState title="Could not follow this concept" {...trajectory} />
+          {trajectory.code === "weights_unavailable" ? (
+            <WeightsProblem message={trajectory.message} path="/cohort" search={search} />
+          ) : (
+            <ErrorState title="Could not follow this concept" {...trajectory} />
+          )}
         </Panel>
       </>
     );
   const data = trajectory.data,
-    baseline = data.baseline_wave as Wave;
+    baseline = data.baseline_wave as Wave,
+    // Weighted, `size` is a population estimate; the rail counts sample people.
+    weighting = data.weighting ?? null,
+    sample = weighting ? weighting.covered + weighting.uncovered : data.size;
 
   const chips = data.filters.map((text) => {
     try {
@@ -172,7 +186,7 @@ export default async function CohortPage({ searchParams }: Props) {
   return (
     <PendingLinks>
       <ShellSidebar>
-        <RailSummary wave={baseline} people={data.size} />
+        <RailSummary wave={baseline} people={sample} />
         <FilterSummary
           concepts={filterConcepts(concepts)}
           texts={data.filters}
@@ -187,8 +201,10 @@ export default async function CohortPage({ searchParams }: Props) {
         title={active.cohort?.name ?? "Selected people"}
         description={
           <>
-            {formatNumber(data.size)} people in wave {data.baseline_wave}, followed in all four
-            waves
+            {weighting
+              ? `${formatEstimate(data.size)} ${weighting.unit}${data.n === undefined ? "" : ` (n = ${formatNumber(data.n)})`}`
+              : `${formatNumber(data.size)} people`}{" "}
+            in wave {data.baseline_wave}, followed in all four waves
           </>
         }
         actions={
@@ -229,6 +245,7 @@ export default async function CohortPage({ searchParams }: Props) {
               title={title}
               binning={data.binning}
             />
+            <WeightToggle panel={baseline === 1 ? "enabled" : "disabled"} />
           </div>
         }
       />
@@ -251,6 +268,10 @@ export default async function CohortPage({ searchParams }: Props) {
           ))}
         </ul>
       ) : null}
+      {weighting && <WeightingNote weighting={weighting} className={styles.fixed} />}
+      {weighting && params.view === "dots" && (
+        <p className={styles.fixed}>{INDIVIDUALS_NOTE}</p>
+      )}
       <Tabs label="Trajectory view" items={viewTabs} />
       {trajectory.versus ? (
         <Compared
@@ -312,8 +333,10 @@ export default async function CohortPage({ searchParams }: Props) {
             In each wave a person is in one state. A wave with no record of them is “No wave
             evidence”; a recorded death takes precedence over everything else; a missing value
             is “Not recorded”. Nothing is carried forward from another wave, and death is never
-            inferred from a gap. Counts are unweighted descriptions of the panel, not population
-            estimates. The CSV export lists every member’s state in every wave.
+            inferred from a gap. {weighting
+              ? "Counts are weighted estimates for the population, as the note above says."
+              : "Counts are unweighted descriptions of the panel, not population estimates."}{" "}
+            The CSV export lists every member’s state in every wave.
           </p>
         </div>
       </Disclosure>
@@ -339,7 +362,8 @@ function Compared({
   selected: At[];
 }) {
   const scope = readScope(search),
-    swapped = withScope(search, { cohort: versus.b.id, vs: scope.cohort }),
+    swapped = withScope(search, { ...scope, cohort: versus.b.id, vs: scope.cohort }),
+    weighted = Boolean(trajectory.data.weighting),
     sides = [
       {
         name: versus.a?.name ?? "Entire dataset",
@@ -356,7 +380,7 @@ function Compared({
         <Panel key={index}>
           <h2 className={styles.sideName}>
             {side.name}
-            <span>{formatNumber(side.size)} people</span>
+            <span>{weighted ? formatEstimate(side.size) : formatNumber(side.size)} people</span>
           </h2>
           {side.size === 0 ? (
             <EmptyState
@@ -422,10 +446,15 @@ function TrajectoryView({
         />
       );
     }
-    case "dots":
+    case "dots": {
+      // Individuals are never weighted: `size` is the person count of its paths.
+      const side = compared && trajectory.versus ? trajectory.versus.data : trajectory.data,
+        data = side.weighting
+          ? { ...side, size: side.dots.paths.reduce((sum, path) => sum + path[4], 0) }
+          : side;
       return (
         <IndividualsView
-          data={compared && trajectory.versus ? trajectory.versus.data : trajectory.data}
+          data={data}
           labels={labels}
           query={query}
           hrefFor={hrefFor}
@@ -433,6 +462,7 @@ function TrajectoryView({
           matrixHref={trajectoryHref(search, { view: "matrix" })}
         />
       );
+    }
   }
 }
 

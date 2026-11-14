@@ -10,7 +10,8 @@ const WAVES = [1, 2, 3, 4];
 // The transition matrix between two waves: rows are the states in `from`,
 // columns the states in `to`, on the sequential ramp by the chosen percentage
 // basis. States nobody holds in a wave are left out of that wave's side. Every
-// cell is a link to its people. Server-rendered.
+// cell is a link to its people. Weighted, the cells are estimates and the
+// unweighted n of each is in its label. Server-rendered.
 export function TransitionMatrix({
   data,
   labels,
@@ -27,7 +28,7 @@ export function TransitionMatrix({
   pairHref: (from: number, to: number) => string;
 }) {
   const views = stateViews(data.states, labels),
-    { from, to, counts } = data.matrix,
+    { from, to, counts, n } = data.matrix,
     countsIn = (wave: number) => data.waves.find((w) => w.wave === wave)?.counts ?? [],
     rows = views.map((_, i) => i).filter((i) => (countsIn(from)[i] ?? 0) > 0),
     cols = views.map((_, i) => i).filter((i) => (countsIn(to)[i] ?? 0) > 0);
@@ -61,6 +62,8 @@ export function TransitionMatrix({
         rows={rows.map((i) => views[i].label)}
         cols={cols.map((i) => views[i].label)}
         cells={rows.map((r) => cols.map((c) => counts[r]?.[c] ?? 0))}
+        n={n && rows.map((r) => cols.map((c) => n[r]?.[c]))}
+        unit={data.weighting?.unit}
         basis={basis}
         basisHref={basisHref}
         cellHref={(r, c) =>

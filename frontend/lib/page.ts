@@ -55,6 +55,8 @@ export function searchOf(
 export function viewError(error: unknown): {
   message: string;
   issues: string[];
+  // The API's machine-readable code, such as "weights_unavailable".
+  code: string | null;
 } {
   if (!(error instanceof BackendError)) throw error;
   return {
@@ -62,5 +64,6 @@ export function viewError(error: unknown): {
     issues: error.issues.map((issue) =>
       issue.concept ? `${issue.concept}: ${issue.message}` : issue.message,
     ),
+    code: error.code,
   };
 }

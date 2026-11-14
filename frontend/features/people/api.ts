@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { ConceptCardData } from "@/features/domains";
 import { personFlagSchema, raiseFlags, type RaisedFlag } from "@/features/quality";
-import { indicatorSchema, timelineCellSchema, waveSchema } from "@/lib/api";
+import { indicatorSchema, timelineCellSchema, waveSchema, weightingSchema } from "@/lib/api";
 import { BackendError, backendJson } from "@/lib/backend";
 import { readCatalogue, variableFor } from "@/lib/protocol";
 import { notFound } from "next/navigation";
@@ -48,7 +48,12 @@ export const timelineSchema = z.object({
     .object({
       card: indicatorSchema
         .omit({ indicator: true, variable: true })
-        .extend({ indicator_id: z.string(), variable_id: z.string().nullable() }),
+        .extend({
+          indicator_id: z.string(),
+          variable_id: z.string().nullable(),
+          // How the card's percentile and shares were weighted, with `weights=`.
+          weighting: weightingSchema.nullish(),
+        }),
       indicator: indicatorSchema.shape.indicator,
     })
     .nullable(),
@@ -64,7 +69,7 @@ export type Timeline = Omit<Wire, "detail" | "flags"> & {
 
 // The query parameters the timeline reads; `cohort` is the population the
 // opened cell's card compares with.
-const TIMELINE_PARAMS = ["wave", "domain", "cell", "cohort"];
+const TIMELINE_PARAMS = ["wave", "domain", "cell", "cohort", "weights"];
 
 // The timeline for the person page's URL `search`. An unknown person renders
 // the not-found page; other API errors throw a BackendError.
