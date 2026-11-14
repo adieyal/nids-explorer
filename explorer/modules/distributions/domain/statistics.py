@@ -24,9 +24,10 @@ class NumericPosition:
 
 @dataclass(frozen=True)
 class CategoryShare:
-    """One bar of a category distribution; `value` None is the rest of the responses."""
+    """One bar of a category distribution; `value` is a source code, or a state key for a derived category, and None is
+    the rest of the responses."""
 
-    value: float | None
+    value: float | str | None
     count: int
     percent: float
     current: bool
@@ -91,7 +92,7 @@ def quantile(counts: Mapping[float, int], share: float) -> float | None:
     return found[0] + (position - lower) * (found[1] - found[0])
 
 
-def category_shares(counts: Mapping[float, int], current: float | None) -> tuple[CategoryShare, ...]:
+def category_shares[Key: (float, str)](counts: Mapping[Key, int], current: Key | None) -> tuple[CategoryShare, ...]:
     """The most frequent categories, the current one if it is not among them, and the rest.
 
     Equal counts keep the order of `counts`.
@@ -108,6 +109,6 @@ def category_shares(counts: Mapping[float, int], current: float | None) -> tuple
     return tuple(shares)
 
 
-def same_percent(counts: Mapping[float, int], current: float | None) -> float | None:
+def same_percent[Key: (float, str)](counts: Mapping[Key, int], current: Key | None) -> float | None:
     total = sum(counts.values())
     return 100 * counts.get(current, 0) / total if current is not None and total else None

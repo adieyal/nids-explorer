@@ -23,16 +23,14 @@ class DuckDbValueCounts:
         self._tally = lru_cache(maxsize=TALLY_CACHE)(self._count_tally)
 
     def counts(self, plan: ValuePlan, persons: frozenset[int] | None, current: int | None) -> Counts:
-        if plan.derivation is not None and plan.kind is Kind.CATEGORY:
-            # The counts are by source code, and a derived category has states and no codes (docs/design/phase5.md
-            # does not say how its sample position reads).
-            raise NotImplementedError(f'the sample position of {plan.concept}, a derived category, is not supported')
+        by_state = plan.derivation is not None and plan.kind is Kind.CATEGORY  # no codes to count by
         population = relation(plan, persons)
         with self._connection.cursor() as cursor:
             rows = cursor.execute(
-                f"""SELECT source, missing_reason IS NULL AS usable, CASE WHEN missing_reason IS NULL THEN value END,
+                f"""SELECT source, missing_reason IS NULL AS usable,
+                       CASE WHEN missing_reason IS NULL THEN {'state' if by_state else 'value'} END,
                        count(*), min(record) AS first
-                FROM ({population.sql}) GROUP BY ALL ORDER BY source, first""",
+                FROM ({population.sql}) GROUP BY ALL ORDER BY source, first, 3""",
                 dict(population.parameters),
             ).fetchall()
             record = None
@@ -43,16 +41,20 @@ class DuckDbValueCounts:
                     {**everyone.parameters, 'current': current},
                 ).fetchone()
         values: dict[str, dict[float, int]] = {}
+        states: dict[str, dict[str, int]] = {}
         unusable: dict[str, int] = {}
         for source, usable, value, count, _ in rows:
             group = plan.sources[int(source)].group if source is not None else DERIVED_GROUP
             values.setdefault(group, {})
+            states.setdefault(group, {})
             unusable.setdefault(group, 0)
-            if usable:
+            if usable and by_state:
+                states[group][str(value)] = states[group].get(str(value), 0) + int(count)
+            elif usable:
                 values[group][float(value)] = values[group].get(float(value), 0) + int(count)
             else:
                 unusable[group] += int(count)
-        groups = tuple(GroupCounts(group, values[group], unusable[group]) for group in values)
+        groups = tuple(GroupCounts(group, values[group], unusable[group], states[group]) for group in values)
         return Counts(groups, concept_value(plan, record) if record is not None else None)
 
     def outcomes(self, plan: ValuePlan) -> Mapping[Outcome, int]:

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Protocol
 
 from explorer.modules.concepts import Concept, ConceptValue, Entity, ValuePlan
@@ -13,11 +13,13 @@ from ..domain.coverage import Outcome
 @dataclass(frozen=True)
 class GroupCounts:
     """How often each usable value occurs in one comparison group, in order of first appearance in the source
-    records, and how many records hold no usable value."""
+    records, and how many records hold no usable value. A derived category has states and no codes, so it counts by
+    state key in `states` and leaves `values` empty (docs/design/phase5.md §5.5)."""
 
     group: str
     values: Mapping[float, int]
     unusable: int
+    states: Mapping[str, int] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)

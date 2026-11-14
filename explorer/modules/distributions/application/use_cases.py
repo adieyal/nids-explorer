@@ -16,9 +16,21 @@ def sample_position(
     source = counts.current.source if counts.current is not None else (plan.sources[0] if plan.sources else None)
     name = DERIVED_GROUP if source is None else source.group
     group = next((item for item in counts.groups if item.group == name), GroupCounts(name, {}, 0))
-    value = counts.current.value if counts.current is not None and counts.current.missing_reason is None else None
-    total = sum(group.values.values()) + group.unusable
+    usable = counts.current if counts.current is not None and counts.current.missing_reason is None else None
+    value = usable.value if usable is not None else None
+    total = sum(group.values.values()) + sum(group.states.values()) + group.unusable
     if plan.kind is Kind.CATEGORY:
+        if plan.derivation is not None:
+            state = usable.state if usable is not None else None
+            return SamplePosition(
+                source,
+                counts.current,
+                total,
+                group.unusable,
+                None,
+                category_shares(group.states, state),
+                same_percent(group.states, state),
+            )
         categories = category_shares(group.values, value)
         return SamplePosition(
             source, counts.current, total, group.unusable, None, categories, same_percent(group.values, value)
