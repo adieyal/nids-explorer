@@ -358,6 +358,14 @@ class ConceptRouteTests(unittest.TestCase):
         )
         self.assertEqual(body(self.client.get('/concepts/my.a')), again)
 
+    def test_patch_with_a_null_unit_goes_back_to_the_inferred_unit(self) -> None:
+        self.made('my.inferred', 'age + 1')
+        inferred = body(self.client.get('/concepts/my.inferred'))['unit']
+        self.made('my.a', 'age + 1', unit='decades')
+        changed = body(self.client.patch('/concepts/my.a', json={'unit': None}))
+        self.assertEqual(changed['unit'], inferred)
+        self.assertNotEqual(changed['unit'], 'decades')
+
     def test_patch_with_a_bad_definition_is_400_with_issues_and_changes_nothing(self) -> None:
         self.made('my.a', 'age + 1')
         found = self.error(self.client.patch('/concepts/my.a', json={'definition': 'age +'}), 400, 'invalid_request')

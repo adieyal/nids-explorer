@@ -109,6 +109,7 @@ def concept_routes(concepts: ConceptsFacade, distributions: DistributionsFacade,
             title=_text_field(body, 'title'),
             definition_text=_text_field(body, 'definition'),
             unit=_text_field(body, 'unit'),
+            clear_unit='unit' in body and body['unit'] is None,
             note=_text_field(body, 'note'),
         )
         return json_response(detail_json(key))

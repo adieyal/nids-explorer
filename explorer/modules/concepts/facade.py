@@ -112,10 +112,11 @@ class ConceptsFacade:
         title: str | None = None,
         definition_text: str | None = None,
         unit: str | None = None,
+        clear_unit: bool = False,
         note: str | None = None,
     ) -> Concept:
-        """Changes the fields given. Raises `ConceptNotFound`, and `InvalidConceptRequest` for a curated or automatic
-        key or when the resulting concept doesn't check."""
+        """Changes the fields given; `clear_unit` goes back to the inferred unit. Raises `ConceptNotFound`, and
+        `InvalidConceptRequest` for a curated or automatic key or when the resulting concept doesn't check."""
         return update_concept(
             self._concepts,
             self._user,
@@ -124,6 +125,7 @@ class ConceptsFacade:
             title=title,
             definition_text=definition_text,
             unit=unit,
+            clear_unit=clear_unit,
             note=note,
         )
 

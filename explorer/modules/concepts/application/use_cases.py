@@ -230,10 +230,12 @@ def update_concept(
     title: str | None,
     definition_text: str | None,
     unit: str | None,
+    clear_unit: bool,
     note: str | None,
 ) -> Concept:
-    """Changes the fields given (None leaves one as it is). The resulting definition must check, so an invalid concept
-    is saved only with a definition that fixes it. Keys never change."""
+    """Changes the fields given (None leaves one as it is); `clear_unit` goes back to the inferred unit. The
+    resulting definition must check, so an invalid concept is saved only with a definition that fixes it. Keys never
+    change."""
     stored = _own(concepts, store, raw, key)
     if definition_text is None:
         try:
@@ -244,7 +246,7 @@ def update_concept(
     new = NewConcept(
         key,
         stored.title if title is None else _field(user_title, title),
-        stored.unit if unit is None else unit,
+        None if clear_unit else stored.unit if unit is None else unit,
         stored.note if note is None else note,
         document,
     )
