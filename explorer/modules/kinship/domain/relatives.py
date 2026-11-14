@@ -10,13 +10,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import Literal
 
-
-class Relative(StrEnum):
-    """Defined here until phase 6's P6-4 moves it into `language`, which kinship will then re-export."""
-
-    MOTHER = 'mother'
-    FATHER = 'father'
-    PARTNER = 'partner'
+from explorer.modules.language import Relative as Relative
 
 
 class Coresidence(StrEnum):

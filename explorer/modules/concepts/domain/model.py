@@ -6,7 +6,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import KW_ONLY, dataclass
 from enum import StrEnum
 
-from explorer.modules.language import Definition
+from explorer.modules.language import Definition, Relative
 from explorer.modules.language import Entity as Entity
 from explorer.modules.language import Kind as Kind
 
@@ -44,6 +44,7 @@ class MissingReason(StrEnum):
     OUT_OF_RANGE = 'out_of_range'
     UNMAPPED = 'unmapped'
     INCOMPLETE = 'incomplete'  # a derived concept's flag is UNKNOWN, or a member's input to an aggregate is missing
+    NO_RELATIVE = 'no_relative'  # a relative reading's person has no linked relative (docs/design/phase6.md §2.3)
 
 
 class FrozenMap[K, V](Mapping[K, V]):
@@ -81,7 +82,10 @@ class State:
 
 @dataclass(frozen=True)
 class Source:
-    """One survey column, with its own codes; values are compared only with others from the same `group`."""
+    """One survey column, with its own codes; values are compared only with others from the same `group`.
+
+    `skip_null`: a record whose column is NULL counts as absent, so the next source is tried; only when the next source
+    reads the same module (docs/design/phase6.md §4.3)."""
 
     module: SurveyModule
     column: str
@@ -89,6 +93,8 @@ class Source:
     missing: frozenset[int]
     codes: FrozenMap[int, str]
     dropped: FrozenMap[int, str]
+    _: KW_ONLY
+    skip_null: bool = False
 
 
 @dataclass(frozen=True)
@@ -106,7 +112,9 @@ class Concept:
     """`buckets`, for a number or money concept, are the ascending lower edges of the buckets its charts use:
     `(0, 15, 65)` means [0, 15), [15, 65) and [65, ∞). Empty means charts choose their own buckets.
 
-    A derived concept has a `definition` over other concepts and no bindings (docs/adr/0014-derived-concepts.md)."""
+    A derived concept has a `definition` over other concepts and no bindings (docs/adr/0014-derived-concepts.md). A
+    relation concept has a `relation` and no bindings; its values come from the household graph (docs/design/phase6.md
+    §4.1)."""
 
     key: str
     title: str
@@ -120,6 +128,7 @@ class Concept:
     provenance: Provenance = Provenance.CURATED
     buckets: tuple[float, ...] = ()
     definition: Definition | None = None
+    relation: Relative | None = None
 
 
 @dataclass(frozen=True)

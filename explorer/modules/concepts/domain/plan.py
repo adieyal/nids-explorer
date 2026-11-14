@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from dataclasses import KW_ONLY, dataclass
 
-from explorer.modules.language import Definition
+from explorer.modules.language import Definition, Relative
 
 from .model import Concept, Entity, FrozenMap, Kind, MissingReason, Source
 
@@ -26,7 +26,8 @@ class ValuePlan:
     missing (`MISSING_CODE`) when blank or one of the source's `missing` codes; for a category, the state its source
     code maps to, or `UNMAPPED`; for a number or money, `OUT_OF_RANGE` below `minimum` or above `maximum`.
     No sources means the concept is `NOT_COLLECTED` in the wave; no source holding a record means `NO_RECORD`.
-    A derived concept is read through its `derivation` instead of sources.
+    A derived concept is read through its `derivation` instead of sources, and a relation concept from the household
+    graph for its `relation` (docs/design/phase6.md §4.1).
     """
 
     concept: str
@@ -38,10 +39,11 @@ class ValuePlan:
     maximum: float | None
     _: KW_ONLY
     derivation: DerivedPlan | None = None
+    relation: Relative | None = None
 
     @property
     def collected(self) -> bool:
-        return bool(self.sources) or self.derivation is not None
+        return bool(self.sources) or self.derivation is not None or self.relation is not None
 
 
 DERIVED_GROUP = 'derived'

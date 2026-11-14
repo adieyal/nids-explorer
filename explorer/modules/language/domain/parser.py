@@ -32,6 +32,7 @@ from .tree import (
     InStates,
     IsMissing,
     Members,
+    Moved,
     Not,
     Number,
     Observed,
@@ -39,9 +40,11 @@ from .tree import (
     Operator,
     Or,
     Order,
+    Overlap,
     Predicate,
     Reading,
     Relation,
+    Relative,
     Value,
     ViewWave,
     WaveOrder,
@@ -88,7 +91,7 @@ RELATIONS = {relation.value: relation for relation in Relation}
 ORDERS = {'<': Order.BEFORE, '<=': Order.NOT_AFTER, '->': Order.NEXT}
 FUNCTIONS = {function.value: function for function in Function}
 AGGREGATES = {aggregate.value: aggregate for aggregate in Aggregate}
-PREDICATES = (And, Or, Not, InStates, InRange, IsMissing, Compare, Exists, Every)
+PREDICATES = (And, Or, Not, InStates, InRange, IsMissing, Compare, Moved, Exists, Every)
 
 
 @dataclass(frozen=True)
@@ -1071,18 +1074,24 @@ def _names(predicate: Predicate) -> Iterator[str]:
                     if isinstance(term, WaveVar):
                         yield term.name
             yield from _names(body)
+        case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
+            raise NotImplementedError('relative conditions are phase 6 (P6-5)')
         case InStates(_, _, at) | InRange(_, _, _, _, at) | IsMissing(_, _, at):
             if isinstance(at, WaveVar):
                 yield at.name
         case Compare(left, _, right):
             yield from _value_names(left)
             yield from _value_names(right)
+        case Moved():
+            raise NotImplementedError('moved is phase 6 (P6-5)')
         case _:
             assert_never(predicate)
 
 
 def _value_names(value: Value) -> Iterator[str]:
     match value:
+        case Reading(of=Relative()):
+            raise NotImplementedError('relative readings are phase 6 (P6-5)')
         case Reading(_, at):
             if isinstance(at, WaveVar):
                 yield at.name
@@ -1099,6 +1108,8 @@ def _value_names(value: Value) -> Iterator[str]:
                 yield from _names(where)
             if of is not None:
                 yield from _value_names(of)
+        case Overlap():
+            raise NotImplementedError('resident_overlap is phase 6 (P6-5)')
         case _:
             assert_never(value)
 
@@ -1129,6 +1140,8 @@ def _replace_view(predicate: Predicate, variable: WaveVar) -> Predicate:
 
     def value(node: Value) -> Value:
         match node:
+            case Reading(of=Relative()):
+                raise NotImplementedError('relative readings are phase 6 (P6-5)')
             case Reading(concept, reference):
                 return Reading(concept, at(reference))
             case Number():
@@ -1139,6 +1152,8 @@ def _replace_view(predicate: Predicate, variable: WaveVar) -> Predicate:
                 return Call(function, tuple(value(argument) for argument in arguments))
             case Members(aggregate, where, of):
                 return Members(aggregate, None if where is None else walk(where), None if of is None else value(of))
+            case Overlap():
+                raise NotImplementedError('resident_overlap is phase 6 (P6-5)')
             case _:
                 assert_never(node)
 
@@ -1153,6 +1168,8 @@ def _replace_view(predicate: Predicate, variable: WaveVar) -> Predicate:
             case Exists(variables, constraints, body) | Every(variables, constraints, body):
                 replaced = tuple(WaveOrder(term(item.left), item.order, term(item.right)) for item in constraints)
                 return type(node)(variables, replaced, walk(body))
+            case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
+                raise NotImplementedError('relative conditions are phase 6 (P6-5)')
             case InStates(concept, states, reference):
                 return InStates(concept, states, at(reference))
             case InRange(concept, minimum, maximum, upper_inclusive, reference):
@@ -1161,6 +1178,8 @@ def _replace_view(predicate: Predicate, variable: WaveVar) -> Predicate:
                 return IsMissing(concept, reasons, at(reference))
             case Compare(left, relation, right):
                 return Compare(value(left), relation, value(right))
+            case Moved():
+                raise NotImplementedError('moved is phase 6 (P6-5)')
             case _:
                 assert_never(node)
 
@@ -1187,7 +1206,7 @@ def _free_variable(
                     if isinstance(term, WaveVar) and term.name not in inner:
                         return term.name, _name_span(term.name, spans.get(path), text, '')
             return _free_variable(body, (*path, 0), inner, spans, text)
-        case InStates() | InRange() | IsMissing() | Compare():
+        case InStates() | InRange() | IsMissing() | Compare() | Moved():
             for name in _names(predicate):
                 if name not in bound:
                     return name, _name_span(name, spans.get(path), text, '@')

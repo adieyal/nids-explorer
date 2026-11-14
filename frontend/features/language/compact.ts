@@ -98,6 +98,7 @@ function wave(text: string, written: string, start: number): WaveRef {
 }
 
 export function formatFilter(filter: Filter): string {
+  if (filter.of !== undefined) throw new Error("relative conditions are phase 6 (P6-5)");
   let expr: string;
   switch (filter.kind) {
     case "in":
@@ -128,6 +129,7 @@ export function formatBounds(
 // not written.
 export function waveSuffix(at: WaveRef): string {
   if (at === "view") return "";
+  if (at === "previous") throw new Error("previous waves are phase 6 (P6-5)");
   return `@${typeof at === "object" ? at.var : at}`;
 }
 

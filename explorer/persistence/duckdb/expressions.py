@@ -24,15 +24,19 @@ from explorer.modules.language import (
     InStates,
     IsMissing,
     Members,
+    Moved,
     Not,
     Number,
     Observed,
     ObservedWave,
     Operator,
     Or,
+    Overlap,
     Predicate,
+    PreviousWave,
     Reading,
     Relation,
+    Relative,
     Value,
     ViewWave,
     WaveRef,
@@ -65,6 +69,8 @@ def leaf_key(concept: str, at: WaveRef, view_wave: int) -> LeafKey:
             return concept, which
         case WaveVar(name):
             raise ValueError(f'wave variable {name!r} is not ground')
+        case PreviousWave():
+            raise NotImplementedError('previous waves are phase 6 (P6-6)')
         case _:
             assert_never(at)
 
@@ -91,6 +97,8 @@ def condition(
             return ' OR '.join(f'({condition(child, view_wave, leaves, categories, parameters)})' for child in children)
         case Not(child):
             return f'NOT ({condition(child, view_wave, leaves, categories, parameters)})'
+        case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
+            raise NotImplementedError('relative conditions are phase 6 (P6-6)')
         case InStates(concept, states, at):
             leaf = leaves[leaf_key(concept, at, view_wave)]
             listed = ', '.join(parameter(parameters, state) for state in states)
@@ -113,6 +121,8 @@ def condition(
             first = value(left, view_wave, leaves, categories, parameters)
             second = value(right, view_wave, leaves, categories, parameters)
             return f'({first}) {RELATIONS[relation]} ({second})'
+        case Moved():
+            raise NotImplementedError('moved is phase 6 (P6-6)')
         case Exists() | Every():
             raise ValueError('a quantifier is not ground; ground the predicate first')
         case _:
@@ -128,6 +138,8 @@ def value(
 ) -> str:
     """A SQL value that is NULL wherever the evaluator's value is missing; division by zero is NULL."""
     match expression:
+        case Reading(of=Relative()):
+            raise NotImplementedError('relative readings are phase 6 (P6-6)')
         case Reading(concept, at):
             leaf = leaves[leaf_key(concept, at, view_wave)]
             column = 'state' if concept in categories else 'value'
@@ -160,6 +172,8 @@ def value(
                     assert_never(function)
         case Members():
             raise ValueError('member aggregates are read through a derived concept, not compiled into a rule')
+        case Overlap():
+            raise NotImplementedError('resident_overlap is phase 6 (P6-6)')
         case _:
             assert_never(expression)
 

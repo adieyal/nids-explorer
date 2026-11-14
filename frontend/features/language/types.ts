@@ -1,15 +1,21 @@
 // The rule language's trees, as their JSON documents (docs/design/phase5.md
-// §2.1, §2.5 and §5.4; docs/adr/0008). explorer/modules/language/domain/tree.py
+// §2.1, §2.5 and §5.4; docs/design/phase6.md §2.1 and §2.7; docs/adr/0008). explorer/modules/language/domain/tree.py
 // and definitions.py are the Python side; the shared fixture
 // tests/fixtures/rule_language_cases.json pins the shapes.
 
 // A wave variable bound by `exists` or `every`.
 export type WaveVar = { var: string };
 // Where a reading is taken: the viewed wave, a fixed wave number, a wave
-// variable, or the first or last wave in which the concept is observed.
-export type WaveRef = "view" | number | WaveVar | "first" | "last";
+// variable, the first or last wave in which the concept is observed, or the
+// wave before the one being read (concept definitions only).
+export type WaveRef = "view" | number | WaveVar | "first" | "last" | "previous";
 // A term of a quantifier's binding.
 export type WaveTerm = "view" | number | WaveVar;
+// Where a household is taken.
+export type HouseholdWave = "view" | number | WaveVar | "previous";
+// Whose value a relative reading takes; absent reads the person's own. A
+// document writes `of` last and only when set.
+export type Relative = "mother" | "father" | "partner";
 // `->` is the next survey wave: right = left + 1.
 export type Order = "<" | "<=" | "->";
 export type WaveOrder = { left: WaveTerm; order: Order; right: WaveTerm };
@@ -19,6 +25,7 @@ export type InStates = {
   concept: string;
   states: string[];
   at: WaveRef;
+  of?: Relative;
 };
 // The lower bound is inclusive; `null` is an open bound.
 export type InRange = {
@@ -28,6 +35,7 @@ export type InRange = {
   maximum: number | null;
   upperInclusive: boolean;
   at: WaveRef;
+  of?: Relative;
 };
 // No reasons means missing for any reason.
 export type IsMissing = {
@@ -35,6 +43,7 @@ export type IsMissing = {
   concept: string;
   reasons: string[];
   at: WaveRef;
+  of?: Relative;
 };
 export type Relation = "=" | "!=" | "<" | "<=" | ">" | ">=";
 export type Compare = {
@@ -43,7 +52,10 @@ export type Compare = {
   relation: Relation;
   right: Value;
 };
-export type Condition = InStates | InRange | IsMissing | Compare;
+// The person's resident household at `second` is not the continuation of the
+// one at `first`.
+export type Moved = { kind: "moved"; first: HouseholdWave; second: HouseholdWave };
+export type Condition = InStates | InRange | IsMissing | Compare | Moved;
 // A compact condition atom (`concept:expr@wave`), phase 4's filter condition.
 export type Filter = InStates | InRange | IsMissing;
 export type And = { kind: "and"; children: Predicate[] };
@@ -64,7 +76,7 @@ export type Every = {
 };
 export type Predicate = And | Or | Not | Condition | Exists | Every;
 
-export type Reading = { kind: "reading"; concept: string; at: WaveRef };
+export type Reading = { kind: "reading"; concept: string; at: WaveRef; of?: Relative };
 export type NumberValue = { kind: "number"; value: number };
 export type Operator = "+" | "-" | "*" | "/";
 export type Arithmetic = {
@@ -85,7 +97,10 @@ export type Members = {
   where: Predicate | null;
   of: Value | null;
 };
-export type Value = Reading | NumberValue | Arithmetic | Call | Members;
+export type HouseholdAt = { at: HouseholdWave };
+// Share of `first`'s residents who are residents of `second`.
+export type Overlap = { kind: "overlap"; first: HouseholdAt; second: HouseholdAt };
+export type Value = Reading | NumberValue | Arithmetic | Call | Members | Overlap;
 
 export type Formula = { kind: "formula"; expression: Value };
 export type Flag = { kind: "flag"; predicate: Predicate };

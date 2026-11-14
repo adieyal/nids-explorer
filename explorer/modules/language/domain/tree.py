@@ -4,7 +4,7 @@ docs/adr/0013-temporal-rules-semantics-and-compilation.md, docs/design/phase5.md
 from __future__ import annotations
 
 from collections.abc import Iterator
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from enum import StrEnum
 from typing import assert_never
 
@@ -38,8 +38,23 @@ class ObservedWave:
     which: Observed
 
 
+class Relative(StrEnum):
+    """Whose value a relative reading takes (docs/design/phase6.md §2.3)."""
+
+    MOTHER = 'mother'
+    FATHER = 'father'
+    PARTNER = 'partner'
+
+
+@dataclass(frozen=True)
+class PreviousWave:
+    """The survey wave before the wave being read. Concept definitions only (docs/design/phase6.md §2.6)."""
+
+
 type WaveTerm = ViewWave | FixedWave | WaveVar  # binder terms
-type WaveRef = WaveTerm | ObservedWave  # where a reading is taken
+type WaveRef = WaveTerm | ObservedWave | PreviousWave  # where a reading is taken
+type HouseholdWave = ViewWave | FixedWave | WaveVar | PreviousWave  # where a household is taken
+type ReadingKey = tuple[str, int] | tuple[str, int, Relative]  # (concept, wave) or (concept, wave, relative)
 
 
 class Order(StrEnum):
@@ -77,6 +92,7 @@ class InStates:
     concept: str
     states: tuple[str, ...]
     at: WaveRef
+    of: Relative | None = field(default=None, kw_only=True)  # None reads the person
 
 
 @dataclass(frozen=True)
@@ -88,6 +104,7 @@ class InRange:
     maximum: float | None
     upper_inclusive: bool
     at: WaveRef
+    of: Relative | None = field(default=None, kw_only=True)  # None reads the person
 
 
 @dataclass(frozen=True)
@@ -97,6 +114,7 @@ class IsMissing:
     concept: str
     reasons: tuple[str, ...]
     at: WaveRef
+    of: Relative | None = field(default=None, kw_only=True)  # None reads the person
 
 
 @dataclass(frozen=True)
@@ -122,6 +140,7 @@ class Every:
 class Reading:
     concept: str
     at: WaveRef
+    of: Relative | None = field(default=None, kw_only=True)  # None reads the person
 
 
 @dataclass(frozen=True)
@@ -173,7 +192,22 @@ class Members:
     of: Value | None  # SUM, MEAN, MIN and MAX only
 
 
-type Value = Reading | Number | Arithmetic | Call | Members
+@dataclass(frozen=True)
+class HouseholdAt:
+    """The person's resident household at a wave."""
+
+    at: HouseholdWave
+
+
+@dataclass(frozen=True)
+class Overlap:
+    """Share of `first`'s residents who are residents of `second` (docs/design/phase6.md §2.3)."""
+
+    first: HouseholdAt
+    second: HouseholdAt
+
+
+type Value = Reading | Number | Arithmetic | Call | Members | Overlap
 
 
 class Relation(StrEnum):
@@ -192,7 +226,16 @@ class Compare:
     right: Value
 
 
-type Condition = InStates | InRange | IsMissing | Compare
+@dataclass(frozen=True)
+class Moved:
+    """The person's resident household at `second` is not the continuation of the one at `first` (docs/design/phase6.md
+    §3)."""
+
+    first: HouseholdWave
+    second: HouseholdWave
+
+
+type Condition = InStates | InRange | IsMissing | Compare | Moved
 type Quantifier = Exists | Every
 type Predicate = And | Or | Not | Condition | Quantifier
 
@@ -206,6 +249,8 @@ def wave_number(at: WaveRef, view_wave: int) -> int:
             return number
         case WaveVar() | ObservedWave():
             raise ValueError(f'{at} is resolved by grounding and the evaluator, not to one wave')
+        case PreviousWave():
+            raise NotImplementedError('previous waves are phase 6 (P6-5)')
         case _:
             assert_never(at)
 
@@ -220,7 +265,7 @@ def conditions(predicate: Predicate) -> Iterator[Condition]:
             yield from conditions(child)
         case Exists(_, _, body) | Every(_, _, body):
             yield from conditions(body)
-        case InStates() | InRange() | IsMissing() | Compare():
+        case InStates() | InRange() | IsMissing() | Compare() | Moved():
             yield predicate
         case _:
             assert_never(predicate)
@@ -236,6 +281,8 @@ def concepts_read(predicate: Predicate) -> frozenset[str]:
             case Compare(left, _, right):
                 found.update(_value_concepts(left))
                 found.update(_value_concepts(right))
+            case Moved():
+                pass
             case _:
                 assert_never(condition)
     return frozenset(found)
@@ -250,7 +297,7 @@ def _value_concepts(value: Value) -> Iterator[str]:
     match value:
         case Reading(concept):
             yield concept
-        case Number():
+        case Number() | Overlap():
             return
         case Arithmetic(_, left, right):
             yield from _value_concepts(left)

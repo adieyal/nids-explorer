@@ -121,9 +121,12 @@ class Writer {
       case "in":
       case "range":
       case "missing":
+        if (predicate.of !== undefined) throw new Error("relative conditions are phase 6 (P6-5)");
         return this.compact ? formatFilter(predicate) : this.condition(predicate);
       case "compare":
         return this.compare(predicate.left, predicate.relation, predicate.right);
+      case "moved":
+        throw new Error("moved is phase 6 (P6-5)");
       case "exists":
       case "every":
         return `${this.binder(predicate)}:${this.space}${this.predicate(predicate.body)}`;
@@ -143,6 +146,7 @@ class Writer {
   negation(predicate: Not): string {
     if (this.compact) return `!${this.operand(predicate.child, predicate)}`;
     const child = predicate.child;
+    if ("of" in child && child.of !== undefined) throw new Error("relative conditions are phase 6 (P6-5)");
     switch (child.kind) {
       case "in":
         return child.states.length === 1
@@ -194,6 +198,7 @@ class Writer {
   value(value: Value): string {
     switch (value.kind) {
       case "reading":
+        if (value.of !== undefined) throw new Error("relative readings are phase 6 (P6-5)");
         return `${value.concept}${waveSuffix(value.at)}`;
       case "number":
         return formatNumber(value.value);
@@ -214,6 +219,8 @@ class Writer {
         if (value.where !== null)
           return `${value.aggregate}(members where ${this.predicate(value.where)})`;
         return `${value.aggregate}(members)`;
+      case "overlap":
+        throw new Error("resident_overlap is phase 6 (P6-5)");
     }
   }
 

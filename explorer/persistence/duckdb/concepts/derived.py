@@ -29,15 +29,19 @@ from explorer.modules.language import (
     InStates,
     IsMissing,
     Members,
+    Moved,
     Not,
     Number,
     Observed,
     ObservedWave,
     Operator,
     Or,
+    Overlap,
     Predicate,
+    PreviousWave,
     Reading,
     Recode,
+    Relative,
     Value,
     ViewWave,
     WaveRef,
@@ -322,6 +326,8 @@ def _reason(
     """SQL for why a formula's value is missing: NULL when it is not, else the first missing operand's reason from left
     to right, and `out_of_range` for a division by zero."""
     match expression:
+        case Reading(of=Relative()):
+            raise NotImplementedError('relative readings are phase 6 (P6-6)')
         case Reading(concept, at):
             return f'{leaves[leaf_key(concept, at, view_wave)]}.reason'
         case Number():
@@ -343,6 +349,8 @@ def _reason(
             return f'coalesce({", ".join(reasons)})'
         case Members():
             raise ValueError('a member aggregate is read through its own CTE')
+        case Overlap():
+            raise NotImplementedError('resident_overlap is phase 6 (P6-6)')
         case _:
             assert_never(expression)
 
@@ -368,6 +376,8 @@ def _lift_predicate(predicate: Predicate, wave: int) -> tuple[Predicate, list[Me
 
 def _lift(expression: Value, wave: int, aggregates: list[Members], reads: Reads) -> Value:
     match expression:
+        case Reading(of=Relative()):
+            raise NotImplementedError('relative readings are phase 6 (P6-6)')
         case Reading(concept, at):
             _read(concept, at, wave, reads)
             return expression
@@ -380,6 +390,8 @@ def _lift(expression: Value, wave: int, aggregates: list[Members], reads: Reads)
         case Members():
             aggregates.append(expression)
             return Reading(_member_key(len(aggregates) - 1), ViewWave())
+        case Overlap():
+            raise NotImplementedError('resident_overlap is phase 6 (P6-6)')
         case _:
             assert_never(expression)
 
@@ -392,11 +404,15 @@ def _lift_condition(predicate: Predicate, wave: int, aggregates: list[Members], 
             return Or(tuple(_lift_condition(child, wave, aggregates, reads) for child in children))
         case Not(child):
             return Not(_lift_condition(child, wave, aggregates, reads))
+        case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
+            raise NotImplementedError('relative conditions are phase 6 (P6-6)')
         case InStates(concept, _, at) | InRange(concept, _, _, _, at) | IsMissing(concept, _, at):
             _read(concept, at, wave, reads)
             return predicate
         case Compare(left, relation_, right):
             return Compare(_lift(left, wave, aggregates, reads), relation_, _lift(right, wave, aggregates, reads))
+        case Moved():
+            raise NotImplementedError('moved is phase 6 (P6-6)')
         case _:
             raise ValueError('a quantifier is not ground; ground the predicate first')
 
@@ -413,6 +429,8 @@ def _read(concept: str, at: WaveRef, wave: int, reads: Reads) -> None:
             direct.update((concept, number) for number in WAVES)
         case WaveVar(name):
             raise ValueError(f'wave variable {name!r} is not ground')
+        case PreviousWave():
+            raise NotImplementedError('previous waves are phase 6 (P6-6)')
         case _:
             assert_never(at)
 

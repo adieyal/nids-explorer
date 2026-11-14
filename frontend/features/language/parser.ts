@@ -1295,6 +1295,8 @@ function names(predicate: Predicate): string[] {
       return typeof predicate.at === "object" ? [predicate.at.var] : [];
     case "compare":
       return [...valueNames(predicate.left), ...valueNames(predicate.right)];
+    case "moved":
+      throw new Error("moved is phase 6 (P6-5)");
   }
 }
 
@@ -1313,6 +1315,8 @@ function valueNames(value: Value): string[] {
         ...(value.where === null ? [] : names(value.where)),
         ...(value.of === null ? [] : valueNames(value.of)),
       ];
+    case "overlap":
+      throw new Error("resident_overlap is phase 6 (P6-5)");
   }
 }
 
@@ -1351,6 +1355,8 @@ function replaceView(predicate: Predicate, name: string): Predicate {
           where: item.where === null ? null : walk(item.where),
           of: item.of === null ? null : value(item.of),
         };
+      case "overlap":
+        throw new Error("resident_overlap is phase 6 (P6-5)");
     }
   };
   const walk = (item: Predicate): Predicate => {
@@ -1377,6 +1383,8 @@ function replaceView(predicate: Predicate, name: string): Predicate {
         return { ...item, at: at(item.at) };
       case "compare":
         return { ...item, left: value(item.left), right: value(item.right) };
+      case "moved":
+        throw new Error("moved is phase 6 (P6-5)");
     }
   };
   return walk(predicate);
