@@ -164,7 +164,7 @@ class ConceptEndpointTests(unittest.TestCase):
 
     def test_catalogue_lists_curated_concepts_in_the_contract_shape(self) -> None:
         concepts = self.metadata['concepts']
-        self.assertEqual(len(concepts), 37)
+        self.assertEqual(len(concepts), 39)
         for concept in concepts:
             with self.subTest(concept['key']):
                 self.assertEqual(set(concept), {'key','title','entity','kind','unit','note','states','waves','bindings','buckets'})
