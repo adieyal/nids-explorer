@@ -26,15 +26,15 @@ const missingN = z.partialRecord(missingReasonSchema, count).optional();
 
 // With `vs=`, side B on side A's bars or buckets (docs/design/phase4.md §5.3):
 // one count and percentage per bar, in the same order. Weighted, `n` is the
-// units with a value and `ns` the unweighted units per bar (the design says
-// side B gains "the same n fields" without naming them).
+// units with a value and `counts_n` the unweighted units per bar, in the
+// order of `counts`.
 const barsSide = {
   total: count,
   counts: z.array(count),
   percents: z.array(percent),
   missing,
   n: sample,
-  ns: z.array(count).optional(),
+  counts_n: z.array(count).optional(),
   missing_n: missingN,
   weighting,
 };

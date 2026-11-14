@@ -280,7 +280,7 @@ function sides(chart: Distribution): { name: string | null; side: Side }[] {
     { name: nameA, side: a },
     {
       name: nameB,
-      side: { ...b, median: "median" in b ? b.median : null, missingN: b.missing_n },
+      side: { ...b, median: "median" in b ? b.median : null, ns: b.counts_n, missingN: b.missing_n },
     },
   ];
 }
