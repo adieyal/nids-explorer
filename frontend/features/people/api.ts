@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { ConceptCardData } from "@/features/domains";
-import { indicatorSchema, missingReasonSchema, waveSchema } from "@/lib/api";
+import { personFlagSchema, raiseFlags, type RaisedFlag } from "@/features/quality";
+import { indicatorSchema, timelineCellSchema, waveSchema } from "@/lib/api";
 import { BackendError, backendJson } from "@/lib/backend";
 import { readCatalogue, variableFor } from "@/lib/protocol";
 import { notFound } from "next/navigation";
@@ -10,14 +11,6 @@ import { notFound } from "next/navigation";
 // percentile card of the selected row (`cell`) at the selected wave.
 
 const statusSchema = z.enum(["observed", "deceased", "no_evidence"]);
-// A number (a value), a string (a state key), why it is missing, or null
-// where the wave's status is not "observed".
-const cellSchema = z.union([
-  z.number(),
-  z.string(),
-  z.object({ missing: missingReasonSchema }),
-  z.null(),
-]);
 
 export const timelineSchema = z.object({
   pid: z.number(),
@@ -34,7 +27,7 @@ export const timelineSchema = z.object({
     .length(4),
   rows: z.array(
     z.union([
-      z.object({ concept: z.string(), cells: z.array(cellSchema).length(4) }),
+      z.object({ concept: z.string(), cells: z.array(timelineCellSchema).length(4) }),
       z.object({ concept: z.string(), removed: z.literal(true) }),
     ]),
   ),
@@ -49,6 +42,8 @@ export const timelineSchema = z.object({
       states: z.array(z.object({ key: z.string(), label: z.string() })),
     }),
   ),
+  // The person's raised data-quality flags; empty when none.
+  flags: z.array(personFlagSchema),
   detail: z
     .object({
       card: indicatorSchema
@@ -61,8 +56,11 @@ export const timelineSchema = z.object({
 
 type Wire = z.infer<typeof timelineSchema>;
 export type TimelineStatus = z.infer<typeof statusSchema>;
-export type TimelineCell = z.infer<typeof cellSchema>;
-export type Timeline = Omit<Wire, "detail"> & { detail: ConceptCardData | null };
+export type TimelineCell = z.infer<typeof timelineCellSchema>;
+export type Timeline = Omit<Wire, "detail" | "flags"> & {
+  detail: ConceptCardData | null;
+  flags: RaisedFlag[];
+};
 
 // The query parameters the timeline reads; `cohort` is the population the
 // opened cell's card compares with.
@@ -90,6 +88,7 @@ export async function loadTimeline(
   const { detail } = wire;
   return {
     ...wire,
+    flags: raiseFlags(catalog.quality_flags, wire.flags),
     detail: detail && {
       ...detail.card,
       indicator: detail.indicator,

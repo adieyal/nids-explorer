@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import type { Concept } from "@/features/concepts";
 import { ConceptCard } from "@/features/domains";
+import { PersonFlags } from "@/features/quality";
 import { href, MISSING_REASON_LABELS, type DomainEntry } from "@/lib/api";
 import { Panel, Tabs, WAVES, type Wave } from "@/ui";
 import { WaveGrid, type WaveGridGap, type WaveGridRow } from "@/ui/charts";
@@ -25,6 +26,8 @@ const HATCHED = new Set(["no_record", "not_collected"]);
 
 // Links on the timeline land on it, not at the top of the page.
 const HASH = "#timeline";
+
+const lowerFirst = (text: string) => text.charAt(0).toLowerCase() + text.slice(1);
 
 function cellText(key: string, concept: Described, cell: TimelineCell): ReactNode {
   if (cell === null) return "No value";
@@ -84,7 +87,16 @@ export function PersonTimeline({
     status = (w: Wave) => timeline.waves[w - 1].status,
     cell = params.get("cell"),
     link = (changes: Record<string, string | number | null>) =>
-      href(path, params, changes) + HASH;
+      href(path, params, changes) + HASH,
+    // The cells in an offending pair, by concept and wave: what each flag says
+    // about them. A flag marks a cell; it never changes the value.
+    flagged = new Map<string, Map<number, string[]>>();
+  for (const flag of timeline.flags) {
+    const waves = flagged.get(flag.concept) ?? new Map<number, string[]>();
+    for (const w of new Set(flag.pairs.flat()))
+      waves.set(w, [...(waves.get(w) ?? []), lowerFirst(flag.title)]);
+    flagged.set(flag.concept, waves);
+  }
 
   const rows: WaveGridRow[] = timeline.rows.map((row) => {
     if (!("cells" in row))
@@ -100,6 +112,7 @@ export function PersonTimeline({
       };
     const concept = describe(row.concept),
       selected = row.concept === cell;
+    const marks = flagged.get(row.concept);
     const values = WAVES.map((w) => {
       const value = row.cells[w - 1];
       return status(w) === "observed" && typeof value === "number" ? value : null;
@@ -127,8 +140,12 @@ export function PersonTimeline({
               href={link({ wave: w, cell: row.concept, roster_hhid: null })}
               aria-current={selected && w === wave ? "true" : undefined}
               className={styles.cellLink}
+              data-flagged={marks?.has(w) ? "" : undefined}
             >
               {cellText(row.concept, concept, row.cells[w - 1])}
+              {marks?.has(w) ? (
+                <span className="sr-only">, flagged: {marks.get(w)?.join(", ")}</span>
+              ) : null}
             </Link>
           ) : null,
         ]),
@@ -178,6 +195,7 @@ export function PersonTimeline({
         }))}
       />
       {toolbar}
+      <PersonFlags flags={timeline.flags} describe={describe} />
       <div className={styles.layout}>
         <Panel padding="none" as="div">
           <WaveGrid

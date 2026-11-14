@@ -32,6 +32,16 @@ export const MISSING_REASON_LABELS: Record<MissingReason, string> = {
   incomplete: "incomplete inputs",
   no_relative: "no linked relative",
 };
+// A timeline cell (docs/design/phase3.md §4.5): a number (a value), a string
+// (a state key), why it is missing, or null where the wave's status is not
+// "observed". A person's data-quality flags (docs/design/phase7.md §4.4) use
+// the same encoding.
+export const timelineCellSchema = z.union([
+  z.number(),
+  z.string(),
+  z.object({ missing: missingReasonSchema }),
+  z.null(),
+]);
 export const domainSchema = z.enum([
   "education",
   "family",
