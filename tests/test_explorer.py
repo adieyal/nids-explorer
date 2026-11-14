@@ -89,7 +89,7 @@ class ExplorerTests(unittest.TestCase):
             self.assertEqual(row['individual_outcome'],'Interview completed')
             self.assertTrue(2000<=float(row['nominal_monthly_household_income_full_imputations'])<10000)
 
-    def test_routes_errors_lookup_and_source_modules(self) -> None:
+    def test_routes_errors_and_source_modules(self) -> None:
         client = create_app(store()).test_client()
         for url in ['/','/people/314585','/households/1/101028','/households/4/407986?residents=0',
                     '/variables?q=income','/people/314585?wave=4&module=adult&field=income',
@@ -98,16 +98,12 @@ class ExplorerTests(unittest.TestCase):
                 self.assertEqual(client.get(url).status_code,200)
         for url in ['/?wave=5','/?age_min=-1','/?age_min=40&age_max=20','/?gender=invalid',
                     '/?sort=invalid','/people/314585?module=link','/households/4/407986?residents=2',
-                    '/variables?module=invalid','/variables?catalog_wave=9','/lookup?identifier=bad']:
+                    '/variables?module=invalid','/variables?catalog_wave=9']:
             with self.subTest(url=url):
                 self.assertEqual(client.get(url).status_code,400)
         self.assertEqual(client.get('/people/999999999').status_code,404)
         self.assertEqual(client.get('/households/4/999999999').status_code,404)
         self.assertEqual(client.get('/households/5/407986').status_code,404)
-        lookup = client.get('/lookup?kind=household&identifier=101028&wave=1&gender=2')
-        self.assertEqual(lookup.status_code,200)
-        self.assertIn('/households/1/101028',lookup.get_json()['redirect'])
-        self.assertIn('gender=2',lookup.get_json()['redirect'])
 
     def test_return_from_nonresident_keeps_everyone_listed_view(self) -> None:
         client = create_app(store()).test_client()
@@ -146,40 +142,6 @@ class ExplorerTests(unittest.TestCase):
             total,variables = data.variables('Unemployed_Discouraged',4,Module.INDIVIDUAL)
             self.assertGreater(total,0)
             self.assertIn('empl_stat',{variable.name for variable in variables})
-
-    def test_person_autocomplete_matches_index_and_keeps_global_lookup(self) -> None:
-        client = create_app(store()).test_client()
-        response = client.get('/lookup/suggestions?q=314&kind=person&wave=4')
-        self.assertEqual(response.status_code,200)
-        self.assertEqual(response.headers['Cache-Control'],'no-store')
-        with Dataset() as data:
-            expected = [r[0] for r in data.db.execute("SELECT pid FROM persons WHERE pid::VARCHAR LIKE '314%' ORDER BY pid LIMIT 8").fetchall()]
-        self.assertEqual([match['identifier'] for match in response.json],expected)
-        exact = client.get('/lookup/suggestions?q=314585&kind=person&wave=4&age_min=130').json
-        self.assertEqual(exact[0]['identifier'],314585)
-        self.assertIn('age 58',exact[0]['detail'])
-        absent = client.get('/lookup/suggestions?q=600000&wave=1').json
-        self.assertEqual(absent[0]['identifier'],600000)
-        self.assertIn('no wave evidence',absent[0]['detail'])
-
-    def test_household_autocomplete_is_wave_scoped(self) -> None:
-        client = create_app(store()).test_client()
-        for wave,prefix in [(1,'101'),(4,'407')]:
-            response = client.get('/lookup/suggestions',query_string={'q':prefix,'kind':'household','wave':wave})
-            self.assertEqual(response.status_code,200)
-            with Dataset() as data:
-                expected = [r[0] for r in data.db.execute('SELECT hhid FROM household_wave WHERE wave=? AND starts_with(hhid::VARCHAR,?) ORDER BY hhid LIMIT 8',[wave,prefix]).fetchall()]
-            self.assertEqual([match['identifier'] for match in response.json],expected)
-            self.assertTrue(all(f'Wave {wave}' in match['detail'] for match in response.json))
-        self.assertEqual(client.get('/lookup/suggestions?q=407986&kind=household&wave=1').json,[])
-        self.assertIn('4 derived residents',client.get('/lookup/suggestions?q=407986&kind=household&wave=4').json[0]['detail'])
-
-    def test_autocomplete_empty_short_invalid_and_unmatched_input(self) -> None:
-        client = create_app(store()).test_client()
-        for query in ['q=','q=3','q=9999999999999999']:
-            self.assertEqual(client.get('/lookup/suggestions?'+query).json,[])
-        for query in ['q=31%25','q=abc','q=33333333333333333','q=314&kind=invalid','q=314&wave=9']:
-            self.assertEqual(client.get('/lookup/suggestions?'+query).status_code,400)
 
 if __name__=='__main__':
     unittest.main()

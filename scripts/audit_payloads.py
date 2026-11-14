@@ -23,7 +23,6 @@ ENDPOINTS = (
     Endpoint('household_story', '/people/720561/households?wave=2&residents=0'),
     Endpoint('ambiguous_story', '/people/316891/households?wave=1'),
     Endpoint('variables', '/variables?q=income&catalog_wave=3'),
-    Endpoint('id_suggestions', '/lookup/suggestions?kind=person&wave=3&q=720'),
     Endpoint('variable_suggestions', '/search/suggestions?scope=variables&q=income&catalog_wave=3'),
     Endpoint('field_suggestions', '/search/suggestions?scope=fields&wave=3&module=individual_derived&q=wage'),
     Endpoint('people_csv', '/export.csv?wave=2&age_min=20&age_max=20&gender=1'),
