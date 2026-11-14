@@ -64,44 +64,10 @@
             3,
             4
           ]
-        },
-        {
-          "entity": "person",
-          "key": "event_death",
-          "kind": "category",
-          "title": "Died since the previous wave",
-          "waves": [
-            1,
-            2,
-            3,
-            4
-          ]
-        },
-        {
-          "entity": "person",
-          "key": "event_birth",
-          "kind": "category",
-          "title": "Born since the previous wave",
-          "waves": [
-            2,
-            3,
-            4
-          ]
-        },
-        {
-          "entity": "person",
-          "key": "event_marriage",
-          "kind": "category",
-          "title": "Married since the previous wave",
-          "waves": [
-            2,
-            3,
-            4
-          ]
         }
       ],
       "kind": "concept",
-      "more": true
+      "more": false
     },
     {
       "items": [

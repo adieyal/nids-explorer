@@ -86,7 +86,7 @@ export function filterLabel(
   }
   const { at } = filter;
   if (at === "view") return text;
-  if (at === "first" || at === "last") return `${text} (${at} wave)`;
+  if (at === "first" || at === "last" || at === "previous") return `${text} (${at} wave)`;
   return `${text} (${typeof at === "number" ? `W${at}` : typeof at === "string" ? at : at.var})`;
 }
 

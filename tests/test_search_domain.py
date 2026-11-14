@@ -20,8 +20,12 @@ class MatchClassTests(unittest.TestCase):
         self.assertEqual(match_class('income', 'Income'), MatchClass.EXACT)
         self.assertEqual(match_class('inc', 'Income from 13th cheque'), MatchClass.PREFIX)
         self.assertEqual(match_class('inc', 'Low income households'), MatchClass.WORDS)
-        self.assertEqual(match_class('com', 'Low income households'), MatchClass.SUBSTRING)
         self.assertIsNone(match_class('wage', 'Low income households'))
+
+    def test_a_query_matches_only_at_the_start_of_a_word(self) -> None:
+        self.assertEqual(match_class('inc', 'Household income'), MatchClass.WORDS)
+        self.assertIsNone(match_class('inc', 'Born since the previous wave'))
+        self.assertIsNone(match_class('com', 'Low income households'))
 
     def test_query_words_match_word_prefixes_in_any_order(self) -> None:
         self.assertEqual(match_class('house inc', 'Monthly household income'), MatchClass.WORDS)
@@ -49,7 +53,7 @@ class MatchClassTests(unittest.TestCase):
 
     def test_may_match_rejects_only_what_cannot_match(self) -> None:
         prepared = haystack(('household_income', 'Monthly household income'))
-        for query in ('inc', 'month inc', 'household_income', 'old'):
+        for query in ('inc', 'month inc', 'household_income', 'house'):
             self.assertTrue(may_match(query, prepared), query)
             self.assertIsNotNone(best_class(query, ('household_income', 'Monthly household income')), query)
         self.assertFalse(may_match('wage', prepared))
@@ -59,8 +63,8 @@ class MatchClassTests(unittest.TestCase):
 class SortTests(unittest.TestCase):
     def test_class_then_four_wave_tie_break_then_length_then_text(self) -> None:
         candidates = [
-            ('Born since the previous wave', MatchClass.SUBSTRING, 1),
-            ('Died since the previous wave', MatchClass.SUBSTRING, 0),
+            ('Born since the previous wave', MatchClass.WORDS, 1),
+            ('Died since the previous wave', MatchClass.WORDS, 0),
             ('Monthly household income', MatchClass.WORDS, 0),
             ('Household income per resident', MatchClass.PREFIX, 0),
             ('Bb', MatchClass.WORDS, 0),

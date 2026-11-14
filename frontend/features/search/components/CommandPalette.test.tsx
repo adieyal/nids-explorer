@@ -145,7 +145,7 @@ describe("CommandPalette", () => {
     expect(calls.at(-1)!.url.search).toBe("?q=inc&limit=5");
     expect(headings()).toEqual(["Pages", "Cohorts", "Views", "Concepts", "Variables"]);
     expect(names()).toContain("Income top decile, wave 1snapshot · W1");
-    expect(names()).toContain("Show more concepts");
+    expect(names()).not.toContain("Show more concepts");
     expect(names()).toContain("Show more variables");
     expect(names()).not.toContain("Show more cohorts");
     expect(names().find((name) => name?.startsWith("bonu"))).toContain("Income from other bonuses from main job");
@@ -296,17 +296,17 @@ describe("CommandPalette", () => {
   it("narrows to one kind with Show more, asking for 50, and Backspace on an empty input widens it", async () => {
     await render();
     await search("inc");
-    while (names()[activeIndex()] !== "Show more concepts") await press("ArrowDown");
+    while (names()[activeIndex()] !== "Show more variables") await press("ArrowDown");
     await press("Enter");
     await wait(SEARCH_DELAY_MS);
-    expect(calls.at(-1)!.url.search).toBe("?q=inc&kinds=concept&limit=50");
-    expect(input().getAttribute("aria-label")).toBe("Search concepts");
-    expect(host.querySelector("dialog")!.textContent).toContain("Concepts");
-    expect(headings()).toEqual(["Concepts"]);
+    expect(calls.at(-1)!.url.search).toBe("?q=inc&kinds=variable&limit=50");
+    expect(input().getAttribute("aria-label")).toBe("Search variables");
+    expect(host.querySelector("dialog")!.textContent).toContain("Variables");
+    expect(headings()).toEqual(["Variables"]);
     expect(names().every((name) => !name?.startsWith("Show more"))).toBe(true);
 
     await press("Backspace"); // text left: only edits it
-    expect(headings()).toEqual(["Concepts"]);
+    expect(headings()).toEqual(["Variables"]);
     type("");
     await wait(SEARCH_DELAY_MS);
     await press("Backspace");

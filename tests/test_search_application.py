@@ -148,7 +148,7 @@ class SearchTests(unittest.TestCase):
         self.assertEqual((self.variables.reads, self.concepts.reads, self.ids.calls), (0, 0, []))
 
     def test_one_character_matches_cohorts_and_views_only(self) -> None:
-        self.assertEqual(self.kinds('g'), [SearchKind.COHORT])  # not the gender concept or column
+        self.assertEqual(self.kinds('y'), [SearchKind.COHORT])  # 'Young women'; not a concept or column
         self.assertEqual(self.kinds('i'), [SearchKind.COHORT, SearchKind.VIEW])
 
     def test_text_groups_are_ranked_and_restricted_to_kinds(self) -> None:
@@ -165,7 +165,7 @@ class SearchTests(unittest.TestCase):
         )
         self.assertEqual(
             [item.key for item in groups[SearchKind.CONCEPT].items if isinstance(item, ConceptItem)],
-            ['household_income', 'event_death', 'event_birth'],  # words; then substrings, four waves first
+            ['household_income'],  # 'inc' is not at the start of a word in 'since'
         )
         self.assertEqual(
             [item.column for item in groups[SearchKind.VARIABLE].items if isinstance(item, VariableItem)],

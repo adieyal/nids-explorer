@@ -17,7 +17,6 @@ class MatchClass(IntEnum):
     EXACT = 0  # normalised text equals the query
     PREFIX = 1  # text starts with the query
     WORDS = 2  # every query word is a prefix of some word of the text, in any order
-    SUBSTRING = 3  # the query occurs in the text
 
 
 @lru_cache(maxsize=_CACHE_SIZE)
@@ -44,11 +43,9 @@ def match_class(query: str, text: str) -> MatchClass | None:
         return MatchClass.PREFIX
     query_words = words(query)
     if not all(part in found for part in query_words):
-        return None  # each later class needs every query word somewhere in the text: a cheap reject for most texts
+        return None  # the words class needs every query word somewhere in the text: a cheap reject for most texts
     if query_words and all(any(word.startswith(part) for word in words(text)) for part in query_words):
         return MatchClass.WORDS
-    if wanted in found:
-        return MatchClass.SUBSTRING
     return None
 
 

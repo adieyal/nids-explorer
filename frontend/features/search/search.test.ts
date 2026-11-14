@@ -8,7 +8,7 @@ describe("the /search payloads", () => {
   it("parse with the Zod schema", () => {
     const words = searchSchema.parse(text);
     expect(words.groups.map((group) => group.kind)).toEqual(["cohort", "view", "concept", "variable"]);
-    expect(words.groups.find((group) => group.kind === "concept")?.more).toBe(true);
+    expect(words.groups.find((group) => group.kind === "variable")?.more).toBe(true);
     const digits = searchSchema.parse(ids);
     expect(digits.groups.map((group) => group.kind)).toEqual(["person", "household"]);
     expect(digits.groups[0].items).toHaveLength(5);
