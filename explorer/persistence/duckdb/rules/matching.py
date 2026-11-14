@@ -9,7 +9,7 @@ which ADR 0004 requires, and only rows whose predicate `IS TRUE` are selected (d
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Mapping
 from dataclasses import dataclass
 import re
 import threading
@@ -30,17 +30,25 @@ from explorer.modules.language import (
     Moved,
     Number,
     Observed,
-    ObservedWave,
     Overlap,
     Predicate,
     Reading,
     Relative,
     Value,
+    WaveRef,
     conditions,
 )
 from explorer.modules.rules import RuleTimeout
 from explorer.persistence.duckdb.concepts.values import Parameter, relation
-from explorer.persistence.duckdb.expressions import LeafKey, condition
+from explorer.persistence.duckdb.expressions import (
+    HouseholdPair,
+    LeafKey,
+    condition,
+    household_tables,
+    household_wave,
+    leaf_key,
+    relative_reading,
+)
 
 
 @dataclass(frozen=True)
@@ -65,12 +73,22 @@ def selection(
     if predicate is None or isinstance(predicate, bool):
         where = 'FALSE' if predicate is False else 'TRUE'
     else:
-        for index, (concept, which) in enumerate(sorted(_observed(predicate))):
+        observed, relatives, pairs = _found(predicate, view_wave)
+        for index, (concept, which) in enumerate(sorted(observed)):
             name = f'o{index}'
             order = WAVES if which is Observed.FIRST else tuple(reversed(WAVES))
             tables.append(f'{name} AS ({_observed_reading([leaves[(concept, wave)] for wave in order])})')
             leaves[(concept, which)] = name
             joined.append(name)
+        for index, (concept, wave, relative) in enumerate(sorted(relatives)):
+            name = f'k{index}'
+            tables.append(f'{name} AS ({_reading(plans[(concept, wave)], name, parameters, relative)})')
+            leaves[(concept, wave, relative)] = name
+            joined.append(name)
+        household, names = household_tables(pairs, 'pid', parameters)
+        tables.extend(household)
+        leaves.update(names)
+        joined.extend(names.values())
         categories = frozenset(concept for (concept, _), plan in plans.items() if plan.kind is Kind.CATEGORY)
         where = condition(predicate, view_wave, leaves, categories, parameters)
     joins = ''.join(f' JOIN {name} USING (pid)' for name in joined)
@@ -112,8 +130,11 @@ class DuckDbPeopleMatcher:
         return explained(selection(predicate, view_wave, plans))
 
 
-def _reading(plan: ValuePlan, name: str, parameters: dict[str, Parameter]) -> str:
-    """One row per person in the population: `pid, reason, state, value`, with `value` NULL when missing."""
+def _reading(plan: ValuePlan, name: str, parameters: dict[str, Parameter], relative: Relative | None = None) -> str:
+    """One row per person in the population: `pid, reason, state, value`, with `value` NULL when missing; with a
+    `relative`, the person's mother's, father's or partner's reading (§2.3)."""
+    if relative is not None:
+        return relative_reading(plan, 'population', 'pid', f'{name}_', relative, parameters)
     if not plan.collected:
         parameters[f'{name}_absent'] = MissingReason.NOT_COLLECTED.value
         return f'SELECT pid, ${name}_absent AS reason, NULL AS state, NULL::DOUBLE AS value FROM population'
@@ -144,43 +165,58 @@ def _observed_reading(leaves: list[str]) -> str:
     return f'SELECT pid, {", ".join(columns)} FROM population{joins}'
 
 
-def _observed(predicate: Predicate) -> set[tuple[str, Observed]]:
-    found: set[tuple[str, Observed]] = set()
+type Found = tuple[set[tuple[str, Observed]], set[tuple[str, int, Relative]], set[HouseholdPair]]
+"""What a ground predicate reads beyond the plans' own readings: first or last observed readings, relatives'
+readings, and the household pairs of `moved` and `resident_overlap`."""
+
+
+def _found(predicate: Predicate, view_wave: int) -> Found:
+    found: Found = (set(), set(), set())
     for item in conditions(predicate):
         match item:
-            case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
-                raise NotImplementedError('relative conditions are phase 6 (P6-6)')
-            case InStates(concept, _, at) | InRange(concept, _, _, _, at) | IsMissing(concept, _, at):
-                if isinstance(at, ObservedWave):
-                    found.add((concept, at.which))
+            case (
+                InStates(concept, _, at, of=relative)
+                | InRange(concept, _, _, _, at, of=relative)
+                | IsMissing(concept, _, at, of=relative)
+            ):
+                _read(concept, at, relative, view_wave, found)
             case Compare(left, _, right):
-                found.update(_observed_values(left))
-                found.update(_observed_values(right))
-            case Moved():
-                raise NotImplementedError('moved is phase 6 (P6-6)')
+                _found_values(left, view_wave, found)
+                _found_values(right, view_wave, found)
+            case Moved(first, second):
+                found[2].add(HouseholdPair(household_wave(first, view_wave), household_wave(second, view_wave)))
             case _:
                 assert_never(item)
     return found
 
 
-def _observed_values(value: Value) -> Iterator[tuple[str, Observed]]:
+def _found_values(value: Value, view_wave: int, found: Found) -> None:
     match value:
-        case Reading(of=Relative()):
-            raise NotImplementedError('relative readings are phase 6 (P6-6)')
-        case Reading(concept, ObservedWave(which)):
-            yield concept, which
-        case Reading() | Number() | Members():
+        case Reading(concept, at, of=relative):
+            _read(concept, at, relative, view_wave, found)
+        case Number() | Members():
             return
-        case Overlap():
-            raise NotImplementedError('resident_overlap is phase 6 (P6-6)')
+        case Overlap(first, second):
+            found[2].add(HouseholdPair(household_wave(first.at, view_wave), household_wave(second.at, view_wave)))
         case Arithmetic(_, left, right):
-            yield from _observed_values(left)
-            yield from _observed_values(right)
+            _found_values(left, view_wave, found)
+            _found_values(right, view_wave, found)
         case Call(_, arguments):
             for argument in arguments:
-                yield from _observed_values(argument)
+                _found_values(argument, view_wave, found)
         case _:
             assert_never(value)
+
+
+def _read(concept: str, at: WaveRef, relative: Relative | None, view_wave: int, found: Found) -> None:
+    key = leaf_key(concept, at, view_wave, relative)
+    match key:
+        case (str(), Observed() as which):
+            found[0].add((concept, which))
+        case (str(), int(), Relative() as whose):
+            found[1].add((concept, key[1], whose))
+        case _:
+            return
 
 
 def _literal(value: Parameter) -> str:
