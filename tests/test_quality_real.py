@@ -7,6 +7,7 @@ import duckdb
 
 from explorer.composition import build_concepts, build_quality, connect
 from explorer.modules.quality import PersonFlag, QualityFacade
+from tests.user_concepts import temp_store_path
 
 RANK = (
     'CASE WHEN v = 25 THEN 0 WHEN v BETWEEN 0 AND 12 THEN v + 1 WHEN v IN (18, 19) THEN 14 WHEN v IN (20, 21) THEN 15 '
@@ -48,7 +49,7 @@ class RealQualityTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.connection = connect()
-        cls.quality = build_quality(build_concepts(cls.connection))
+        cls.quality = build_quality(build_concepts(cls.connection, temp_store_path()))
 
     @classmethod
     def tearDownClass(cls) -> None:

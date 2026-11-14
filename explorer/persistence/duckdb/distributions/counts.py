@@ -6,7 +6,7 @@ from collections.abc import Mapping
 
 import duckdb
 
-from explorer.modules.concepts import Entity, Kind, MissingReason, ValuePlan
+from explorer.modules.concepts import DERIVED_GROUP, Entity, Kind, MissingReason, ValuePlan
 from explorer.modules.distributions import Counts, GroupCounts, Outcome, Reading
 from explorer.persistence.duckdb.concepts.values import Parameter, concept_value, relation
 
@@ -16,6 +16,10 @@ class DuckDbValueCounts:
         self._connection = connection
 
     def counts(self, plan: ValuePlan, persons: frozenset[int] | None, current: int | None) -> Counts:
+        if plan.derivation is not None and plan.kind is Kind.CATEGORY:
+            # The counts are by source code, and a derived category has states and no codes (docs/design/phase5.md
+            # does not say how its sample position reads).
+            raise NotImplementedError(f'the sample position of {plan.concept}, a derived category, is not supported')
         population = relation(plan, persons)
         with self._connection.cursor() as cursor:
             rows = cursor.execute(
@@ -34,7 +38,7 @@ class DuckDbValueCounts:
         values: dict[str, dict[float, int]] = {}
         unusable: dict[str, int] = {}
         for source, usable, value, count, _ in rows:
-            group = plan.sources[int(source)].group
+            group = plan.sources[int(source)].group if source is not None else DERIVED_GROUP
             values.setdefault(group, {})
             unusable.setdefault(group, 0)
             if usable:
@@ -80,7 +84,7 @@ class DuckDbValueCounts:
             if unit is Entity.HOUSEHOLD and plan.entity is Entity.PERSON:
                 raise ValueError(f'{plan.concept} is a person concept, which households cannot be counted by')
             reading = 'state' if plan.kind is Kind.CATEGORY else 'value'
-            if not plan.sources:
+            if not plan.collected:
                 parameters[f'absent{index}'] = MissingReason.NOT_COLLECTED.value
                 columns.append(f'$absent{index}, NULL')
                 continue

@@ -41,6 +41,7 @@ from explorer.modules.rules import (
     WaveRef,
 )
 from explorer.persistence.duckdb.rules.matching import DuckDbPeopleMatcher
+from tests.user_concepts import temp_store_path
 
 SEED = 20261113
 COMPOUND_SEED = 20261114
@@ -123,7 +124,7 @@ class PredicateCompilerContractTests(unittest.TestCase):
     def setUpClass(cls) -> None:
         cls.survey = connect()
         cls.addClassCleanup(cls.survey.close)
-        cls.concepts = build_concepts(cls.survey)
+        cls.concepts = build_concepts(cls.survey, temp_store_path())
         cls.rules = build_rules(cls.survey, cls.concepts)
         cls.specs = {}
         for key in CONCEPTS:

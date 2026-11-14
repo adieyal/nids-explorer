@@ -15,6 +15,7 @@ import unittest
 
 from explorer.app import create_app
 from explorer.composition import build_concepts, build_distributions, build_domains, connect
+from tests.user_concepts import temp_store_path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'scripts'))
 
@@ -47,7 +48,7 @@ class GoldenDomainCardTests(unittest.TestCase):
         cls.app = create_app(store_path)
         cls.client = cls.app.test_client()
         cls.connection = connect()
-        concepts = build_concepts(cls.connection)
+        concepts = build_concepts(cls.connection, temp_store_path())
         cls.domains = build_domains(concepts, build_distributions(cls.connection, concepts), store_path)
 
     @classmethod

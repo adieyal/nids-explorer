@@ -18,6 +18,7 @@ from explorer.modules.concepts import (
 from explorer.persistence.duckdb.concepts.values import DuckDbConceptValues
 from explorer.persistence.duckdb.concepts.variable_catalogue import DuckDbVariableCatalogue
 from explorer.persistence.files.concepts import parse_concepts
+from tests.user_concepts import temp_store_path
 
 
 class VariableCatalogueTests(unittest.TestCase):
@@ -67,7 +68,7 @@ class ConceptValuesTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.connection = connect()
-        cls.concepts = build_concepts(cls.connection)
+        cls.concepts = build_concepts(cls.connection, temp_store_path())
         cls.values = DuckDbConceptValues(cls.connection)
 
     @classmethod

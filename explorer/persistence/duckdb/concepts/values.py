@@ -35,10 +35,16 @@ class Relation:
 
 
 def relation(plan: ValuePlan, persons: frozenset[int] | None, prefix: str = '') -> Relation:
-    """The concept relation for a plan with at least one source; `persons` as in `ConceptValues.values`.
+    """The concept relation for a collected plan; `persons` as in `ConceptValues.values`.
 
     Parameter names start with `prefix`, so relations for several plans can be combined in one statement.
     """
+    if plan.derivation is not None:
+        from explorer.persistence.duckdb.concepts.derived import (
+            relation as derived_relation,  # derived reads this module
+        )
+
+        return derived_relation(plan, persons, prefix)
     if not plan.sources:
         raise ValueError(f'{plan.concept} is not collected in wave {plan.wave}')
     key = 'pid' if plan.entity is Entity.PERSON else 'hhid'
@@ -82,7 +88,7 @@ class DuckDbConceptValues:
         self._connection = connection
 
     def values(self, plan: ValuePlan, persons: frozenset[int] | None) -> tuple[ConceptValue, ...]:
-        if not plan.sources:
+        if not plan.collected:
             return ()
         compiled = relation(plan, persons)
         with self._connection.cursor() as cursor:
@@ -94,9 +100,10 @@ class DuckDbConceptValues:
 
 
 def concept_value(plan: ValuePlan, row: Sequence[object]) -> ConceptValue:
-    """A ConceptValue from `(id, value, state, missing_reason, source)` selected from a plan's relation."""
+    """A ConceptValue from `(id, value, state, missing_reason, source)` selected from a plan's relation; a derived
+    concept's `source` is NULL."""
     identifier, value, state, reason, source = row
-    if not isinstance(identifier, int) or not isinstance(source, int):
+    if not isinstance(identifier, int) or isinstance(source, int) == (plan.derivation is not None):
         raise TypeError(f'unexpected relation row {row!r}')
     return ConceptValue(
         id=identifier,
@@ -104,7 +111,7 @@ def concept_value(plan: ValuePlan, row: Sequence[object]) -> ConceptValue:
         value=float(value) if isinstance(value, (int, float)) else None,
         state=str(state) if state is not None else None,
         missing_reason=MissingReason(str(reason)) if reason is not None else None,
-        source=plan.sources[source],
+        source=plan.sources[source] if isinstance(source, int) else None,
     )
 
 

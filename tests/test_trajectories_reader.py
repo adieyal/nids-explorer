@@ -28,6 +28,7 @@ from explorer.modules.trajectories import (
 )
 from explorer.persistence.duckdb.concepts.values import DuckDbConceptValues
 from explorer.persistence.duckdb.trajectories.reader import DuckDbTrajectoryReader
+from tests.user_concepts import temp_store_path
 
 INCOME_EDGES = (0.0, 2000.0, 5000.0, 10000.0, 20000.0)
 EMPLOYMENT = {
@@ -299,7 +300,7 @@ class ReaderTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.connection = connect()
-        cls.concepts = build_concepts(cls.connection)
+        cls.concepts = build_concepts(cls.connection, temp_store_path())
         cls.reader = DuckDbTrajectoryReader(cls.connection)
 
     @classmethod

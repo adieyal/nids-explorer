@@ -44,20 +44,25 @@ class ValuePlan:
         return bool(self.sources) or self.derivation is not None
 
 
+DERIVED_GROUP = 'derived'
+"""The comparison group of derived concept values, which no survey source holds."""
+
+
 @dataclass(frozen=True)
 class ConceptValue:
-    """One row of the concept relation: a person's or household's value of a concept in a wave."""
+    """One row of the concept relation: a person's or household's value of a concept in a wave. `source` is None for a
+    derived concept, whose values no survey source holds."""
 
     id: int
     wave: int
     value: float | None
     state: str | None
     missing_reason: MissingReason | None
-    source: Source
+    source: Source | None
 
     @property
     def group(self) -> str:
-        return self.source.group
+        return DERIVED_GROUP if self.source is None else self.source.group
 
 
 def value_plan(concept: Concept, wave: int) -> ValuePlan:

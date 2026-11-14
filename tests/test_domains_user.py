@@ -13,6 +13,7 @@ from explorer.composition import build_cohorts, build_concepts, build_distributi
 from explorer.modules.cohorts import CohortKind, Definition
 from explorer.modules.domains import Domain, DomainConflict, DomainNotFound, InvalidDomain, UserDomain
 from explorer.persistence.sqlite.domains import SqliteDomainStore
+from tests.user_concepts import temp_store_path
 
 JSON = {'Accept': 'application/json'}
 
@@ -51,7 +52,7 @@ class StoreTests(unittest.TestCase):
     def test_shares_the_file_with_cohorts(self) -> None:
         survey = connect()
         self.addCleanup(survey.close)
-        cohorts = build_cohorts(build_rules(survey, build_concepts(survey)), self.path)
+        cohorts = build_cohorts(build_rules(survey, build_concepts(survey, temp_store_path())), self.path)
         cohorts.create('Cohort', CohortKind.DYNAMIC, Definition(1, None))
         self.store.add('Money', (), None)
         with sqlite3.connect(self.path) as connection:
@@ -65,7 +66,7 @@ class OperationTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.connection = connect()
-        cls.concepts = build_concepts(cls.connection)
+        cls.concepts = build_concepts(cls.connection, temp_store_path())
         cls.distributions = build_distributions(cls.connection, cls.concepts)
 
     @classmethod

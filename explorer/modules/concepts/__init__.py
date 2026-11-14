@@ -33,12 +33,13 @@ from .domain.model import (
     State,
     SurveyModule,
 )
-from .domain.plan import ConceptValue, DerivedPlan, ValuePlan
+from .domain.plan import DERIVED_GROUP, ConceptValue, DerivedPlan, ValuePlan
 from .domain.validation import Issue, Severity
 from .domain.weights import Tally, WeightKind, WeightPlan
 from .facade import ConceptsFacade
 
 __all__ = [
+    'DERIVED_GROUP',
     'Binding',
     'Concept',
     'ConceptConflict',

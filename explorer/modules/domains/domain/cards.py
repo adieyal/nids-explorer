@@ -92,7 +92,8 @@ def concept_card(
     else:
         shown = raw if raw is not None and usable and concept.kind is not Kind.CATEGORY else display(raw, labels)
         explanation = '' if usable else UNUSABLE
-    population = f'Wave {wave} · {POPULATIONS[position.source.module]} with usable values'
+    who = 'people' if position.source is None else POPULATIONS[position.source.module]
+    population = f'Wave {wave} · {who} with usable values'
     if cohort_name:
         population = f'Saved cohort “{cohort_name}” · ' + population
     bars = tuple(

@@ -1,8 +1,20 @@
-"""An in-memory `UserConceptStore` for tests (the sqlite adapter is docs/design/phase5.md §10 P5-5b)."""
+"""Helpers for tests of user concepts: an in-memory `UserConceptStore` and a temporary sqlite store path."""
 
 from __future__ import annotations
 
+import atexit
+from pathlib import Path
+import tempfile
+
 from explorer.modules.concepts import ConceptConflict, NewConcept, StoredConcept
+
+
+def temp_store_path() -> Path:
+    """A path in a new temporary directory for a sqlite user store, removed when the process exits. Tests never open
+    the real `data/cohorts.sqlite`."""
+    directory = tempfile.TemporaryDirectory()
+    atexit.register(directory.cleanup)
+    return Path(directory.name) / 'store.sqlite'
 
 
 class MemoryUserConceptStore:

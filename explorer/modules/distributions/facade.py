@@ -27,7 +27,7 @@ class DistributionsFacade:
         return cls(counts, concepts)
 
     def position(self, plan: ValuePlan, *, current: int | None, persons: frozenset[int] | None) -> SamplePosition:
-        """Where record `current` sits among `persons` (everyone if None); `plan` must have a source."""
+        """Where record `current` sits among `persons` (everyone if None); `plan` must be collected."""
         return sample_position(self._counts, plan, current, persons)
 
     def coverage(self, key: str) -> tuple[WaveCoverage, ...]:

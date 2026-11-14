@@ -10,8 +10,9 @@ from explorer.modules.concepts import Concept, ConceptNotFound, ConceptsFacade
 from explorer.modules.rules import Issue
 from explorer.modules.views import InvalidView, ViewConflict, ViewNotFound, ViewPage, ViewsFacade
 from explorer.persistence.sqlite.views import SqliteViewStore
+from tests.user_concepts import temp_store_path
 
-CONCEPTS = build_concepts(connect())
+CONCEPTS = build_concepts(connect(), temp_store_path())
 
 
 class Concepts:

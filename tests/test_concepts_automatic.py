@@ -23,7 +23,7 @@ from explorer.modules.concepts import (
     SurveyModule,
     ValuePlan,
 )
-from tests.user_concepts import MemoryUserConceptStore
+from tests.user_concepts import MemoryUserConceptStore, temp_store_path
 
 MARITAL = {-9: "Don't Know", -8: 'Refused', -5: 'Not Applicable', -3: 'Missing', 1: 'Married', 4: 'Divorced'}
 JSON = {'Accept': 'application/json'}
@@ -220,7 +220,7 @@ class RealDictionaryTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls) -> None:
         cls.connection = connect()
-        cls.concepts = build_concepts(cls.connection)
+        cls.concepts = build_concepts(cls.connection, temp_store_path())
 
     @classmethod
     def tearDownClass(cls) -> None:

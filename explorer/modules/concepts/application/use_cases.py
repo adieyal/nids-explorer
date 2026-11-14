@@ -117,7 +117,7 @@ def get_values(
     persons: frozenset[int] | None,
 ) -> tuple[ConceptValue, ...]:
     plan = get_plan(concepts, store, raw, key, wave)
-    return values.values(plan, persons) if plan.sources else ()
+    return values.values(plan, persons) if plan.collected else ()
 
 
 def search_concepts(
