@@ -396,7 +396,7 @@ Codes 1 → `yes`, 2 → `no`; missing `[-9, -8, -5, -3]`, plus `-2` in wave 2. 
 
 Wave 4 asks the 2014 interviews `a_ed14cur` and the 2015 interviews `a_ed15cur`; no adult row has both (measured: 3,113 and 7,601 non-NULL values; 16,105 rows have neither, because the question is asked of a subset). Phase 1's rule, "first source with a record wins", would take `a_ed14cur` for every adult and lose the 2015 answers.
 
-**`skip_null`** (a source field, default false): when this source's column is NULL, the record counts as absent and the next source is tried. The validator allows it only when the next source in the binding reads **the same module**, so it can express a question split across columns and nothing else; it never fills a missing answer from another questionnaire. `Source` gains `skip_null: bool = False`; the adapter adds `AND <column> IS NOT NULL` to that source's selection.
+**`skip_null`** (a source field, default false): when this source's column is NULL, the record counts as absent and the next source is tried. The validator allows it only when the next source in the binding reads **the same module**, so it can express a question split across columns and nothing else; it never fills a missing answer from another questionnaire. `Source` gains `skip_null: bool = False`; the adapter adds `AND <column> IS NOT NULL` to that source's selection. **Approved by the user on 2026-11-14** under these limits: same module only, and never used to fill a missing answer.
 
 ---
 
