@@ -26,6 +26,7 @@ from explorer.modules.cohorts import (
     StoredVersion,
     VersionRef,
 )
+from explorer.modules.language import from_document, to_document
 from explorer.modules.rules import (
     And,
     InRange,
@@ -38,7 +39,6 @@ from explorer.modules.rules import (
     ValidationReport,
     ViewWave,
 )
-from explorer.modules.rules.domain.documents import from_document, to_document
 
 GIRLS = InStates('gender', ('female',), ViewWave())
 TEENS = InRange('age', 13, 19, True, ViewWave())
@@ -53,6 +53,7 @@ class FakeRules:
         self.selected = dict(selected)
         self.unknown = {'retired_concept'}
         self.calls = 0
+        self.concepts_revision = 0
 
     def validate(self, predicate: Predicate) -> ValidationReport:
         errors = tuple(
@@ -64,6 +65,9 @@ class FakeRules:
     def matching_people(self, predicate: Predicate | None, view_wave: int) -> tuple[int, ...]:
         self.calls += 1
         return self.selected.get((predicate, view_wave), ())
+
+    def revision(self) -> int:
+        return self.concepts_revision
 
     def to_document(self, predicate: Predicate) -> str:
         return to_document(predicate)
@@ -438,6 +442,16 @@ class ResolveTests(CohortsTestCase):
         self.cohorts.delete(self.cohorts.create('Other', CohortKind.DYNAMIC, Definition(2, None)).ref.id)
         self.cohorts.resolve(cohort)
         self.assertEqual(self.rules.calls, calls + 2)
+
+    def test_a_concept_revision_change_expires_cached_members(self) -> None:
+        cohort = self.cohorts.create('Girls', CohortKind.DYNAMIC, Definition(2, GIRLS)).ref.id
+        self.cohorts.resolve(cohort)
+        calls = self.rules.calls
+        self.cohorts.resolve(cohort)
+        self.assertEqual(self.rules.calls, calls)
+        self.rules.concepts_revision = 1
+        self.cohorts.resolve(cohort)
+        self.assertEqual(self.rules.calls, calls + 1)
 
     def test_delete(self) -> None:
         cohort = self.cohorts.create('Girls', CohortKind.SNAPSHOT, Definition(2, GIRLS)).ref.id

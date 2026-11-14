@@ -62,12 +62,13 @@ A module is created with its first real operation, never as empty scaffolding. N
 
 | Module | Owns | Writes | Created |
 |---|---|---|---|
-| `concepts` | Concept definitions, harmonisation, validation, value plans, automatic concepts; later user concepts | Curated file (read at startup); user concepts in sqlite from phase 2 | Phase 1 |
+| `language` | The syntax tree of rules and derived concept definitions (predicates, wave references, values, definitions); the rule parser, both text styles (compact `f=` and readable) and the JSON documents; grounding, static checks against concept terms, definition inference and the reference evaluator (ADR 0012). Pure: imports only the standard library | — | Phase 5 |
+| `concepts` | Concept definitions, harmonisation, validation, value plans, automatic concepts; derived and user concepts (ADR 0014) | Curated file (read at startup); user concepts in sqlite | Phase 1 |
 | `domains` | Domain definitions as lists of concept keys: built-in and user domains | User domains in sqlite from phase 2 | Phase 1 |
 | `distributions` | Distribution and sample position of a concept over a population; overview charts and crosstabs from phase 2 | — | Phase 1 |
 | `survey` | Variable dictionary, codebooks, coverage, source-field inspection, ID lookup | — | When `/variables`, lookup or source inspection is next touched |
 | `people` | Person history, listing and exports over a selection | — | Phase 2 |
-| `rules` | Predicate AST, filter syntax, validation against concepts, three-valued reference evaluation, selecting people for a predicate (`matching_people`); later text syntax, temporal and relational rules | — | Phase 2 (domain created) |
+| `rules` | Selecting people for a predicate (`matching_people`, later `check` and `explain`); validation against concepts; caches. Re-exports the node types it exported before `language` existed | — | Phase 2 (domain created) |
 | `cohorts` | Dynamic and snapshot cohorts, versions, set algebra (ADR 0009) | Cohorts and their versions (sqlite) | Phase 4 |
 | `views` | Saved views: named lists of one page's view parameters (ADR 0011) | Saved views (sqlite `saved_view`) | Phase 4 |
 | `trajectories` | A cohort followed across waves; states and transitions per concept; one person's timeline over many concepts (ADR 0007); attrition classes and the retained-vs-attrited baseline comparison (ADR 0021) | — | Phase 3; attrition phase 7 |
@@ -96,6 +97,7 @@ Add `import-linter` as a dev dependency with, per module:
 - `explorer.modules.<m>` may not import `explorer.persistence`, `explorer.api`, `explorer.composition`, `flask`, `duckdb` or `sqlite3`.
 - `explorer.api` and `explorer.persistence` import module roots only, not `application`, `domain` or `facade` internals.
 - Modules import each other through root exports only.
+- `language` imports nothing outside the standard library and itself. The `rules` and `concepts` domain layers may import the `language` root: the "domain imports only the standard library and itself" rule gains that one exception, because derived concepts and rules both embed the syntax tree (docs/design/phase5.md §7). `language` has no application layer.
 
 A passing lint is not proof of compliance; reviews still read the code.
 
@@ -118,7 +120,7 @@ Tools run together through pre-commit (all hooks are local and use the locked to
 | `scripts/lint_architecture.py` | Over `explorer/modules/*`: module root holds only `__init__.py`, `facade.py`, `domain/`, `application/`; dataclasses in `domain/` and `application/dtos.py` are `frozen=True`; `facade.py` has a class with a `from_ports` classmethod; no `typing.Any`, `cast` or `# type: ignore` |
 | `eslint` (frontend) | The import boundaries above, `lib/` importing nothing from `features/`, `app/` or `components/`, and no `"use client"` in `app/**/page.tsx` or `layout.tsx` |
 | `tsc --noEmit` (frontend) | Types |
-| `vitest` (frontend, `npm test`) | Frontend unit tests; the filter codec runs `tests/fixtures/filter_syntax_cases.json`, which `tests/test_rules_syntax_shared.py` runs through the Python parser |
+| `vitest` (frontend, `npm test`) | Frontend unit tests; the filter codec runs `tests/fixtures/filter_syntax_cases.json`, which `tests/test_rules_syntax_shared.py` runs through the Python parser. `tests/fixtures/rule_language_cases.json` is run by the `tests/test_language_*.py` tests, and by the TypeScript codec from phase 5 P5-2 |
 
 Exemptions policy: every legacy exemption is listed and commented where it lives (`pyproject.toml` for ruff and mypy, `frontend/eslint.config.mjs` for routes and components). They only shrink: delete an entry when its file moves into a module or is fixed, and never add one for new code. New code gets none.
 
@@ -194,3 +196,15 @@ Record decisions whose rationale is not visible in code as ADRs under `docs/adr/
 - [0009 Dynamic and snapshot cohorts, set algebra and versions](adr/0009-dynamic-and-snapshot-cohorts.md)
 - [0010 The active cohort and comparison live in the URL, not a cookie](adr/0010-cohort-scope-in-the-url.md)
 - [0011 Saved views are stored page parameters, owned by a `views` module](adr/0011-saved-views-as-page-parameters.md)
+- [0012 The rule language: one custom grammar, with `f=` as its compact style](adr/0012-rule-language-one-grammar.md)
+- [0013 Temporal rules: Kleene quantifiers over waves, compiled by grounding](adr/0013-temporal-rules-semantics-and-compilation.md)
+- [0014 Derived concepts: formulas, flags, recodes and bins, served as concepts](adr/0014-derived-concepts.md)
+- [0015 No raw SQL escape hatch](adr/0015-no-raw-sql-escape-hatch.md)
+- [0016 Relational rules: relative readings, `moved`, resident overlap, and no `define`](adr/0016-relational-rules.md)
+- [0017 "Moved" means the household does not continue (mutual best resident overlap)](adr/0017-moved-means-household-does-not-continue.md)
+- [0018 Life events and co-residence are curated concepts](adr/0018-life-events-and-coresidence-as-concepts.md)
+- [0019 A `kinship` module, the household continuity network, and household cohorts deferred again](adr/0019-kinship-module-household-network-household-cohorts-deferred.md)
+- [0020 Survey weights: which weight applies to which view](adr/0020-survey-weights.md)
+- [0021 Attrition classes and the retained-versus-attrited comparison](adr/0021-attrition-classes.md)
+- [0022 Data-quality flags: rules over reported concepts, with an interim evaluator](adr/0022-data-quality-flags.md)
+- [0023 Command palette: one search endpoint with sectioned, class-ranked results](adr/0023-command-palette-search.md)

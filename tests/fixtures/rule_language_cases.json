@@ -1,0 +1,4097 @@
+{
+ "description": "Rule language cases shared by explorer/modules/language (tests/test_language_syntax_shared.py and the other test_language_*.py) and, from phase 5 P5-2, frontend/features/language (syntax.test.ts); see docs/design/phase5.md §10.1. expressions: a rule text, its JSON document, its compact texts (one f= value per top-level conjunct) and its readable text. definitions: a definition text, its document and readable text. invalid: text the parser rejects, the span (code points, end exclusive) and the message; mode \"definition\" parses it as a definition. checks (run by Python only): validation errors and warnings with their paths, over the vocabulary. evaluation (Python only): the three-valued truth for one person, with values keyed \"concept@wave\" and {\"missing\": reason} for a missing value. completions (TypeScript only): what the editor offers at the cursor.",
+ "expressions": [
+  {
+   "text": "age in 13..19 and employment_status@2 = employed",
+   "predicate": {
+    "kind": "and",
+    "children": [
+     {
+      "kind": "range",
+      "concept": "age",
+      "minimum": 13,
+      "maximum": 19,
+      "upperInclusive": true,
+      "at": "view"
+     },
+     {
+      "kind": "in",
+      "concept": "employment_status",
+      "states": [
+       "employed"
+      ],
+      "at": 2
+     }
+    ]
+   },
+   "compact": [
+    "age:13..19",
+    "employment_status:employed@2"
+   ],
+   "readable": "age in 13..19 and employment_status@2 = employed"
+  },
+  {
+   "text": "exists waves a < b: marital_status@a in {married, living_with_partner} and marital_status@b = divorced_separated",
+   "predicate": {
+    "kind": "exists",
+    "variables": [
+     "a",
+     "b"
+    ],
+    "constraints": [
+     {
+      "left": {
+       "var": "a"
+      },
+      "order": "<",
+      "right": {
+       "var": "b"
+      }
+     }
+    ],
+    "body": {
+     "kind": "and",
+     "children": [
+      {
+       "kind": "in",
+       "concept": "marital_status",
+       "states": [
+        "married",
+        "living_with_partner"
+       ],
+       "at": {
+        "var": "a"
+       }
+      },
+      {
+       "kind": "in",
+       "concept": "marital_status",
+       "states": [
+        "divorced_separated"
+       ],
+       "at": {
+        "var": "b"
+       }
+      }
+     ]
+    }
+   },
+   "compact": [
+    "exists waves a<b:marital_status:married,living_with_partner@a;marital_status:divorced_separated@b"
+   ],
+   "readable": "exists waves a < b:\n  marital_status@a in {married, living_with_partner} and marital_status@b = divorced_separated"
+  },
+  {
+   "text": "employment_status = employed in every wave",
+   "predicate": {
+    "kind": "every",
+    "variables": [
+     "w"
+    ],
+    "constraints": [],
+    "body": {
+     "kind": "in",
+     "concept": "employment_status",
+     "states": [
+      "employed"
+     ],
+     "at": {
+      "var": "w"
+     }
+    }
+   },
+   "compact": [
+    "every wave w:employment_status:employed@w"
+   ],
+   "readable": "every wave w: employment_status@w = employed"
+  },
+  {
+   "text": "employment_status in {unemployed_strict, unemployed_discouraged} in 2 consecutive waves",
+   "predicate": {
+    "kind": "exists",
+    "variables": [
+     "w1",
+     "w2"
+    ],
+    "constraints": [
+     {
+      "left": {
+       "var": "w1"
+      },
+      "order": "->",
+      "right": {
+       "var": "w2"
+      }
+     }
+    ],
+    "body": {
+     "kind": "and",
+     "children": [
+      {
+       "kind": "in",
+       "concept": "employment_status",
+       "states": [
+        "unemployed_strict",
+        "unemployed_discouraged"
+       ],
+       "at": {
+        "var": "w1"
+       }
+      },
+      {
+       "kind": "in",
+       "concept": "employment_status",
+       "states": [
+        "unemployed_strict",
+        "unemployed_discouraged"
+       ],
+       "at": {
+        "var": "w2"
+       }
+      }
+     ]
+    }
+   },
+   "compact": [
+    "exists waves w1->w2:employment_status:unemployed_strict,unemployed_discouraged@w1;employment_status:unemployed_strict,unemployed_discouraged@w2"
+   ],
+   "readable": "exists waves w1 -> w2:\n  employment_status@w1 in {unemployed_strict, unemployed_discouraged} and employment_status@w2 in {unemployed_strict, unemployed_discouraged}"
+  },
+  {
+   "text": "exists waves a -> b: employment_status@a != employment_status@b",
+   "predicate": {
+    "kind": "exists",
+    "variables": [
+     "a",
+     "b"
+    ],
+    "constraints": [
+     {
+      "left": {
+       "var": "a"
+      },
+      "order": "->",
+      "right": {
+       "var": "b"
+      }
+     }
+    ],
+    "body": {
+     "kind": "compare",
+     "left": {
+      "kind": "reading",
+      "concept": "employment_status",
+      "at": {
+       "var": "a"
+      }
+     },
+     "relation": "!=",
+     "right": {
+      "kind": "reading",
+      "concept": "employment_status",
+      "at": {
+       "var": "b"
+      }
+     }
+    }
+   },
+   "compact": [
+    "exists waves a->b:employment_status@a!=employment_status@b"
+   ],
+   "readable": "exists waves a -> b: employment_status@a != employment_status@b"
+  },
+  {
+   "text": "marital_status@first = never_married and marital_status@last = married",
+   "predicate": {
+    "kind": "and",
+    "children": [
+     {
+      "kind": "in",
+      "concept": "marital_status",
+      "states": [
+       "never_married"
+      ],
+      "at": "first"
+     },
+     {
+      "kind": "in",
+      "concept": "marital_status",
+      "states": [
+       "married"
+      ],
+      "at": "last"
+     }
+    ]
+   },
+   "compact": [
+    "marital_status:never_married@first",
+    "marital_status:married@last"
+   ],
+   "readable": "marital_status@first = never_married and marital_status@last = married"
+  },
+  {
+   "text": "exists waves a < b: household_income@b > household_income@a * 1.5",
+   "predicate": {
+    "kind": "exists",
+    "variables": [
+     "a",
+     "b"
+    ],
+    "constraints": [
+     {
+      "left": {
+       "var": "a"
+      },
+      "order": "<",
+      "right": {
+       "var": "b"
+      }
+     }
+    ],
+    "body": {
+     "kind": "compare",
+     "left": {
+      "kind": "reading",
+      "concept": "household_income",
+      "at": {
+       "var": "b"
+      }
+     },
+     "relation": ">",
+     "right": {
+      "kind": "arithmetic",
+      "operator": "*",
+      "left": {
+       "kind": "reading",
+       "concept": "household_income",
+       "at": {
+        "var": "a"
+       }
+      },
+      "right": {
+       "kind": "number",
+       "value": 1.5
+      }
+     }
+    }
+   },
+   "compact": [
+    "exists waves a<b:household_income@b>household_income@a*1.5"
+   ],
+   "readable": "exists waves a < b: household_income@b > household_income@a * 1.5"
+  },
+  {
+   "text": "age > 17",
+   "predicate": {
+    "kind": "not",
+    "child": {
+     "kind": "range",
+     "concept": "age",
+     "minimum": null,
+     "maximum": 17,
+     "upperInclusive": true,
+     "at": "view"
+    }
+   },
+   "compact": [
+    "!age:..17"
+   ],
+   "readable": "age > 17"
+  },
+  {
+   "text": "gender:female;age:13..19",
+   "predicate": {
+    "kind": "and",
+    "children": [
+     {
+      "kind": "in",
+      "concept": "gender",
+      "states": [
+       "female"
+      ],
+      "at": "view"
+     },
+     {
+      "kind": "range",
+      "concept": "age",
+      "minimum": 13,
+      "maximum": 19,
+      "upperInclusive": true,
+      "at": "view"
+     }
+    ]
+   },
+   "compact": [
+    "gender:female",
+    "age:13..19"
+   ],
+   "readable": "gender = female and age in 13..19"
+  },
+  {
+   "text": "age >= 18",
+   "predicate": {
+    "kind": "range",
+    "concept": "age",
+    "minimum": 18,
+    "maximum": null,
+    "upperInclusive": true,
+    "at": "view"
+   },
+   "compact": [
+    "age:18.."
+   ],
+   "readable": "age >= 18"
+  },
+  {
+   "text": "age <= 17",
+   "predicate": {
+    "kind": "range",
+    "concept": "age",
+    "minimum": null,
+    "maximum": 17,
+    "upperInclusive": true,
+    "at": "view"
+   },
+   "compact": [
+    "age:..17"
+   ],
+   "readable": "age <= 17"
+  },
+  {
+   "text": "age < 18",
+   "predicate": {
+    "kind": "range",
+    "concept": "age",
+    "minimum": null,
+    "maximum": 18,
+    "upperInclusive": false,
+    "at": "view"
+   },
+   "compact": [
+    "age:..<18"
+   ],
+   "readable": "age < 18"
+  },
+  {
+   "text": "age in 20..<30",
+   "predicate": {
+    "kind": "range",
+    "concept": "age",
+    "minimum": 20,
+    "maximum": 30,
+    "upperInclusive": false,
+    "at": "view"
+   },
+   "compact": [
+    "age:20..<30"
+   ],
+   "readable": "age in 20..<30"
+  },
+  {
+   "text": "age in 65..",
+   "predicate": {
+    "kind": "range",
+    "concept": "age",
+    "minimum": 65,
+    "maximum": null,
+    "upperInclusive": true,
+    "at": "view"
+   },
+   "compact": [
+    "age:65.."
+   ],
+   "readable": "age >= 65"
+  },
+  {
+   "text": "age in ..<15",
+   "predicate": {
+    "kind": "range",
+    "concept": "age",
+    "minimum": null,
+    "maximum": 15,
+    "upperInclusive": false,
+    "at": "view"
+   },
+   "compact": [
+    "age:..<15"
+   ],
+   "readable": "age < 15"
+  },
+  {
+   "text": "net_worth < -100",
+   "predicate": {
+    "kind": "range",
+    "concept": "net_worth",
+    "minimum": null,
+    "maximum": -100,
+    "upperInclusive": false,
+    "at": "view"
+   },
+   "compact": [
+    "net_worth:..<-100"
+   ],
+   "readable": "net_worth < -100"
+  },
+  {
+   "text": "age@2 in 13.0..19.50",
+   "predicate": {
+    "kind": "range",
+    "concept": "age",
+    "minimum": 13,
+    "maximum": 19.5,
+    "upperInclusive": true,
+    "at": 2
+   },
+   "compact": [
+    "age:13..19.5@2"
+   ],
+   "readable": "age@2 in 13..19.5"
+  },
+  {
+   "text": "household_income@view > 100",
+   "predicate": {
+    "kind": "not",
+    "child": {
+     "kind": "range",
+     "concept": "household_income",
+     "minimum": null,
+     "maximum": 100,
+     "upperInclusive": true,
+     "at": "view"
+    }
+   },
+   "compact": [
+    "!household_income:..100"
+   ],
+   "readable": "household_income > 100"
+  },
+  {
+   "text": "marital_status is missing(no_record)",
+   "predicate": {
+    "kind": "missing",
+    "concept": "marital_status",
+    "reasons": [
+     "no_record"
+    ],
+    "at": "view"
+   },
+   "compact": [
+    "marital_status:missing(no_record)"
+   ],
+   "readable": "marital_status is missing(no_record)"
+  },
+  {
+   "text": "marital_status is missing(no_record,not_collected)",
+   "predicate": {
+    "kind": "missing",
+    "concept": "marital_status",
+    "reasons": [
+     "no_record",
+     "not_collected"
+    ],
+    "at": "view"
+   },
+   "compact": [
+    "marital_status:missing(no_record,not_collected)"
+   ],
+   "readable": "marital_status is missing(no_record, not_collected)"
+  },
+  {
+   "text": "household_income@2 is not missing",
+   "predicate": {
+    "kind": "not",
+    "child": {
+     "kind": "missing",
+     "concept": "household_income",
+     "reasons": [],
+     "at": 2
+    }
+   },
+   "compact": [
+    "!household_income:missing@2"
+   ],
+   "readable": "household_income@2 is not missing"
+  },
+  {
+   "text": "employment_status != employed",
+   "predicate": {
+    "kind": "not",
+    "child": {
+     "kind": "in",
+     "concept": "employment_status",
+     "states": [
+      "employed"
+     ],
+     "at": "view"
+    }
+   },
+   "compact": [
+    "!employment_status:employed"
+   ],
+   "readable": "employment_status != employed"
+  },
+  {
+   "text": "race not in {african, coloured}",
+   "predicate": {
+    "kind": "not",
+    "child": {
+     "kind": "in",
+     "concept": "race",
+     "states": [
+      "african",
+      "coloured"
+     ],
+     "at": "view"
+    }
+   },
+   "compact": [
+    "!race:african,coloured"
+   ],
+   "readable": "race not in {african, coloured}"
+  },
+  {
+   "text": "race in {african}",
+   "predicate": {
+    "kind": "in",
+    "concept": "race",
+    "states": [
+     "african"
+    ],
+    "at": "view"
+   },
+   "compact": [
+    "race:african"
+   ],
+   "readable": "race = african"
+  },
+  {
+   "text": "household_size = 3",
+   "predicate": {
+    "kind": "in",
+    "concept": "household_size",
+    "states": [
+     "3"
+    ],
+    "at": "view"
+   },
+   "compact": [
+    "household_size:3"
+   ],
+   "readable": "household_size = 3"
+  },
+  {
+   "text": "adult.a_marstt@first in {1, -2}",
+   "predicate": {
+    "kind": "in",
+    "concept": "adult.a_marstt",
+    "states": [
+     "1",
+     "-2"
+    ],
+    "at": "first"
+   },
+   "compact": [
+    "adult.a_marstt:1,-2@first"
+   ],
+   "readable": "adult.a_marstt@first in {1, -2}"
+  },
+  {
+   "text": "not age in 13..19",
+   "predicate": {
+    "kind": "not",
+    "child": {
+     "kind": "range",
+     "concept": "age",
+     "minimum": 13,
+     "maximum": 19,
+     "upperInclusive": true,
+     "at": "view"
+    }
+   },
+   "compact": [
+    "!age:13..19"
+   ],
+   "readable": "not age in 13..19"
+  },
+  {
+   "text": "age not in 13..19",
+   "predicate": {
+    "kind": "not",
+    "child": {
+     "kind": "range",
+     "concept": "age",
+     "minimum": 13,
+     "maximum": 19,
+     "upperInclusive": true,
+     "at": "view"
+    }
+   },
+   "compact": [
+    "!age:13..19"
+   ],
+   "readable": "not age in 13..19"
+  },
+  {
+   "text": "not not gender = female",
+   "predicate": {
+    "kind": "not",
+    "child": {
+     "kind": "not",
+     "child": {
+      "kind": "in",
+      "concept": "gender",
+      "states": [
+       "female"
+      ],
+      "at": "view"
+     }
+    }
+   },
+   "compact": [
+    "!!gender:female"
+   ],
+   "readable": "not gender != female"
+  },
+  {
+   "text": "not (gender = female or age < 18)",
+   "predicate": {
+    "kind": "not",
+    "child": {
+     "kind": "or",
+     "children": [
+      {
+       "kind": "in",
+       "concept": "gender",
+       "states": [
+        "female"
+       ],
+       "at": "view"
+      },
+      {
+       "kind": "range",
+       "concept": "age",
+       "minimum": null,
+       "maximum": 18,
+       "upperInclusive": false,
+       "at": "view"
+      }
+     ]
+    }
+   },
+   "compact": [
+    "!(gender:female|age:..<18)"
+   ],
+   "readable": "not (gender = female or age < 18)"
+  },
+  {
+   "text": "gender = female and (age < 18 or age >= 65)",
+   "predicate": {
+    "kind": "and",
+    "children": [
+     {
+      "kind": "in",
+      "concept": "gender",
+      "states": [
+       "female"
+      ],
+      "at": "view"
+     },
+     {
+      "kind": "or",
+      "children": [
+       {
+        "kind": "range",
+        "concept": "age",
+        "minimum": null,
+        "maximum": 18,
+        "upperInclusive": false,
+        "at": "view"
+       },
+       {
+        "kind": "range",
+        "concept": "age",
+        "minimum": 65,
+        "maximum": null,
+        "upperInclusive": true,
+        "at": "view"
+       }
+      ]
+     }
+    ]
+   },
+   "compact": [
+    "gender:female",
+    "age:..<18|age:65.."
+   ],
+   "readable": "gender = female and (age < 18 or age >= 65)"
+  },
+  {
+   "text": "gender = female and age < 18 or age >= 65",
+   "predicate": {
+    "kind": "or",
+    "children": [
+     {
+      "kind": "and",
+      "children": [
+       {
+        "kind": "in",
+        "concept": "gender",
+        "states": [
+         "female"
+        ],
+        "at": "view"
+       },
+       {
+        "kind": "range",
+        "concept": "age",
+        "minimum": null,
+        "maximum": 18,
+        "upperInclusive": false,
+        "at": "view"
+       }
+      ]
+     },
+     {
+      "kind": "range",
+      "concept": "age",
+      "minimum": 65,
+      "maximum": null,
+      "upperInclusive": true,
+      "at": "view"
+     }
+    ]
+   },
+   "compact": [
+    "(gender:female;age:..<18)|age:65.."
+   ],
+   "readable": "(gender = female and age < 18) or age >= 65"
+  },
+  {
+   "text": "(gender = female and age < 18) and (race = african)",
+   "predicate": {
+    "kind": "and",
+    "children": [
+     {
+      "kind": "in",
+      "concept": "gender",
+      "states": [
+       "female"
+      ],
+      "at": "view"
+     },
+     {
+      "kind": "range",
+      "concept": "age",
+      "minimum": null,
+      "maximum": 18,
+      "upperInclusive": false,
+      "at": "view"
+     },
+     {
+      "kind": "in",
+      "concept": "race",
+      "states": [
+       "african"
+      ],
+      "at": "view"
+     }
+    ]
+   },
+   "compact": [
+    "gender:female",
+    "age:..<18",
+    "race:african"
+   ],
+   "readable": "gender = female and age < 18 and race = african"
+  },
+  {
+   "text": "!gender:female and age >= 18",
+   "predicate": {
+    "kind": "and",
+    "children": [
+     {
+      "kind": "not",
+      "child": {
+       "kind": "in",
+       "concept": "gender",
+       "states": [
+        "female"
+       ],
+       "at": "view"
+      }
+     },
+     {
+      "kind": "range",
+      "concept": "age",
+      "minimum": 18,
+      "maximum": null,
+      "upperInclusive": true,
+      "at": "view"
+     }
+    ]
+   },
+   "compact": [
+    "!gender:female",
+    "age:18.."
+   ],
+   "readable": "gender != female and age >= 18"
+  },
+  {
+   "text": "gender = female | gender:male",
+   "predicate": {
+    "kind": "or",
+    "children": [
+     {
+      "kind": "in",
+      "concept": "gender",
+      "states": [
+       "female"
+      ],
+      "at": "view"
+     },
+     {
+      "kind": "in",
+      "concept": "gender",
+      "states": [
+       "male"
+      ],
+      "at": "view"
+     }
+    ]
+   },
+   "compact": [
+    "gender:female|gender:male"
+   ],
+   "readable": "gender = female or gender = male"
+  },
+  {
+   "text": "age in 13..19 and employment_status:employed@2",
+   "predicate": {
+    "kind": "and",
+    "children": [
+     {
+      "kind": "range",
+      "concept": "age",
+      "minimum": 13,
+      "maximum": 19,
+      "upperInclusive": true,
+      "at": "view"
+     },
+     {
+      "kind": "in",
+      "concept": "employment_status",
+      "states": [
+       "employed"
+      ],
+      "at": 2
+     }
+    ]
+   },
+   "compact": [
+    "age:13..19",
+    "employment_status:employed@2"
+   ],
+   "readable": "age in 13..19 and employment_status@2 = employed"
+  },
+  {
+   "text": "  gender = female\n\tand\n  age >= 18  ",
+   "predicate": {
+    "kind": "and",
+    "children": [
+     {
+      "kind": "in",
+      "concept": "gender",
+      "states": [
+       "female"
+      ],
+      "at": "view"
+     },
+     {
+      "kind": "range",
+      "concept": "age",
+      "minimum": 18,
+      "maximum": null,
+      "upperInclusive": true,
+      "at": "view"
+     }
+    ]
+   },
+   "compact": [
+    "gender:female",
+    "age:18.."
+   ],
+   "readable": "gender = female and age >= 18"
+  },
+  {
+   "text": "employment_status = employed or employment_status = unemployed_strict or employment_status = unemployed_discouraged",
+   "predicate": {
+    "kind": "or",
+    "children": [
+     {
+      "kind": "in",
+      "concept": "employment_status",
+      "states": [
+       "employed"
+      ],
+      "at": "view"
+     },
+     {
+      "kind": "in",
+      "concept": "employment_status",
+      "states": [
+       "unemployed_strict"
+      ],
+      "at": "view"
+     },
+     {
+      "kind": "in",
+      "concept": "employment_status",
+      "states": [
+       "unemployed_discouraged"
+      ],
+      "at": "view"
+     }
+    ]
+   },
+   "compact": [
+    "employment_status:employed|employment_status:unemployed_strict|employment_status:unemployed_discouraged"
+   ],
+   "readable": "employment_status = employed\nor employment_status = unemployed_strict\nor employment_status = unemployed_discouraged"
+  },
+  {
+   "text": "gender = female and age in 13..19 and employment_status in {unemployed_strict, unemployed_discouraged}",
+   "predicate": {
+    "kind": "and",
+    "children": [
+     {
+      "kind": "in",
+      "concept": "gender",
+      "states": [
+       "female"
+      ],
+      "at": "view"
+     },
+     {
+      "kind": "range",
+      "concept": "age",
+      "minimum": 13,
+      "maximum": 19,
+      "upperInclusive": true,
+      "at": "view"
+     },
+     {
+      "kind": "in",
+      "concept": "employment_status",
+      "states": [
+       "unemployed_strict",
+       "unemployed_discouraged"
+      ],
+      "at": "view"
+     }
+    ]
+   },
+   "compact": [
+    "gender:female",
+    "age:13..19",
+    "employment_status:unemployed_strict,unemployed_discouraged"
+   ],
+   "readable": "gender = female\nand age in 13..19\nand employment_status in {unemployed_strict, unemployed_discouraged}"
+  },
+  {
+   "text": "gender = female and (exists waves a -> b: employment_status@a != employment_status@b)",
+   "predicate": {
+    "kind": "and",
+    "children": [
+     {
+      "kind": "in",
+      "concept": "gender",
+      "states": [
+       "female"
+      ],
+      "at": "view"
+     },
+     {
+      "kind": "exists",
+      "variables": [
+       "a",
+       "b"
+      ],
+      "constraints": [
+       {
+        "left": {
+         "var": "a"
+        },
+        "order": "->",
+        "right": {
+         "var": "b"
+        }
+       }
+      ],
+      "body": {
+       "kind": "compare",
+       "left": {
+        "kind": "reading",
+        "concept": "employment_status",
+        "at": {
+         "var": "a"
+        }
+       },
+       "relation": "!=",
+       "right": {
+        "kind": "reading",
+        "concept": "employment_status",
+        "at": {
+         "var": "b"
+        }
+       }
+      }
+     }
+    ]
+   },
+   "compact": [
+    "gender:female",
+    "exists waves a->b:employment_status@a!=employment_status@b"
+   ],
+   "readable": "gender = female\nand (exists waves a -> b: employment_status@a != employment_status@b)"
+  },
+  {
+   "text": "employment_status = employed in any wave",
+   "predicate": {
+    "kind": "exists",
+    "variables": [
+     "w"
+    ],
+    "constraints": [],
+    "body": {
+     "kind": "in",
+     "concept": "employment_status",
+     "states": [
+      "employed"
+     ],
+     "at": {
+      "var": "w"
+     }
+    }
+   },
+   "compact": [
+    "exists wave w:employment_status:employed@w"
+   ],
+   "readable": "exists wave w: employment_status@w = employed"
+  },
+  {
+   "text": "employment_status = employed in 3 consecutive waves",
+   "predicate": {
+    "kind": "exists",
+    "variables": [
+     "w1",
+     "w2",
+     "w3"
+    ],
+    "constraints": [
+     {
+      "left": {
+       "var": "w1"
+      },
+      "order": "->",
+      "right": {
+       "var": "w2"
+      }
+     },
+     {
+      "left": {
+       "var": "w2"
+      },
+      "order": "->",
+      "right": {
+       "var": "w3"
+      }
+     }
+    ],
+    "body": {
+     "kind": "and",
+     "children": [
+      {
+       "kind": "in",
+       "concept": "employment_status",
+       "states": [
+        "employed"
+       ],
+       "at": {
+        "var": "w1"
+       }
+      },
+      {
+       "kind": "in",
+       "concept": "employment_status",
+       "states": [
+        "employed"
+       ],
+       "at": {
+        "var": "w2"
+       }
+      },
+      {
+       "kind": "in",
+       "concept": "employment_status",
+       "states": [
+        "employed"
+       ],
+       "at": {
+        "var": "w3"
+       }
+      }
+     ]
+    }
+   },
+   "compact": [
+    "exists waves w1->w2->w3:employment_status:employed@w1;employment_status:employed@w2;employment_status:employed@w3"
+   ],
+   "readable": "exists waves w1 -> w2 -> w3:\n  employment_status@w1 = employed and employment_status@w2 = employed and employment_status@w3 = employed"
+  },
+  {
+   "text": "(employment_status = employed and household_income > 0) in every wave",
+   "predicate": {
+    "kind": "every",
+    "variables": [
+     "w"
+    ],
+    "constraints": [],
+    "body": {
+     "kind": "and",
+     "children": [
+      {
+       "kind": "in",
+       "concept": "employment_status",
+       "states": [
+        "employed"
+       ],
+       "at": {
+        "var": "w"
+       }
+      },
+      {
+       "kind": "not",
+       "child": {
+        "kind": "range",
+        "concept": "household_income",
+        "minimum": null,
+        "maximum": 0,
+        "upperInclusive": true,
+        "at": {
+         "var": "w"
+        }
+       }
+      }
+     ]
+    }
+   },
+   "compact": [
+    "every wave w:employment_status:employed@w;!household_income:..0@w"
+   ],
+   "readable": "every wave w: employment_status@w = employed and household_income@w > 0"
+  },
+  {
+   "text": "(employment_status = employed or employment_status is missing(no_record)) in every wave",
+   "predicate": {
+    "kind": "every",
+    "variables": [
+     "w"
+    ],
+    "constraints": [],
+    "body": {
+     "kind": "or",
+     "children": [
+      {
+       "kind": "in",
+       "concept": "employment_status",
+       "states": [
+        "employed"
+       ],
+       "at": {
+        "var": "w"
+       }
+      },
+      {
+       "kind": "missing",
+       "concept": "employment_status",
+       "reasons": [
+        "no_record"
+       ],
+       "at": {
+        "var": "w"
+       }
+      }
+     ]
+    }
+   },
+   "compact": [
+    "every wave w:employment_status:employed@w|employment_status:missing(no_record)@w"
+   ],
+   "readable": "every wave w:\n  employment_status@w = employed or employment_status@w is missing(no_record)"
+  },
+  {
+   "text": "exists wave w: (marital_status@w = married and employment_status = employed in every wave)",
+   "predicate": {
+    "kind": "exists",
+    "variables": [
+     "w"
+    ],
+    "constraints": [],
+    "body": {
+     "kind": "and",
+     "children": [
+      {
+       "kind": "in",
+       "concept": "marital_status",
+       "states": [
+        "married"
+       ],
+       "at": {
+        "var": "w"
+       }
+      },
+      {
+       "kind": "every",
+       "variables": [
+        "w1"
+       ],
+       "constraints": [],
+       "body": {
+        "kind": "in",
+        "concept": "employment_status",
+        "states": [
+         "employed"
+        ],
+        "at": {
+         "var": "w1"
+        }
+       }
+      }
+     ]
+    }
+   },
+   "compact": [
+    "exists wave w:marital_status:married@w;(every wave w1:employment_status:employed@w1)"
+   ],
+   "readable": "exists wave w:\n  marital_status@w = married and (every wave w1: employment_status@w1 = employed)"
+  },
+  {
+   "text": "marital_status = married in any wave and household_income@1 >= 1000",
+   "predicate": {
+    "kind": "and",
+    "children": [
+     {
+      "kind": "exists",
+      "variables": [
+       "w"
+      ],
+      "constraints": [],
+      "body": {
+       "kind": "in",
+       "concept": "marital_status",
+       "states": [
+        "married"
+       ],
+       "at": {
+        "var": "w"
+       }
+      }
+     },
+     {
+      "kind": "range",
+      "concept": "household_income",
+      "minimum": 1000,
+      "maximum": null,
+      "upperInclusive": true,
+      "at": 1
+     }
+    ]
+   },
+   "compact": [
+    "exists wave w:marital_status:married@w",
+    "household_income:1000..@1"
+   ],
+   "readable": "(exists wave w: marital_status@w = married) and household_income@1 >= 1000"
+  },
+  {
+   "text": "exists wave view < a: employment_status@a = employed",
+   "predicate": {
+    "kind": "exists",
+    "variables": [
+     "a"
+    ],
+    "constraints": [
+     {
+      "left": "view",
+      "order": "<",
+      "right": {
+       "var": "a"
+      }
+     }
+    ],
+    "body": {
+     "kind": "in",
+     "concept": "employment_status",
+     "states": [
+      "employed"
+     ],
+     "at": {
+      "var": "a"
+     }
+    }
+   },
+   "compact": [
+    "exists wave view<a:employment_status:employed@a"
+   ],
+   "readable": "exists wave view < a: employment_status@a = employed"
+  },
+  {
+   "text": "every waves a<b:household_income@a<=household_income@b",
+   "predicate": {
+    "kind": "every",
+    "variables": [
+     "a",
+     "b"
+    ],
+    "constraints": [
+     {
+      "left": {
+       "var": "a"
+      },
+      "order": "<",
+      "right": {
+       "var": "b"
+      }
+     }
+    ],
+    "body": {
+     "kind": "compare",
+     "left": {
+      "kind": "reading",
+      "concept": "household_income",
+      "at": {
+       "var": "a"
+      }
+     },
+     "relation": "<=",
+     "right": {
+      "kind": "reading",
+      "concept": "household_income",
+      "at": {
+       "var": "b"
+      }
+     }
+    }
+   },
+   "compact": [
+    "every waves a<b:household_income@a<=household_income@b"
+   ],
+   "readable": "every waves a < b: household_income@a <= household_income@b"
+  },
+  {
+   "text": "exists waves a, b: marital_status@a = married and employment_status@b = employed",
+   "predicate": {
+    "kind": "exists",
+    "variables": [
+     "a",
+     "b"
+    ],
+    "constraints": [],
+    "body": {
+     "kind": "and",
+     "children": [
+      {
+       "kind": "in",
+       "concept": "marital_status",
+       "states": [
+        "married"
+       ],
+       "at": {
+        "var": "a"
+       }
+      },
+      {
+       "kind": "in",
+       "concept": "employment_status",
+       "states": [
+        "employed"
+       ],
+       "at": {
+        "var": "b"
+       }
+      }
+     ]
+    }
+   },
+   "compact": [
+    "exists waves a,b:marital_status:married@a;employment_status:employed@b"
+   ],
+   "readable": "exists waves a, b: marital_status@a = married and employment_status@b = employed"
+  },
+  {
+   "text": "exists waves a <= b, 2 < c: marital_status@a = married and marital_status@b = married and age@c < 30",
+   "predicate": {
+    "kind": "exists",
+    "variables": [
+     "a",
+     "b",
+     "c"
+    ],
+    "constraints": [
+     {
+      "left": {
+       "var": "a"
+      },
+      "order": "<=",
+      "right": {
+       "var": "b"
+      }
+     },
+     {
+      "left": 2,
+      "order": "<",
+      "right": {
+       "var": "c"
+      }
+     }
+    ],
+    "body": {
+     "kind": "and",
+     "children": [
+      {
+       "kind": "in",
+       "concept": "marital_status",
+       "states": [
+        "married"
+       ],
+       "at": {
+        "var": "a"
+       }
+      },
+      {
+       "kind": "in",
+       "concept": "marital_status",
+       "states": [
+        "married"
+       ],
+       "at": {
+        "var": "b"
+       }
+      },
+      {
+       "kind": "range",
+       "concept": "age",
+       "minimum": null,
+       "maximum": 30,
+       "upperInclusive": false,
+       "at": {
+        "var": "c"
+       }
+      }
+     ]
+    }
+   },
+   "compact": [
+    "exists waves a<=b,2<c:marital_status:married@a;marital_status:married@b;age:..<30@c"
+   ],
+   "readable": "exists waves a <= b, 2 < c:\n  marital_status@a = married and marital_status@b = married and age@c < 30"
+  },
+  {
+   "text": "not (exists wave w: employment_status@w = employed)",
+   "predicate": {
+    "kind": "not",
+    "child": {
+     "kind": "exists",
+     "variables": [
+      "w"
+     ],
+     "constraints": [],
+     "body": {
+      "kind": "in",
+      "concept": "employment_status",
+      "states": [
+       "employed"
+      ],
+      "at": {
+       "var": "w"
+      }
+     }
+    }
+   },
+   "compact": [
+    "!(exists wave w:employment_status:employed@w)"
+   ],
+   "readable": "not (exists wave w: employment_status@w = employed)"
+  },
+  {
+   "text": "exists wave a: employment_status@a = employed or employment_status@a = unemployed_strict",
+   "predicate": {
+    "kind": "exists",
+    "variables": [
+     "a"
+    ],
+    "constraints": [],
+    "body": {
+     "kind": "or",
+     "children": [
+      {
+       "kind": "in",
+       "concept": "employment_status",
+       "states": [
+        "employed"
+       ],
+       "at": {
+        "var": "a"
+       }
+      },
+      {
+       "kind": "in",
+       "concept": "employment_status",
+       "states": [
+        "unemployed_strict"
+       ],
+       "at": {
+        "var": "a"
+       }
+      }
+     ]
+    }
+   },
+   "compact": [
+    "exists wave a:employment_status:employed@a|employment_status:unemployed_strict@a"
+   ],
+   "readable": "exists wave a:\n  employment_status@a = employed or employment_status@a = unemployed_strict"
+  },
+  {
+   "text": "household_income@4 - household_income@1 > 1000",
+   "predicate": {
+    "kind": "compare",
+    "left": {
+     "kind": "arithmetic",
+     "operator": "-",
+     "left": {
+      "kind": "reading",
+      "concept": "household_income",
+      "at": 4
+     },
+     "right": {
+      "kind": "reading",
+      "concept": "household_income",
+      "at": 1
+     }
+    },
+    "relation": ">",
+    "right": {
+     "kind": "number",
+     "value": 1000
+    }
+   },
+   "compact": [
+    "household_income@4-household_income@1>1000"
+   ],
+   "readable": "household_income@4 - household_income@1 > 1000"
+  },
+  {
+   "text": "household_income = 1500.5",
+   "predicate": {
+    "kind": "compare",
+    "left": {
+     "kind": "reading",
+     "concept": "household_income",
+     "at": "view"
+    },
+    "relation": "=",
+    "right": {
+     "kind": "number",
+     "value": 1500.5
+    }
+   },
+   "compact": [
+    "household_income=1500.5"
+   ],
+   "readable": "household_income = 1500.5"
+  },
+  {
+   "text": "3 < age",
+   "predicate": {
+    "kind": "compare",
+    "left": {
+     "kind": "number",
+     "value": 3
+    },
+    "relation": "<",
+    "right": {
+     "kind": "reading",
+     "concept": "age",
+     "at": "view"
+    }
+   },
+   "compact": [
+    "3<age"
+   ],
+   "readable": "3 < age"
+  },
+  {
+   "text": "(household_income - 100) / household_size > 50",
+   "predicate": {
+    "kind": "compare",
+    "left": {
+     "kind": "arithmetic",
+     "operator": "/",
+     "left": {
+      "kind": "arithmetic",
+      "operator": "-",
+      "left": {
+       "kind": "reading",
+       "concept": "household_income",
+       "at": "view"
+      },
+      "right": {
+       "kind": "number",
+       "value": 100
+      }
+     },
+     "right": {
+      "kind": "reading",
+      "concept": "household_size",
+      "at": "view"
+     }
+    },
+    "relation": ">",
+    "right": {
+     "kind": "number",
+     "value": 50
+    }
+   },
+   "compact": [
+    "(household_income-100)/household_size>50"
+   ],
+   "readable": "(household_income - 100) / household_size > 50"
+  },
+  {
+   "text": "household_income@1 - (household_income@2 - 100) >= 0",
+   "predicate": {
+    "kind": "compare",
+    "left": {
+     "kind": "arithmetic",
+     "operator": "-",
+     "left": {
+      "kind": "reading",
+      "concept": "household_income",
+      "at": 1
+     },
+     "right": {
+      "kind": "arithmetic",
+      "operator": "-",
+      "left": {
+       "kind": "reading",
+       "concept": "household_income",
+       "at": 2
+      },
+      "right": {
+       "kind": "number",
+       "value": 100
+      }
+     }
+    },
+    "relation": ">=",
+    "right": {
+     "kind": "number",
+     "value": 0
+    }
+   },
+   "compact": [
+    "household_income@1-(household_income@2-100)>=0"
+   ],
+   "readable": "household_income@1 - (household_income@2 - 100) >= 0"
+  },
+  {
+   "text": "household_income + household_income@1 * 2 - 5 != 0",
+   "predicate": {
+    "kind": "compare",
+    "left": {
+     "kind": "arithmetic",
+     "operator": "-",
+     "left": {
+      "kind": "arithmetic",
+      "operator": "+",
+      "left": {
+       "kind": "reading",
+       "concept": "household_income",
+       "at": "view"
+      },
+      "right": {
+       "kind": "arithmetic",
+       "operator": "*",
+       "left": {
+        "kind": "reading",
+        "concept": "household_income",
+        "at": 1
+       },
+       "right": {
+        "kind": "number",
+        "value": 2
+       }
+      }
+     },
+     "right": {
+      "kind": "number",
+      "value": 5
+     }
+    },
+    "relation": "!=",
+    "right": {
+     "kind": "number",
+     "value": 0
+    }
+   },
+   "compact": [
+    "household_income+household_income@1*2-5!=0"
+   ],
+   "readable": "household_income + household_income@1 * 2 - 5 != 0"
+  },
+  {
+   "text": "household_income - -2.5 < 10",
+   "predicate": {
+    "kind": "compare",
+    "left": {
+     "kind": "arithmetic",
+     "operator": "-",
+     "left": {
+      "kind": "reading",
+      "concept": "household_income",
+      "at": "view"
+     },
+     "right": {
+      "kind": "number",
+      "value": -2.5
+     }
+    },
+    "relation": "<",
+    "right": {
+     "kind": "number",
+     "value": 10
+    }
+   },
+   "compact": [
+    "household_income--2.5<10"
+   ],
+   "readable": "household_income - -2.5 < 10"
+  },
+  {
+   "text": "round(household_income / household_size, 0) >= 500",
+   "predicate": {
+    "kind": "compare",
+    "left": {
+     "kind": "call",
+     "function": "round",
+     "arguments": [
+      {
+       "kind": "arithmetic",
+       "operator": "/",
+       "left": {
+        "kind": "reading",
+        "concept": "household_income",
+        "at": "view"
+       },
+       "right": {
+        "kind": "reading",
+        "concept": "household_size",
+        "at": "view"
+       }
+      },
+      {
+       "kind": "number",
+       "value": 0
+      }
+     ]
+    },
+    "relation": ">=",
+    "right": {
+     "kind": "number",
+     "value": 500
+    }
+   },
+   "compact": [
+    "round(household_income/household_size,0)>=500"
+   ],
+   "readable": "round(household_income / household_size, 0) >= 500"
+  },
+  {
+   "text": "max(household_income@1, household_income@2) > 2 * household_income@3",
+   "predicate": {
+    "kind": "compare",
+    "left": {
+     "kind": "call",
+     "function": "max",
+     "arguments": [
+      {
+       "kind": "reading",
+       "concept": "household_income",
+       "at": 1
+      },
+      {
+       "kind": "reading",
+       "concept": "household_income",
+       "at": 2
+      }
+     ]
+    },
+    "relation": ">",
+    "right": {
+     "kind": "arithmetic",
+     "operator": "*",
+     "left": {
+      "kind": "number",
+      "value": 2
+     },
+     "right": {
+      "kind": "reading",
+      "concept": "household_income",
+      "at": 3
+     }
+    }
+   },
+   "compact": [
+    "max(household_income@1,household_income@2)>2*household_income@3"
+   ],
+   "readable": "max(household_income@1, household_income@2) > 2 * household_income@3"
+  },
+  {
+   "text": "abs(min(household_income@1, 0)) <= 100",
+   "predicate": {
+    "kind": "compare",
+    "left": {
+     "kind": "call",
+     "function": "abs",
+     "arguments": [
+      {
+       "kind": "call",
+       "function": "min",
+       "arguments": [
+        {
+         "kind": "reading",
+         "concept": "household_income",
+         "at": 1
+        },
+        {
+         "kind": "number",
+         "value": 0
+        }
+       ]
+      }
+     ]
+    },
+    "relation": "<=",
+    "right": {
+     "kind": "number",
+     "value": 100
+    }
+   },
+   "compact": [
+    "abs(min(household_income@1,0))<=100"
+   ],
+   "readable": "abs(min(household_income@1, 0)) <= 100"
+  },
+  {
+   "text": "marital_status@first != marital_status@last",
+   "predicate": {
+    "kind": "compare",
+    "left": {
+     "kind": "reading",
+     "concept": "marital_status",
+     "at": "first"
+    },
+    "relation": "!=",
+    "right": {
+     "kind": "reading",
+     "concept": "marital_status",
+     "at": "last"
+    }
+   },
+   "compact": [
+    "marital_status@first!=marital_status@last"
+   ],
+   "readable": "marital_status@first != marital_status@last"
+  },
+  {
+   "text": "employment_status@2 = employment_status@1",
+   "predicate": {
+    "kind": "compare",
+    "left": {
+     "kind": "reading",
+     "concept": "employment_status",
+     "at": 2
+    },
+    "relation": "=",
+    "right": {
+     "kind": "reading",
+     "concept": "employment_status",
+     "at": 1
+    }
+   },
+   "compact": [
+    "employment_status@2=employment_status@1"
+   ],
+   "readable": "employment_status@2 = employment_status@1"
+  },
+  {
+   "text": "not household_income@2 > household_income@1",
+   "predicate": {
+    "kind": "not",
+    "child": {
+     "kind": "compare",
+     "left": {
+      "kind": "reading",
+      "concept": "household_income",
+      "at": 2
+     },
+     "relation": ">",
+     "right": {
+      "kind": "reading",
+      "concept": "household_income",
+      "at": 1
+     }
+    }
+   },
+   "compact": [
+    "!household_income@2>household_income@1"
+   ],
+   "readable": "not household_income@2 > household_income@1"
+  },
+  {
+   "text": "count(members where age < 15) > 2",
+   "predicate": {
+    "kind": "compare",
+    "left": {
+     "kind": "members",
+     "aggregate": "count",
+     "where": {
+      "kind": "range",
+      "concept": "age",
+      "minimum": null,
+      "maximum": 15,
+      "upperInclusive": false,
+      "at": "view"
+     },
+     "of": null
+    },
+    "relation": ">",
+    "right": {
+     "kind": "number",
+     "value": 2
+    }
+   },
+   "compact": [
+    "count(members where age:..<15)>2"
+   ],
+   "readable": "count(members where age < 15) > 2"
+  }
+ ],
+ "definitions": [
+  {
+   "text": "household_income / household_residents",
+   "definition": {
+    "kind": "formula",
+    "expression": {
+     "kind": "arithmetic",
+     "operator": "/",
+     "left": {
+      "kind": "reading",
+      "concept": "household_income",
+      "at": "view"
+     },
+     "right": {
+      "kind": "reading",
+      "concept": "household_residents",
+      "at": "view"
+     }
+    }
+   },
+   "readable": "household_income / household_residents"
+  },
+  {
+   "text": "round(household_income / household_residents, 2)",
+   "definition": {
+    "kind": "formula",
+    "expression": {
+     "kind": "call",
+     "function": "round",
+     "arguments": [
+      {
+       "kind": "arithmetic",
+       "operator": "/",
+       "left": {
+        "kind": "reading",
+        "concept": "household_income",
+        "at": "view"
+       },
+       "right": {
+        "kind": "reading",
+        "concept": "household_residents",
+        "at": "view"
+       }
+      },
+      {
+       "kind": "number",
+       "value": 2
+      }
+     ]
+    }
+   },
+   "readable": "round(household_income / household_residents, 2)"
+  },
+  {
+   "text": "(count(members where age < 15) + count(members where age >= 65)) / count(members where age in 15..<65)",
+   "definition": {
+    "kind": "formula",
+    "expression": {
+     "kind": "arithmetic",
+     "operator": "/",
+     "left": {
+      "kind": "arithmetic",
+      "operator": "+",
+      "left": {
+       "kind": "members",
+       "aggregate": "count",
+       "where": {
+        "kind": "range",
+        "concept": "age",
+        "minimum": null,
+        "maximum": 15,
+        "upperInclusive": false,
+        "at": "view"
+       },
+       "of": null
+      },
+      "right": {
+       "kind": "members",
+       "aggregate": "count",
+       "where": {
+        "kind": "range",
+        "concept": "age",
+        "minimum": 65,
+        "maximum": null,
+        "upperInclusive": true,
+        "at": "view"
+       },
+       "of": null
+      }
+     },
+     "right": {
+      "kind": "members",
+      "aggregate": "count",
+      "where": {
+       "kind": "range",
+       "concept": "age",
+       "minimum": 15,
+       "maximum": 65,
+       "upperInclusive": false,
+       "at": "view"
+      },
+      "of": null
+     }
+    }
+   },
+   "readable": "(count(members where age < 15) + count(members where age >= 65)) / count(members where age in 15..<65)"
+  },
+  {
+   "text": "sum(members, monthly_earnings) / count(members)",
+   "definition": {
+    "kind": "formula",
+    "expression": {
+     "kind": "arithmetic",
+     "operator": "/",
+     "left": {
+      "kind": "members",
+      "aggregate": "sum",
+      "where": null,
+      "of": {
+       "kind": "reading",
+       "concept": "monthly_earnings",
+       "at": "view"
+      }
+     },
+     "right": {
+      "kind": "members",
+      "aggregate": "count",
+      "where": null,
+      "of": null
+     }
+    }
+   },
+   "readable": "sum(members, monthly_earnings) / count(members)"
+  },
+  {
+   "text": "max(members, age@view) - min(members, age)",
+   "definition": {
+    "kind": "formula",
+    "expression": {
+     "kind": "arithmetic",
+     "operator": "-",
+     "left": {
+      "kind": "members",
+      "aggregate": "max",
+      "where": null,
+      "of": {
+       "kind": "reading",
+       "concept": "age",
+       "at": "view"
+      }
+     },
+     "right": {
+      "kind": "members",
+      "aggregate": "min",
+      "where": null,
+      "of": {
+       "kind": "reading",
+       "concept": "age",
+       "at": "view"
+      }
+     }
+    }
+   },
+   "readable": "max(members, age) - min(members, age)"
+  },
+  {
+   "text": "age in 13..19 and employment_status = employed",
+   "definition": {
+    "kind": "flag",
+    "predicate": {
+     "kind": "and",
+     "children": [
+      {
+       "kind": "range",
+       "concept": "age",
+       "minimum": 13,
+       "maximum": 19,
+       "upperInclusive": true,
+       "at": "view"
+      },
+      {
+       "kind": "in",
+       "concept": "employment_status",
+       "states": [
+        "employed"
+       ],
+       "at": "view"
+      }
+     ]
+    }
+   },
+   "readable": "age in 13..19 and employment_status = employed"
+  },
+  {
+   "text": "employment_status = unemployed_strict and (exists wave a < view: employment_status@a = employed)",
+   "definition": {
+    "kind": "flag",
+    "predicate": {
+     "kind": "and",
+     "children": [
+      {
+       "kind": "in",
+       "concept": "employment_status",
+       "states": [
+        "unemployed_strict"
+       ],
+       "at": "view"
+      },
+      {
+       "kind": "exists",
+       "variables": [
+        "a"
+       ],
+       "constraints": [
+        {
+         "left": {
+          "var": "a"
+         },
+         "order": "<",
+         "right": "view"
+        }
+       ],
+       "body": {
+        "kind": "in",
+        "concept": "employment_status",
+        "states": [
+         "employed"
+        ],
+        "at": {
+         "var": "a"
+        }
+       }
+      }
+     ]
+    }
+   },
+   "readable": "employment_status = unemployed_strict\nand (exists wave a < view: employment_status@a = employed)"
+  },
+  {
+   "text": "recode highest_education:\n  primary \"Primary or less\" = {no_schooling, grade_1}\n  secondary = {grade_10, grade_12}\n  drop {other}",
+   "definition": {
+    "kind": "recode",
+    "concept": "highest_education",
+    "groups": [
+     {
+      "key": "primary",
+      "label": "Primary or less",
+      "states": [
+       "no_schooling",
+       "grade_1"
+      ]
+     },
+     {
+      "key": "secondary",
+      "label": null,
+      "states": [
+       "grade_10",
+       "grade_12"
+      ]
+     }
+    ],
+    "drop": [
+     "other"
+    ]
+   },
+   "readable": "recode highest_education:\n  primary \"Primary or less\" = {no_schooling, grade_1}\n  secondary = {grade_10, grade_12}\n  drop {other}"
+  },
+  {
+   "text": "recode adult.a_marstt: married \"Married or living together\" = {1, 2} single = {3, 4, 5} drop {-9}",
+   "definition": {
+    "kind": "recode",
+    "concept": "adult.a_marstt",
+    "groups": [
+     {
+      "key": "married",
+      "label": "Married or living together",
+      "states": [
+       "1",
+       "2"
+      ]
+     },
+     {
+      "key": "single",
+      "label": null,
+      "states": [
+       "3",
+       "4",
+       "5"
+      ]
+     }
+    ],
+    "drop": [
+     "-9"
+    ]
+   },
+   "readable": "recode adult.a_marstt:\n  married \"Married or living together\" = {1, 2}\n  single = {3, 4, 5}\n  drop {-9}"
+  },
+  {
+   "text": "recode marital_status:\n  partnered = {married, living_with_partner}\n  alone = {never_married, widowed, divorced_separated}",
+   "definition": {
+    "kind": "recode",
+    "concept": "marital_status",
+    "groups": [
+     {
+      "key": "partnered",
+      "label": null,
+      "states": [
+       "married",
+       "living_with_partner"
+      ]
+     },
+     {
+      "key": "alone",
+      "label": null,
+      "states": [
+       "never_married",
+       "widowed",
+       "divorced_separated"
+      ]
+     }
+    ],
+    "drop": []
+   },
+   "readable": "recode marital_status:\n  partnered = {married, living_with_partner}\n  alone = {never_married, widowed, divorced_separated}"
+  },
+  {
+   "text": "bins age:\n  child \"Under 15\" = ..<15\n  older \"65 and over\" = 65..",
+   "definition": {
+    "kind": "bins",
+    "concept": "age",
+    "bins": [
+     {
+      "key": "child",
+      "label": "Under 15",
+      "minimum": null,
+      "maximum": 15,
+      "upperInclusive": false
+     },
+     {
+      "key": "older",
+      "label": "65 and over",
+      "minimum": 65,
+      "maximum": null,
+      "upperInclusive": true
+     }
+    ]
+   },
+   "readable": "bins age:\n  child \"Under 15\" = ..<15\n  older \"65 and over\" = 65.."
+  },
+  {
+   "text": "bins household_income: low = 0..<1000.5 middle \"Say \\\"middle\\\"\" = 1000.5..10000 high = 10000..",
+   "definition": {
+    "kind": "bins",
+    "concept": "household_income",
+    "bins": [
+     {
+      "key": "low",
+      "label": null,
+      "minimum": 0,
+      "maximum": 1000.5,
+      "upperInclusive": false
+     },
+     {
+      "key": "middle",
+      "label": "Say \"middle\"",
+      "minimum": 1000.5,
+      "maximum": 10000,
+      "upperInclusive": true
+     },
+     {
+      "key": "high",
+      "label": null,
+      "minimum": 10000,
+      "maximum": null,
+      "upperInclusive": true
+     }
+    ]
+   },
+   "readable": "bins household_income:\n  low = 0..<1000.5\n  middle \"Say \\\"middle\\\"\" = 1000.5..10000\n  high = 10000.."
+  }
+ ],
+ "invalid": [
+  {
+   "text": "age >= ",
+   "start": 4,
+   "end": 6,
+   "message": "a value is missing after '>='"
+  },
+  {
+   "text": "exists waves a < b marital_status@a = married",
+   "start": 19,
+   "end": 33,
+   "message": "expected ':' after the waves, found 'marital_status'"
+  },
+  {
+   "text": "exists wave a: x@a = s and exists wave b: y@b = t",
+   "start": 27,
+   "end": 49,
+   "message": "put the exists … in parentheses to combine it"
+  },
+  {
+   "text": "x = -y",
+   "start": 4,
+   "end": 6,
+   "message": "negate a number only; write 0 - x"
+  },
+  {
+   "text": "(age > 3",
+   "start": 0,
+   "end": 8,
+   "message": "'(age > 3' has no closing ')'"
+  },
+  {
+   "text": "",
+   "start": 0,
+   "end": 0,
+   "message": "the rule is empty"
+  },
+  {
+   "text": "   ",
+   "start": 3,
+   "end": 3,
+   "message": "the rule is empty"
+  },
+  {
+   "text": "marital_status in {married, divorced_separated",
+   "start": 18,
+   "end": 46,
+   "message": "'{married, divorced_separated' has no closing '}'"
+  },
+  {
+   "text": "exists waves a, 1 -> 3: x@a = s",
+   "start": 16,
+   "end": 22,
+   "message": "'1 -> 3' joins two fixed waves; '->' needs a wave variable"
+  },
+  {
+   "text": "round(household_income) > 100",
+   "start": 0,
+   "end": 23,
+   "message": "round needs the number of digits: round(x, 0)"
+  },
+  {
+   "text": "round(household_income, 1.5) > 100",
+   "start": 24,
+   "end": 27,
+   "message": "round needs a whole number of digits"
+  },
+  {
+   "text": "moved(a, b)",
+   "start": 0,
+   "end": 5,
+   "message": "unknown function 'moved'"
+  },
+  {
+   "text": "exists wave count: age@count > 3",
+   "start": 12,
+   "end": 17,
+   "message": "'count' is a reserved word, not a wave variable"
+  },
+  {
+   "text": "x = \"a\nb\"",
+   "start": 4,
+   "end": 6,
+   "message": "a string can't hold a line break"
+  },
+  {
+   "text": "age:13 ..19",
+   "start": 7,
+   "end": 11,
+   "message": "expected 'and', 'or' or the end of the rule, found '..19'"
+  },
+  {
+   "text": "employment_status:employed inactive",
+   "start": 27,
+   "end": 35,
+   "message": "expected 'and', 'or' or the end of the rule, found 'inactive'"
+  },
+  {
+   "text": "employment_status",
+   "start": 0,
+   "end": 17,
+   "message": "expected a condition, found a reading"
+  },
+  {
+   "text": "age >= 18 and 42",
+   "start": 14,
+   "end": 16,
+   "message": "expected a condition, found a number"
+  },
+  {
+   "text": "household_income * 2",
+   "start": 0,
+   "end": 20,
+   "message": "expected a condition, found a value"
+  },
+  {
+   "text": "(age > 3) + 1 > 2",
+   "start": 0,
+   "end": 9,
+   "message": "expected a value, found a condition"
+  },
+  {
+   "text": "exists wave a > view: x@a = s",
+   "start": 12,
+   "end": 20,
+   "message": "write the waves in ascending order: view < a"
+  },
+  {
+   "text": "employment_status = employed in 5 consecutive waves",
+   "start": 32,
+   "end": 33,
+   "message": "consecutive waves count from 2 to 4"
+  },
+  {
+   "text": "age = 3 +",
+   "start": 8,
+   "end": 9,
+   "message": "a value is missing after '+'"
+  },
+  {
+   "text": "gender = female or",
+   "start": 16,
+   "end": 18,
+   "message": "a condition is missing after 'or'"
+  },
+  {
+   "text": "and gender = female",
+   "start": 0,
+   "end": 3,
+   "message": "a condition is missing before 'and'"
+  },
+  {
+   "text": "gender = female)",
+   "start": 15,
+   "end": 16,
+   "message": "')' has no matching '('"
+  },
+  {
+   "text": "()",
+   "start": 0,
+   "end": 2,
+   "message": "the group is empty"
+  },
+  {
+   "text": "gender = female (age > 3)",
+   "start": 16,
+   "end": 17,
+   "message": "'(' follows a complete condition"
+  },
+  {
+   "text": "(gender = female) age > 3",
+   "start": 18,
+   "end": 21,
+   "message": "expected 'and', 'or' or the end of the rule, found 'age'"
+  },
+  {
+   "text": "(gender = female age > 3)",
+   "start": 17,
+   "end": 20,
+   "message": "expected 'and', 'or' or ')', found 'age'"
+  },
+  {
+   "text": "age = and",
+   "start": 4,
+   "end": 5,
+   "message": "a value is missing after '='"
+  },
+  {
+   "text": "age in 13",
+   "start": 7,
+   "end": 9,
+   "message": "expected a set {…} or a range a..b after 'in', found '13'"
+  },
+  {
+   "text": "age in ..",
+   "start": 7,
+   "end": 9,
+   "message": "a range needs at least one bound"
+  },
+  {
+   "text": "age in {}",
+   "start": 7,
+   "end": 9,
+   "message": "the set is empty"
+  },
+  {
+   "text": "gender in {female,}",
+   "start": 17,
+   "end": 18,
+   "message": "a state is missing after ','"
+  },
+  {
+   "text": "gender in {Female}",
+   "start": 11,
+   "end": 17,
+   "message": "'Female' is not a state key"
+  },
+  {
+   "text": "Gender = female",
+   "start": 0,
+   "end": 6,
+   "message": "'Gender' is not a concept key"
+  },
+  {
+   "text": "age@5x > 3",
+   "start": 4,
+   "end": 6,
+   "message": "'5x' is not a wave"
+  },
+  {
+   "text": "age@ > 3",
+   "start": 3,
+   "end": 4,
+   "message": "a wave is missing after '@'"
+  },
+  {
+   "text": "exists wave a b: x@a = s",
+   "start": 14,
+   "end": 15,
+   "message": "expected ':' after the waves, found 'b'"
+  },
+  {
+   "text": "exists waves: x@1 = s",
+   "start": 7,
+   "end": 12,
+   "message": "a wave variable is missing after 'waves'"
+  },
+  {
+   "text": "exists waves 1 < 2: x@1 = s",
+   "start": 13,
+   "end": 18,
+   "message": "a binder needs a wave variable"
+  },
+  {
+   "text": "exists wave first: x@first = s",
+   "start": 12,
+   "end": 17,
+   "message": "'first' is a reserved word, not a wave variable"
+  },
+  {
+   "text": "exists a: x@a = s",
+   "start": 7,
+   "end": 8,
+   "message": "expected 'wave' or 'waves', found 'a'"
+  },
+  {
+   "text": "every wave w: x@w = s or every wave v: y@v = t",
+   "start": 25,
+   "end": 46,
+   "message": "put the every … in parentheses to combine it"
+  },
+  {
+   "text": "not exists wave w: x@w = s",
+   "start": 4,
+   "end": 26,
+   "message": "put the exists … in parentheses to combine it"
+  },
+  {
+   "text": "x is missing(no_record",
+   "start": 12,
+   "end": 22,
+   "message": "'(no_record' has no closing ')'"
+  },
+  {
+   "text": "x is maybe",
+   "start": 5,
+   "end": 10,
+   "message": "expected 'missing' after 'is', found 'maybe'"
+  },
+  {
+   "text": "min(age) > 3",
+   "start": 0,
+   "end": 8,
+   "message": "min needs two values: min(a, b)"
+  },
+  {
+   "text": "count(people) > 3",
+   "start": 6,
+   "end": 12,
+   "message": "expected 'members', found 'people'"
+  },
+  {
+   "text": "x = s # note",
+   "start": 6,
+   "end": 7,
+   "message": "expected 'and', 'or' or the end of the rule, found '#'"
+  },
+  {
+   "text": "recode marital_status:",
+   "start": 22,
+   "end": 22,
+   "message": "a recode needs at least one group",
+   "mode": "definition"
+  },
+  {
+   "text": "recode marital_status: a = {married} drop",
+   "start": 37,
+   "end": 41,
+   "message": "a set {…} is missing after 'drop'",
+   "mode": "definition"
+  },
+  {
+   "text": "bins age: child = 15",
+   "start": 18,
+   "end": 20,
+   "message": "expected a range a..b, found '15'",
+   "mode": "definition"
+  },
+  {
+   "text": "bins age: child \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" = ..<15",
+   "start": 16,
+   "end": 99,
+   "message": "a label has at most 80 characters",
+   "mode": "definition"
+  },
+  {
+   "text": "household_income / 2 extra",
+   "start": 21,
+   "end": 26,
+   "message": "expected 'and', 'or' or the end of the definition, found 'extra'",
+   "mode": "definition"
+  }
+ ],
+ "vocabulary": {
+  "concepts": {
+   "marital_status": {
+    "kind": "category",
+    "entity": "person",
+    "unit": "",
+    "states": [
+     "never_married",
+     "married",
+     "living_with_partner",
+     "widowed",
+     "divorced_separated"
+    ],
+    "waves": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "employment_status": {
+    "kind": "category",
+    "entity": "person",
+    "unit": "",
+    "states": [
+     "employed",
+     "unemployed_strict",
+     "unemployed_discouraged",
+     "inactive"
+    ],
+    "waves": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "gender": {
+    "kind": "category",
+    "entity": "person",
+    "unit": "",
+    "states": [
+     "female",
+     "male"
+    ],
+    "waves": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "age": {
+    "kind": "number",
+    "entity": "person",
+    "unit": "years",
+    "states": [],
+    "waves": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "household_income": {
+    "kind": "money",
+    "entity": "household",
+    "unit": "rand per month",
+    "states": [],
+    "waves": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "weekly_work_hours": {
+    "kind": "number",
+    "entity": "person",
+    "unit": "hours",
+    "states": [],
+    "waves": [
+     2,
+     3
+    ]
+   },
+   "household_size": {
+    "kind": "number",
+    "entity": "household",
+    "unit": "people",
+    "states": [],
+    "waves": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "net_worth": {
+    "kind": "money",
+    "entity": "household",
+    "unit": "rand",
+    "states": [],
+    "waves": [
+     1,
+     2,
+     3,
+     4
+    ]
+   },
+   "monthly_earnings": {
+    "kind": "money",
+    "entity": "person",
+    "unit": "rand per month",
+    "states": [],
+    "waves": [
+     1,
+     2,
+     3,
+     4
+    ]
+   }
+  },
+  "missing_reasons": [
+   "not_collected",
+   "no_record",
+   "missing_code",
+   "out_of_range",
+   "unmapped",
+   "incomplete"
+  ]
+ },
+ "checks": [
+  {
+   "text": "age in 13..19 and employment_status@2 = employed",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [],
+   "warnings": []
+  },
+  {
+   "text": "mariatl_status = married",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "no concept is called 'mariatl_status'",
+     "path": []
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "marital_status@q = married",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "wave variable 'q' is not bound by exists or every",
+     "path": []
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "age in 19..13",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "age range minimum 19 is above maximum 13",
+     "path": []
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "employment_status = employed@2",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "a wave goes on the reading: employment_status@2 = employed",
+     "path": []
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "weekly_work_hours@1 >= 40",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [],
+   "warnings": [
+    {
+     "message": "weekly_work_hours is not collected in wave 1, so every value there is missing",
+     "path": []
+    }
+   ]
+  },
+  {
+   "text": "exists waves a < b: marital_status@a = married and marital_status@b = divorced",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "marital_status has no state 'divorced'",
+     "path": [
+      0,
+      1
+     ]
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "not (gender = female or gender = other)",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "gender has no state 'other'",
+     "path": [
+      0,
+      1
+     ]
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "employment_status = employed in every wave",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [],
+   "warnings": [
+    {
+     "message": "people with no record in some wave are not selected; add 'or employment_status@w is missing(no_record)' to allow gaps",
+     "path": []
+    }
+   ]
+  },
+  {
+   "text": "(employment_status = employed or employment_status is missing(no_record)) in every wave",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [],
+   "warnings": []
+  },
+  {
+   "text": "exists wave view < a: employment_status@a = employed",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [],
+   "warnings": [
+    {
+     "message": "with view wave 4, nothing comes after it, so this exists is FALSE",
+     "path": []
+    }
+   ]
+  },
+  {
+   "text": "exists wave a < view: employment_status@a = employed",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [],
+   "warnings": [
+    {
+     "message": "with view wave 1, nothing comes before it, so this exists is FALSE",
+     "path": []
+    }
+   ]
+  },
+  {
+   "text": "exists waves a, b: employment_status@a = employed",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [],
+   "warnings": [
+    {
+     "message": "wave variable 'b' is never read",
+     "path": []
+    }
+   ]
+  },
+  {
+   "text": "exists wave a < a: employment_status@a = employed",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "no waves satisfy 'a < a'",
+     "path": []
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "exists wave 4 < a: employment_status@a = employed",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "no waves satisfy '4 < a'",
+     "path": []
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "exists waves a -> b: marital_status@a != household_income@b",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "marital_status is a category and household_income is a number, so they can't be compared",
+     "path": [
+      0
+     ]
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "exists waves a -> b: marital_status@a != employment_status@b",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "marital_status and employment_status have different states, so they can't be compared",
+     "path": [
+      0
+     ]
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "marital_status@1 < marital_status@2",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "marital_status is a category; compare it with = or != only",
+     "path": []
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "marital_status@1 + 1 > 2",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "marital_status is a category; arithmetic needs numbers",
+     "path": [
+      0
+     ]
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "1 < 2",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "both sides of the comparison are constant",
+     "path": []
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "round(age, 7) > 3",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "round takes 0 to 6 digits",
+     "path": [
+      0
+     ]
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "count(members where age < 15) > 2",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "save count(members …) as a derived concept and use it here",
+     "path": [
+      0
+     ]
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "exists waves a < b < c < d: age@a < age@b and age@c < age@d",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "a quantifier binds at most 3 wave variables",
+     "path": []
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "exists waves a < b: (exists waves c < d < e: age@a < age@b and age@c < age@d and age@e > 3)",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "a rule binds at most 4 wave variables",
+     "path": []
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "exists wave a: (exists wave b: (exists wave c: age@a < age@b and age@b < age@c))",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "quantifiers nest at most 2 deep",
+     "path": [
+      0,
+      0
+     ]
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "exists waves a, b, c: age@a is missing and age@b is missing and age@c is missing and employment_status@a is missing and employment_status@b is missing and employment_status@c is missing and gender@a is missing and gender@b is missing and gender@c is missing and household_income@a is missing and household_income@b is missing and household_income@c is missing and marital_status@a is missing and marital_status@b is missing and marital_status@c is missing and weekly_work_hours@a is missing and weekly_work_hours@b is missing and weekly_work_hours@c is missing",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "the rule expands to 1152 conditions for view wave 1; at most 256 are allowed",
+     "path": []
+    }
+   ],
+   "warnings": []
+  },
+  {
+   "text": "exists wave a: age@a is missing and employment_status@a is missing and gender@a is missing and household_income@a is missing and household_size@a is missing and marital_status@a is missing and monthly_earnings@a is missing and net_worth@a is missing and weekly_work_hours@a is missing",
+   "terms": [
+    "age",
+    "employment_status",
+    "gender",
+    "household_income",
+    "household_size",
+    "marital_status",
+    "monthly_earnings",
+    "net_worth",
+    "weekly_work_hours"
+   ],
+   "errors": [
+    {
+     "message": "the rule reads 36 values for view wave 1; at most 32 are allowed",
+     "path": []
+    }
+   ],
+   "warnings": []
+  }
+ ],
+ "evaluation": [
+  {
+   "text": "exists waves a < b: marital_status@a = married and marital_status@b = divorced_separated",
+   "view_wave": 1,
+   "values": {
+    "marital_status@1": "married",
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": "divorced_separated",
+    "marital_status@4": "divorced_separated"
+   },
+   "truth": "true"
+  },
+  {
+   "text": "exists waves a -> b: marital_status@a = married and marital_status@b = divorced_separated",
+   "view_wave": 1,
+   "values": {
+    "marital_status@1": "married",
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": "divorced_separated",
+    "marital_status@4": "divorced_separated"
+   },
+   "truth": "unknown"
+  },
+  {
+   "text": "exists waves a -> b: marital_status@a != marital_status@b",
+   "view_wave": 1,
+   "values": {
+    "marital_status@1": "married",
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": "divorced_separated",
+    "marital_status@4": "divorced_separated"
+   },
+   "truth": "unknown"
+  },
+  {
+   "text": "every wave w: marital_status@w = married",
+   "view_wave": 1,
+   "values": {
+    "marital_status@1": "married",
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": "divorced_separated",
+    "marital_status@4": "divorced_separated"
+   },
+   "truth": "false"
+  },
+  {
+   "text": "marital_status@first = married and marital_status@last = divorced_separated",
+   "view_wave": 1,
+   "values": {
+    "marital_status@1": "married",
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": "divorced_separated",
+    "marital_status@4": "divorced_separated"
+   },
+   "truth": "true"
+  },
+  {
+   "text": "not (exists wave w: marital_status@w = married)",
+   "view_wave": 2,
+   "values": {
+    "marital_status@1": "married",
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": "divorced_separated",
+    "marital_status@4": "divorced_separated"
+   },
+   "truth": "false"
+  },
+  {
+   "text": "every wave w: marital_status@w != married",
+   "view_wave": 2,
+   "values": {
+    "marital_status@1": "married",
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": "divorced_separated",
+    "marital_status@4": "divorced_separated"
+   },
+   "truth": "false"
+  },
+  {
+   "text": "not (exists waves a -> b: marital_status@a != marital_status@b)",
+   "view_wave": 3,
+   "values": {
+    "marital_status@1": "married",
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": "divorced_separated",
+    "marital_status@4": "divorced_separated"
+   },
+   "truth": "unknown"
+  },
+  {
+   "text": "every waves a -> b: not marital_status@a != marital_status@b",
+   "view_wave": 3,
+   "values": {
+    "marital_status@1": "married",
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": "divorced_separated",
+    "marital_status@4": "divorced_separated"
+   },
+   "truth": "unknown"
+  },
+  {
+   "text": "not (every wave w: marital_status@w is not missing)",
+   "view_wave": 1,
+   "values": {
+    "marital_status@1": "married",
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": "divorced_separated",
+    "marital_status@4": "divorced_separated"
+   },
+   "truth": "true"
+  },
+  {
+   "text": "exists wave w: marital_status@w is missing",
+   "view_wave": 1,
+   "values": {
+    "marital_status@1": "married",
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": "divorced_separated",
+    "marital_status@4": "divorced_separated"
+   },
+   "truth": "true"
+  },
+  {
+   "text": "exists wave view < a: marital_status@a = married",
+   "view_wave": 4,
+   "values": {
+    "marital_status@1": "married",
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": "divorced_separated",
+    "marital_status@4": "divorced_separated"
+   },
+   "truth": "false"
+  },
+  {
+   "text": "every wave view < a: marital_status@a = married",
+   "view_wave": 4,
+   "values": {
+    "marital_status@1": "married",
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": "divorced_separated",
+    "marital_status@4": "divorced_separated"
+   },
+   "truth": "true"
+  },
+  {
+   "text": "exists wave view < a: marital_status@a = divorced_separated",
+   "view_wave": 2,
+   "values": {
+    "marital_status@1": "married",
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": "divorced_separated",
+    "marital_status@4": "divorced_separated"
+   },
+   "truth": "true"
+  },
+  {
+   "text": "every wave view < a: marital_status@a = divorced_separated",
+   "view_wave": 1,
+   "values": {
+    "marital_status@1": "married",
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": "divorced_separated",
+    "marital_status@4": "divorced_separated"
+   },
+   "truth": "unknown"
+  },
+  {
+   "text": "every wave view <= a: marital_status@a = divorced_separated",
+   "view_wave": 3,
+   "values": {
+    "marital_status@1": "married",
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": "divorced_separated",
+    "marital_status@4": "divorced_separated"
+   },
+   "truth": "true"
+  },
+  {
+   "text": "employment_status = employed in 2 consecutive waves",
+   "view_wave": 1,
+   "values": {
+    "employment_status@1": "employed",
+    "employment_status@2": "employed",
+    "employment_status@3": {
+     "missing": "no_record"
+    },
+    "employment_status@4": "inactive"
+   },
+   "truth": "true"
+  },
+  {
+   "text": "employment_status = employed in 3 consecutive waves",
+   "view_wave": 1,
+   "values": {
+    "employment_status@1": "employed",
+    "employment_status@2": "employed",
+    "employment_status@3": {
+     "missing": "no_record"
+    },
+    "employment_status@4": "employed"
+   },
+   "truth": "unknown"
+  },
+  {
+   "text": "employment_status = employed in every wave",
+   "view_wave": 1,
+   "values": {
+    "employment_status@1": "employed",
+    "employment_status@2": "employed",
+    "employment_status@3": {
+     "missing": "no_record"
+    },
+    "employment_status@4": "employed"
+   },
+   "truth": "unknown"
+  },
+  {
+   "text": "(employment_status = employed or employment_status is missing(no_record)) in every wave",
+   "view_wave": 1,
+   "values": {
+    "employment_status@1": "employed",
+    "employment_status@2": "employed",
+    "employment_status@3": {
+     "missing": "no_record"
+    },
+    "employment_status@4": "employed"
+   },
+   "truth": "true"
+  },
+  {
+   "text": "marital_status@first is missing(not_collected)",
+   "view_wave": 2,
+   "values": {
+    "marital_status@1": {
+     "missing": "not_collected"
+    },
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": {
+     "missing": "no_record"
+    },
+    "marital_status@4": {
+     "missing": "missing_code"
+    }
+   },
+   "truth": "true"
+  },
+  {
+   "text": "marital_status@last is missing(missing_code)",
+   "view_wave": 2,
+   "values": {
+    "marital_status@1": {
+     "missing": "not_collected"
+    },
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": {
+     "missing": "no_record"
+    },
+    "marital_status@4": {
+     "missing": "missing_code"
+    }
+   },
+   "truth": "true"
+  },
+  {
+   "text": "marital_status@first = married",
+   "view_wave": 2,
+   "values": {
+    "marital_status@1": {
+     "missing": "not_collected"
+    },
+    "marital_status@2": {
+     "missing": "no_record"
+    },
+    "marital_status@3": {
+     "missing": "no_record"
+    },
+    "marital_status@4": {
+     "missing": "missing_code"
+    }
+   },
+   "truth": "unknown"
+  },
+  {
+   "text": "marital_status@first = never_married and marital_status@last = married",
+   "view_wave": 1,
+   "values": {
+    "marital_status@1": {
+     "missing": "no_record"
+    },
+    "marital_status@2": "never_married",
+    "marital_status@3": "married",
+    "marital_status@4": {
+     "missing": "no_record"
+    }
+   },
+   "truth": "true"
+  },
+  {
+   "text": "marital_status@first != marital_status@last",
+   "view_wave": 4,
+   "values": {
+    "marital_status@1": {
+     "missing": "no_record"
+    },
+    "marital_status@2": "never_married",
+    "marital_status@3": "married",
+    "marital_status@4": {
+     "missing": "no_record"
+    }
+   },
+   "truth": "true"
+  },
+  {
+   "text": "marital_status@1 != marital_status@2",
+   "view_wave": 4,
+   "values": {
+    "marital_status@1": {
+     "missing": "no_record"
+    },
+    "marital_status@2": "never_married",
+    "marital_status@3": "married",
+    "marital_status@4": {
+     "missing": "no_record"
+    }
+   },
+   "truth": "unknown"
+  },
+  {
+   "text": "household_income@1 / household_size@1 > 100",
+   "view_wave": 1,
+   "values": {
+    "household_income@1": 1000,
+    "household_income@2": 2500,
+    "household_size@1": 0,
+    "household_size@2": 4,
+    "household_income@3": {
+     "missing": "missing_code"
+    }
+   },
+   "truth": "unknown"
+  },
+  {
+   "text": "household_income@2 / household_size@2 > 600",
+   "view_wave": 1,
+   "values": {
+    "household_income@1": 1000,
+    "household_income@2": 2500,
+    "household_size@1": 0,
+    "household_size@2": 4,
+    "household_income@3": {
+     "missing": "missing_code"
+    }
+   },
+   "truth": "true"
+  },
+  {
+   "text": "household_income@2 > household_income@1 * 1.5",
+   "view_wave": 1,
+   "values": {
+    "household_income@1": 1000,
+    "household_income@2": 2500,
+    "household_size@1": 0,
+    "household_size@2": 4,
+    "household_income@3": {
+     "missing": "missing_code"
+    }
+   },
+   "truth": "true"
+  },
+  {
+   "text": "household_income@3 > household_income@1 * 1.5",
+   "view_wave": 1,
+   "values": {
+    "household_income@1": 1000,
+    "household_income@2": 2500,
+    "household_size@1": 0,
+    "household_size@2": 4,
+    "household_income@3": {
+     "missing": "missing_code"
+    }
+   },
+   "truth": "unknown"
+  },
+  {
+   "text": "household_income@3 is missing and household_income@2 >= 2500",
+   "view_wave": 1,
+   "values": {
+    "household_income@1": 1000,
+    "household_income@2": 2500,
+    "household_size@1": 0,
+    "household_size@2": 4,
+    "household_income@3": {
+     "missing": "missing_code"
+    }
+   },
+   "truth": "true"
+  },
+  {
+   "text": "round(household_income@1 / 400, 0) = 3",
+   "view_wave": 1,
+   "values": {
+    "household_income@1": 1000,
+    "household_income@2": 2500,
+    "household_size@1": 0,
+    "household_size@2": 4,
+    "household_income@3": {
+     "missing": "missing_code"
+    }
+   },
+   "truth": "true"
+  },
+  {
+   "text": "round(0 - household_income@1 / 400, 0) = -3",
+   "view_wave": 1,
+   "values": {
+    "household_income@1": 1000,
+    "household_income@2": 2500,
+    "household_size@1": 0,
+    "household_size@2": 4,
+    "household_income@3": {
+     "missing": "missing_code"
+    }
+   },
+   "truth": "true"
+  },
+  {
+   "text": "round(household_income@2 / 1000, 1) = 2.5",
+   "view_wave": 1,
+   "values": {
+    "household_income@1": 1000,
+    "household_income@2": 2500,
+    "household_size@1": 0,
+    "household_size@2": 4,
+    "household_income@3": {
+     "missing": "missing_code"
+    }
+   },
+   "truth": "true"
+  },
+  {
+   "text": "abs(household_income@1 - household_income@2) = 1500",
+   "view_wave": 1,
+   "values": {
+    "household_income@1": 1000,
+    "household_income@2": 2500,
+    "household_size@1": 0,
+    "household_size@2": 4,
+    "household_income@3": {
+     "missing": "missing_code"
+    }
+   },
+   "truth": "true"
+  },
+  {
+   "text": "min(household_income@1, household_income@2) < max(household_income@1, household_income@2)",
+   "view_wave": 1,
+   "values": {
+    "household_income@1": 1000,
+    "household_income@2": 2500,
+    "household_size@1": 0,
+    "household_size@2": 4,
+    "household_income@3": {
+     "missing": "missing_code"
+    }
+   },
+   "truth": "true"
+  },
+  {
+   "text": "min(household_income@1, household_income@3) < 5000",
+   "view_wave": 1,
+   "values": {
+    "household_income@1": 1000,
+    "household_income@2": 2500,
+    "household_size@1": 0,
+    "household_size@2": 4,
+    "household_income@3": {
+     "missing": "missing_code"
+    }
+   },
+   "truth": "unknown"
+  },
+  {
+   "text": "employment_status@1 = employment_status@2",
+   "view_wave": 1,
+   "values": {
+    "employment_status@1": "employed",
+    "employment_status@2": "employed"
+   },
+   "truth": "true"
+  },
+  {
+   "text": "employment_status@1 != employment_status@2",
+   "view_wave": 1,
+   "values": {
+    "employment_status@1": "employed",
+    "employment_status@2": {
+     "missing": "no_record"
+    }
+   },
+   "truth": "unknown"
+  }
+ ],
+ "completions": [
+  {
+   "text": "",
+   "cursor": 0,
+   "expect": {
+    "replace": {
+     "start": 0,
+     "end": 0
+    },
+    "options": [
+     {
+      "kind": "concept"
+     },
+     {
+      "kind": "keyword",
+      "words": [
+       "not",
+       "exists",
+       "every"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "text": "marital_status = ",
+   "cursor": 17,
+   "expect": {
+    "replace": {
+     "start": 17,
+     "end": 17
+    },
+    "options": [
+     {
+      "kind": "state",
+      "concept": "marital_status"
+     }
+    ]
+   }
+  },
+  {
+   "text": "marital_status is missing(no",
+   "cursor": 28,
+   "expect": {
+    "replace": {
+     "start": 26,
+     "end": 28
+    },
+    "options": [
+     {
+      "kind": "reason"
+     }
+    ]
+   }
+  },
+  {
+   "text": "exists waves a < b: marital_status@",
+   "cursor": 35,
+   "expect": {
+    "replace": {
+     "start": 35,
+     "end": 35
+    },
+    "options": [
+     {
+      "kind": "wave"
+     },
+     {
+      "kind": "variable",
+      "names": [
+       "a",
+       "b"
+      ]
+     },
+     {
+      "kind": "keyword",
+      "words": [
+       "first",
+       "last"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "text": "age >= 18 an",
+   "cursor": 12,
+   "expect": {
+    "replace": {
+     "start": 10,
+     "end": 12
+    },
+    "options": [
+     {
+      "kind": "keyword",
+      "words": [
+       "and",
+       "or",
+       "in"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "text": "rou",
+   "cursor": 3,
+   "expect": {
+    "replace": {
+     "start": 0,
+     "end": 3
+    },
+    "options": [
+     {
+      "kind": "concept"
+     },
+     {
+      "kind": "keyword",
+      "words": [
+       "not",
+       "exists",
+       "every"
+      ]
+     },
+     {
+      "kind": "function",
+      "names": [
+       "round"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}

@@ -2,9 +2,20 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass
 
-from .model import Concept, Entity, Kind, MissingReason, Source
+from explorer.modules.language import Definition
+
+from .model import Concept, Entity, FrozenMap, Kind, MissingReason, Source
+
+
+@dataclass(frozen=True)
+class DerivedPlan:
+    """Evaluate `definition` in the plan's wave over `inputs`, the plans of every (concept, wave) it reads; a flag's
+    predicate is already ground for this wave. Missing values follow docs/design/phase5.md §5.3."""
+
+    definition: Definition
+    inputs: FrozenMap[tuple[str, int], ValuePlan]
 
 
 @dataclass(frozen=True)
@@ -15,6 +26,7 @@ class ValuePlan:
     missing (`MISSING_CODE`) when blank or one of the source's `missing` codes; for a category, the state its source
     code maps to, or `UNMAPPED`; for a number or money, `OUT_OF_RANGE` below `minimum` or above `maximum`.
     No sources means the concept is `NOT_COLLECTED` in the wave; no source holding a record means `NO_RECORD`.
+    A derived concept is read through its `derivation` instead of sources.
     """
 
     concept: str
@@ -24,6 +36,12 @@ class ValuePlan:
     sources: tuple[Source, ...]
     minimum: float | None
     maximum: float | None
+    _: KW_ONLY
+    derivation: DerivedPlan | None = None
+
+    @property
+    def collected(self) -> bool:
+        return bool(self.sources) or self.derivation is not None
 
 
 @dataclass(frozen=True)

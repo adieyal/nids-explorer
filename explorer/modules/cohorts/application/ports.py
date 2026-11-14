@@ -16,6 +16,10 @@ class PredicateRules(Protocol):
 
     def to_document(self, predicate: Predicate) -> str: ...
 
+    def revision(self) -> int:
+        """The concept revision; members resolved under an older one are stale."""
+        ...
+
     def from_document(self, text: str) -> Predicate:
         """Raises `PredicateDocumentError` when `text` is not a predicate document."""
         ...

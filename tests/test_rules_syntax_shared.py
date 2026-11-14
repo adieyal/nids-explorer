@@ -1,4 +1,5 @@
-"""Filter syntax cases shared with the frontend codec (frontend/features/filters/syntax.ts).
+"""Filter syntax cases shared with the frontend codec (frontend/features/filters/syntax.ts), run through the rule
+parser (docs/design/phase5.md §1.1).
 
 tests/fixtures/filter_syntax_cases.json is the contract between the two parsers: each valid case's parsed
 structure and canonical text, and each invalid case's offending fragment, must match on both sides. Compound cases
@@ -114,7 +115,7 @@ class SharedSyntaxCasesTest(unittest.TestCase):
                 self.assertEqual(format_filter(parse_filter(case['canonical'])), case['canonical'])
 
     def test_invalid_cases_name_the_offending_fragment(self) -> None:
-        for case in CASES['invalid']:
+        for case in CASES['invalid'] + CASES['invalid_rule_parser']:
             with self.subTest(text=case['text']):
                 with self.assertRaises(FilterSyntaxError) as raised:
                     parse_filter(case['text'])

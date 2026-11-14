@@ -1,30 +1,42 @@
-"""Rules: predicates over concept values, their filter syntax, validation and three-valued meaning."""
+"""Rules: selecting people for a predicate, checking rule texts, and validation and three-valued meaning against
+concepts.
 
-from .application.ports import ConceptLookup, PeopleMatcher
-from .domain.documents import PredicateDocumentError
-from .domain.evaluation import Missing, Truth, Value
-from .domain.predicates import (
+The node types, the filter syntax, the predicate documents, the checks and the evaluator belong to `language`; they are
+re-exported here so that existing import sites keep working.
+"""
+
+from explorer.modules.language import (
     And,
     Condition,
+    FilterSyntaxError,
     FixedWave,
     InRange,
     InStates,
     IsMissing,
+    Issue,
+    Missing,
     Not,
     Or,
     Predicate,
+    PredicateDocumentError,
+    Truth,
+    ValidationReport,
     ViewWave,
     WaveRef,
     wave_number,
 )
-from .domain.syntax import FilterSyntaxError
-from .domain.validation import Issue, ValidationReport
+from explorer.modules.language import ReadingValue as Value
+
+from .application.dtos import Diagnostic, RuleCheck
+from .application.errors import RuleTimeout
+from .application.ports import ConceptLookup, PeopleMatcher
 from .facade import RulesFacade
 
 __all__ = [
     'And',
     'ConceptLookup',
     'Condition',
+    'Diagnostic',
     'FilterSyntaxError',
     'FixedWave',
     'InRange',
@@ -37,6 +49,8 @@ __all__ = [
     'PeopleMatcher',
     'Predicate',
     'PredicateDocumentError',
+    'RuleCheck',
+    'RuleTimeout',
     'RulesFacade',
     'Truth',
     'ValidationReport',
