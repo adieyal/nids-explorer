@@ -1,6 +1,7 @@
 """The server runs several app processes over one user store (`python -m explorer --workers N`): a write in one must be
 seen by the next request to any other, and the store's migration must not run twice at once."""
 
+from concurrent.futures import ProcessPoolExecutor
 from contextlib import closing
 from multiprocessing import get_context
 from pathlib import Path
@@ -12,7 +13,7 @@ from flask.testing import FlaskClient
 from werkzeug.test import TestResponse
 
 from explorer.app import create_app
-from explorer.composition import migrate_store
+from explorer.composition import migrate_store, prepare_store
 from explorer.modules.concepts import NewConcept
 from explorer.modules.language import definition_to_document, parse_definition
 from explorer.persistence.sqlite.cohort_schema import SCHEMA_VERSION
@@ -155,3 +156,24 @@ def user_version(store: Path) -> int:
 
 if __name__ == '__main__':
     unittest.main()
+
+
+class SeedTests(unittest.TestCase):
+    def test_an_app_seeded_by_the_preparing_process_answers_as_an_unseeded_one(self) -> None:
+        """The server reads the life events' relations in its spawned preparing process and seeds every worker with
+        them; the seeds cross the process boundary keyed on the plan, and must answer exactly what a worker computes."""
+        with tempfile.TemporaryDirectory() as root:
+            store = Path(root) / 'cohorts.sqlite'
+            with ProcessPoolExecutor(max_workers=1, mp_context=get_context('spawn')) as process:
+                seeds = process.submit(prepare_store, store).result()
+            self.assertEqual(len(seeds), 28)  # nine events, three or four waves each
+            seeded = create_app(store, seeds=seeds).test_client()
+            unseeded = create_app(store).test_client()
+            states = '&'.join(f'c={key}' for key in ('event_birth', 'event_moved_household', 'event_school_exit'))
+            for path in (
+                '/people/301016/timeline?domain=life_events',
+                '/people/301017/timeline?domain=life_events',
+                f'/distribution/states?{states}&state=yes',
+            ):
+                with self.subTest(path=path):
+                    self.assertEqual(body(seeded.get(path)), body(unseeded.get(path)))
