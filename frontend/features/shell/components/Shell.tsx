@@ -31,6 +31,7 @@ const navigation = [
     links: [
       { path: "/", label: "Overview", cohortParams: true },
       { path: "/cohort", label: "Cohorts", cohortParams: true },
+      { path: "/rules", label: "Rules", cohortParams: true },
     ],
   },
   {

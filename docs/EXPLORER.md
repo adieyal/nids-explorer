@@ -42,6 +42,10 @@ The **Active cohort** selector is available throughout the site. It scopes overv
 
 Saved groups persist in `data/cohorts.sqlite`, separately from the read-only survey database. The browser remembers the active group for 30 days. **Manage saved cohorts** lists the saved names and definitions. Choose **Entire dataset** to clear the scope. Saving does not rewrite an existing cohort; use a different name for another snapshot.
 
+## Write a rule
+
+**Rules** in the navigation opens the rule editor with the current wave, cohort and filters. Write conditions in words, such as `age in 13..19 and employment_status = employed`, or across waves, such as `exists waves a < b: marital_status@a = married and marital_status@b = divorced_separated` or `employment_status = employed in every wave`. The compact filter syntax (`gender:female;age:13..19`) is accepted too. Ctrl+Space suggests concepts, states, keywords and waves. Syntax errors are underlined as you type. A pause in typing checks the rule and shows how many of the wave's people match, its warnings, and the SQL on request. Once the rule checks, the page URL holds it, so **Open in overview** and links carry it. **Save as cohort** stores it as a dynamic cohort or a snapshot; **Save as concept** stores it as a yes/no concept named `my.<key>`. A filter chip's **Edit as text** uses the same editor. The grammar is in `docs/design/phase5.md` §1.
+
 ## Follow a person's history
 
 Use the lookup bar or select a person from the cohort. All four waves remain visible, including explicit no-evidence states. Selecting a wave changes the detail cards, source module and roster associations. The cohort's age or employment filters do not suppress the person's other waves.

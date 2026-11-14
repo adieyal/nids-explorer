@@ -5,6 +5,7 @@ import { useEffect, useId, useMemo, useState } from "react";
 import { conceptEntry } from "@/features/concepts";
 import { useNavigate } from "@/features/shell";
 import { href, type Issue, type Predicate } from "@/lib/api";
+import { readScope } from "@/lib/scope";
 import { Chip } from "@/ui";
 import { conditionsOf, formatLiterals, literalsOf, type Literal } from "../compound";
 import {
@@ -101,11 +102,14 @@ export function FilterChips({
   predicate,
   current,
   issues,
+  wave,
 }: {
   concepts: FilterConcept[];
   predicate: Predicate | undefined;
   current: boolean;
   issues: Issue[];
+  // The viewed wave, which "Edit as text" checks a chip's rule in.
+  wave: number;
 }) {
   const navigate = useNavigate(),
     pathname = usePathname(),
@@ -355,6 +359,8 @@ export function FilterChips({
                 {open && (
                   <ChipEditor
                     text={chip.text}
+                    wave={wave}
+                    cohort={readScope(search).cohort}
                     literals={chip.literals}
                     error={chip.error}
                     label={conditionLabel}

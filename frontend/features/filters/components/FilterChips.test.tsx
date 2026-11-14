@@ -20,6 +20,7 @@ const html = (issues: Issue[]) =>
       predicate={{ filters: ["nope:1..2"], warnings: [] }}
       current
       issues={issues}
+      wave={4}
     />,
   );
 const times = (markup: string, text: string) => markup.split(text).length - 1;

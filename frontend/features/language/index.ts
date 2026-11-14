@@ -16,6 +16,8 @@ export {
   parseExpression,
   parseFilters,
   parseRule,
+  tokenize,
+  type Highlight,
   type ParsedDefinition,
   type ParsedRule,
   type Spans,

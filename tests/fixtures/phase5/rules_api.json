@@ -1,0 +1,67 @@
+{
+  "_source": "docs/design/phase5.md §8. rule_check_* and concept_create_request are the §8 examples verbatim; concept_check_ok and concept_detail follow the §8.2 field lists, which give no literal example.",
+  "rule_check_request": {
+    "text": "exists waves a < b: marital_status@a in {married, living_with_partner} and marital_status@b = divorced_separated",
+    "wave": 1,
+    "cohort": null,
+    "count": true,
+    "sql": false
+  },
+  "rule_check_ok": {
+    "ok": true,
+    "filters": [
+      "exists waves a<b:marital_status:married,living_with_partner@a;marital_status:divorced_separated@b"
+    ],
+    "readable": "exists waves a < b:\n  marital_status@a in {married, living_with_partner} and marital_status@b = divorced_separated",
+    "errors": [],
+    "warnings": [],
+    "count": 308,
+    "population": 31141,
+    "sql": null,
+    "elapsed_ms": 87
+  },
+  "rule_check_error": {
+    "ok": false,
+    "filters": null,
+    "readable": null,
+    "errors": [
+      {
+        "message": "no concept is called 'mariatl_status'",
+        "concept": "mariatl_status",
+        "start": 20,
+        "end": 34
+      }
+    ],
+    "warnings": [],
+    "count": null,
+    "population": null,
+    "sql": null,
+    "elapsed_ms": null
+  },
+  "concept_check_ok": {
+    "ok": true,
+    "errors": [],
+    "warnings": [],
+    "readable": "household_income / household_residents",
+    "kind": "money",
+    "unit": "per month per resident",
+    "entity": "household",
+    "waves": [1, 2, 3, 4],
+    "states": null
+  },
+  "concept_create_request": {
+    "key": "my.income_per_capita",
+    "title": "Income per resident",
+    "definition": "household_income / household_residents",
+    "unit": "per month per resident",
+    "note": ""
+  },
+  "concept_detail": {
+    "key": "my.teen_worker",
+    "title": "Employed teenager",
+    "provenance": "user",
+    "definition": "age in 13..19 and employment_status = employed",
+    "status": "ok",
+    "issues": []
+  }
+}

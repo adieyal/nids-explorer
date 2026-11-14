@@ -116,6 +116,40 @@ export function parseExpression(text: string): Predicate {
   return parsed.predicate;
 }
 
+// A token of rule text for highlighting; `ident` is split into reserved words
+// and other names.
+export type Highlight = {
+  kind: "keyword" | "name" | "number" | "string" | "symbol" | "atom" | "bad";
+  start: number;
+  end: number;
+};
+
+// The tokens of `text` as the scanner reads them, for the editor's
+// highlighting. A run holding `:` with text after it is one compact condition
+// atom. Never throws: what the scanner rejects (an unclosed string) is `bad`.
+export function tokenize(text: string): Highlight[] {
+  const parser = new Parser(text, "rule"),
+    tokens: Highlight[] = [];
+  for (let start = parser.skip(); start < text.length; start = parser.skip()) {
+    let token: Token;
+    const atom = parser.atomAt(start),
+      colon = atom ? start + atom.text.indexOf(":") : -1;
+    if (atom && colon + 1 < atom.end) token = atom;
+    else
+      try {
+        token = parser.tokenAt(start, false);
+      } catch (error) {
+        if (!(error instanceof RuleSyntaxError)) throw error;
+        token = { kind: "bad", text: "", start, end: Math.max(error.end, start + 1) };
+      }
+    const kind =
+      token.kind === "ident" ? (RESERVED.has(token.text) ? "keyword" : "name") : token.kind;
+    if (kind !== "end") tokens.push({ kind, start: token.start, end: token.end });
+    parser.position = Math.max(token.end, start + 1);
+  }
+  return tokens;
+}
+
 type Token = {
   kind: "ident" | "number" | "string" | "symbol" | "atom" | "end" | "bad";
   text: string;
