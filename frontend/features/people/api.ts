@@ -19,7 +19,7 @@ const cellSchema = z.union([
   z.null(),
 ]);
 
-const timelineSchema = z.object({
+export const timelineSchema = z.object({
   pid: z.number(),
   domain: z.string(),
   waves: z

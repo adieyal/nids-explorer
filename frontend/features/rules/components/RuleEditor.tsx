@@ -20,6 +20,7 @@ import {
 import { useEffect, useRef, useState } from "react";
 import { conceptEntry, searchConcepts } from "@/features/concepts";
 import {
+  RELATIVES,
   RuleSyntaxError,
   expectedAt,
   parseDefinition,
@@ -85,7 +86,7 @@ export function RuleEditor(props: RuleEditorProps) {
       extensions: [
         history(),
         keymap.of([...completionKeymap, ...defaultKeymap, ...historyKeymap]),
-        autocompletion({ override: [(context) => complete(context)] }),
+        autocompletion({ override: [(context) => complete(context, latest.current.mode)] }),
         linter((current) => diagnostics(current, latest.current.mode, answer.current), {
           delay: 0,
         }),
@@ -200,16 +201,25 @@ function diagnostics(
   return [...placed(answer.result.errors, "error"), ...placed(answer.result.warnings, "warning")];
 }
 
+// A `mother.`, `father.` or `partner.` prefix on the word being typed.
+const RELATIVE_PREFIX = new RegExp(`^(?:${RELATIVES.join("|")})\\.`);
+
 // Completions from `expectedAt`: concepts from the concept search, states
 // from the concept's definition (fetched once per key for the page), the
-// rest from the codec. Unasked, the list opens only while a word is typed or
+// rest from the codec. After a relative's prefix only concepts are offered,
+// searched without it. Unasked, the list opens only while a word is typed or
 // right after `@`, `{`, `,` or `(`.
-async function complete(context: CompletionContext): Promise<CompletionResult | null> {
+async function complete(
+  context: CompletionContext,
+  mode: "rule" | "definition",
+): Promise<CompletionResult | null> {
   const text = context.state.doc.toString(),
-    expectation = expectedAt(text, context.pos),
-    from = expectation.replace.start,
-    prefix = text.slice(from, context.pos);
-  if (!context.explicit && !prefix && !/[@{,(]\s*$/.test(text.slice(0, context.pos))) return null;
+    expectation = expectedAt(text, context.pos, mode),
+    typed = text.slice(expectation.replace.start, context.pos),
+    relative = RELATIVE_PREFIX.exec(typed)?.[0] ?? "",
+    from = expectation.replace.start + relative.length,
+    prefix = typed.slice(relative.length);
+  if (!context.explicit && !typed && !/[@{,(]\s*$/.test(text.slice(0, context.pos))) return null;
   const options: Completion[] = [];
   for (const option of expectation.options) {
     if (option.kind === "concept" && prefix) {
@@ -220,7 +230,8 @@ async function complete(context: CompletionContext): Promise<CompletionResult | 
         ...found.map((concept) => ({ label: concept.key, detail: concept.title, type: "variable" })),
       );
     } else if (option.kind === "state") {
-      const entry = await conceptEntry(option.concept);
+      // The state belongs to the concept, whoever's value is read.
+      const entry = await conceptEntry(option.concept.replace(RELATIVE_PREFIX, ""));
       options.push(
         ...startingWith(
           entry.states.map((state) => ({ label: state.key, detail: state.label, type: "enum" })),
@@ -229,7 +240,7 @@ async function complete(context: CompletionContext): Promise<CompletionResult | 
       );
     }
   }
-  options.push(...codecCompletions(expectation, prefix));
+  if (!relative) options.push(...codecCompletions(expectation, prefix));
   return options.length ? { from, options, filter: false } : null;
 }
 

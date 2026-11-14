@@ -1,7 +1,14 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { jsonRequest, pageSchema, RequestError } from "./api";
+import { jsonRequest, MISSING_REASON_LABELS, missingReasonSchema, pageSchema, RequestError } from "./api";
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("missing reasons", () => {
+  it("include no_relative, with a label", () => {
+    expect(missingReasonSchema.parse("no_relative")).toBe("no_relative");
+    expect(MISSING_REASON_LABELS.no_relative).toBe("no linked relative");
+  });
+});
 
 describe("jsonRequest", () => {
   it("reads the message and issues of a 400, including a null concept", async () => {

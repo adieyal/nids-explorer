@@ -1,10 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { MISSING_REASON_LABELS, missingReasonSchema } from "@/lib/api";
-import type { FilterConcept } from "../labels";
+import { Field, Select } from "@/ui";
+import { RELATIVE_LABELS, type FilterConcept } from "../labels";
 import {
+  RELATIVES,
   formatFilter,
   formatNumber,
   type Filter,
+  type Relative,
   type WaveRef,
 } from "@/features/language";
 import styles from "./Filters.module.css";
@@ -22,6 +25,8 @@ type Draft = {
   maximum: string;
   upperInclusive: boolean;
   at: WaveRef;
+  // Whose value is read; null is the person's own.
+  of: Relative | null;
 };
 
 function draftFrom(filter: Filter | null): Draft {
@@ -33,6 +38,7 @@ function draftFrom(filter: Filter | null): Draft {
     maximum: "",
     upperInclusive: true,
     at: filter?.at ?? "view",
+    of: filter?.of ?? null,
   };
   switch (filter?.kind) {
     case "in":
@@ -54,14 +60,15 @@ function draftFrom(filter: Filter | null): Draft {
 // The filter the draft describes, or why it does not describe one yet.
 function filterFrom(draft: Draft, concept: FilterConcept): Filter | string {
   const { key } = concept,
-    { at } = draft;
+    { at } = draft,
+    of = draft.of ? { of: draft.of } : {};
   if (draft.missing) {
     const known: string[] = missingReasonSchema.options;
     const reasons = [
       ...known.filter((reason) => draft.reasons.includes(reason)),
       ...draft.reasons.filter((reason) => !known.includes(reason)),
     ];
-    return { kind: "missing", concept: key, reasons, at };
+    return { kind: "missing", concept: key, reasons, at, ...of };
   }
   if (concept.kind === "category") {
     const known = concept.states.map((state) => state.key);
@@ -70,7 +77,7 @@ function filterFrom(draft: Draft, concept: FilterConcept): Filter | string {
       ...draft.states.filter((state) => !known.includes(state)),
     ];
     return states.length
-      ? { kind: "in", concept: key, states, at }
+      ? { kind: "in", concept: key, states, at, ...of }
       : "Choose at least one value.";
   }
   const minimum = bound(draft.minimum),
@@ -86,6 +93,7 @@ function filterFrom(draft: Draft, concept: FilterConcept): Filter | string {
     maximum,
     upperInclusive: maximum === null || draft.upperInclusive,
     at,
+    ...of,
   };
 }
 
@@ -316,6 +324,21 @@ export function FilterEditor({
           )}
         </select>
       </label>
+      <Field label="Whose value">
+        <Select
+          value={draft.of ?? ""}
+          onChange={(event) =>
+            change({ ...draft, of: (event.target.value || null) as Relative | null })
+          }
+        >
+          <option value="">Person</option>
+          {RELATIVES.map((relative) => (
+            <option key={relative} value={relative}>
+              {RELATIVE_LABELS[relative]}
+            </option>
+          ))}
+        </Select>
+      </Field>
       {typeof result === "string" && (
         <p className={styles.hint} role="status">
           {result}

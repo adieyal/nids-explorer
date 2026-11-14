@@ -174,8 +174,8 @@ const CHECK_DELAY_MS = 300;
 describe("ConceptForm", () => {
   let root: Root, host: HTMLDivElement;
   const bodies: { definition: string; key: string | null }[] = [];
-  const render = (concept?: UserConcept) =>
-    act(() => root.render(<ConceptForm concept={concept} />));
+  const render = (concept?: UserConcept, copy?: { title: string; definition: string }) =>
+    act(() => root.render(<ConceptForm concept={concept} copy={copy} />));
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
@@ -214,6 +214,18 @@ describe("ConceptForm", () => {
     expect(inferred).toContain("Household");
     expect(inferred).toContain("1, 2, 3, 4");
     expect(host.querySelector<HTMLInputElement>("input[name=key]")!.value).toBe("my.income_per_capita");
+  });
+
+  it("starts a new concept from a copy: its title and definition filled in, checked as new", async () => {
+    const definition = "marital_status@previous != married and marital_status = married";
+    render(undefined, { title: "Copy of Married since the previous wave", definition });
+    expect(host.querySelector<HTMLInputElement>("input[name=title]")!.value).toBe(
+      "Copy of Married since the previous wave",
+    );
+    expect(host.querySelector<HTMLInputElement>("input[name=definition]")!.value).toBe(definition);
+    expect(host.querySelector<HTMLInputElement>("input[name=key]")!.value).toBe("");
+    await act(async () => vi.advanceTimersByTime(CHECK_DELAY_MS));
+    expect(bodies).toEqual([{ definition, key: null }]);
   });
 
   it("asks a new concept for its key and checks nothing while the definition is empty", async () => {
