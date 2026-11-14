@@ -10,7 +10,7 @@
 // `..b`, `a..`, `..<b`, `missing` or `missing(r1,r2)`. Numbers are decimals and
 // may be negative; formatting writes them canonically.
 import { FilterSyntaxError, RuleSyntaxError, quoted } from "./spans";
-import type { Filter, InRange, WaveRef } from "./types";
+import type { Filter, InRange, Relative, WaveRef } from "./types";
 
 export const KEY = /^[a-z][a-z0-9_]*$/;
 export const CONCEPT = /^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?$/;
@@ -23,9 +23,35 @@ export const RESERVED: ReadonlySet<string> = new Set(
   (
     "and or not in is missing exists every wave waves any consecutive first " +
     "last view members where count sum mean min max abs round recode bins " +
-    "drop define true false"
+    "drop define true false mother father partner moved resident_overlap " +
+    "household previous"
   ).split(" "),
 );
+export const RELATIVES: readonly Relative[] = ["mother", "father", "partner"];
+
+// A `mother.`, `father.` or `partner.` prefix of the key `written` (at `start`
+// in `text`): the relative and the length of the prefix, or `[null, 0]`. A
+// relative's relative is a RuleSyntaxError (docs/design/phase6.md §2.2).
+export function relativePrefix(text: string, start: number, written: string): [Relative | null, number] {
+  const [word, dot, rest] = partition(written, ".");
+  if (!dot || !(RELATIVES as readonly string[]).includes(word)) return [null, 0];
+  const [second, secondDot] = partition(rest, ".");
+  if (secondDot && (RELATIVES as readonly string[]).includes(second)) {
+    const offset = start + word.length + 1;
+    throw new RuleSyntaxError(
+      text,
+      offset,
+      offset + second.length,
+      `a relative's relative can't be read; write ${word}.${rest.slice(second.length + 1)}`,
+    );
+  }
+  return [word as Relative, word.length + 1];
+}
+
+// The concept key as written, with the relative's prefix: `mother.age`.
+export function relativeKey(concept: string, of: Relative | undefined): string {
+  return of === undefined ? concept : `${of}.${concept}`;
+}
 
 // Parses one condition on its own, as phase 4 did; throws FilterSyntaxError,
 // which also refuses a wave variable, since no quantifier can bind it.
@@ -49,22 +75,26 @@ export function parseFilter(text: string): Filter {
 
 // Parses one condition atom; a RuleSyntaxError gives offsets within `text`.
 export function parseAtom(text: string): Filter {
-  const [concept, colon, rest] = partition(text, ":");
+  const [written, colon, rest] = partition(text, ":");
   if (!colon)
     throw new RuleSyntaxError(text, 0, text.length, "expected '<concept>:<condition>'");
+  const [of, prefix] = relativePrefix(text, 0, written);
+  const concept = written.slice(prefix);
   if (!CONCEPT.test(concept))
     throw new RuleSyntaxError(
       text,
-      0,
-      concept.length,
+      prefix,
+      written.length,
       `${quoted(concept)} is not a concept key`,
     );
   const [expr, atSign, waveText] = partition(rest, "@");
-  const exprStart = concept.length + 1;
+  const exprStart = written.length + 1;
   let at: WaveRef = "view";
   if (atSign) at = wave(text, waveText, exprStart + expr.length + 1);
   if (!expr) throw new RuleSyntaxError(text, 0, text.length, "the condition is empty");
-  if (expr === "missing") return { kind: "missing", concept, reasons: [], at };
+  // `of` is set only for a relative, so documents without it keep their shape.
+  const relative = of === null ? {} : { of };
+  if (expr === "missing") return { kind: "missing", concept, reasons: [], at, ...relative };
   if (expr.startsWith("missing(")) {
     if (!expr.endsWith(")"))
       throw new RuleSyntaxError(
@@ -79,15 +109,16 @@ export function parseAtom(text: string): Filter {
       concept,
       reasons: keys(text, listed, exprStart + "missing(".length, "missing reason", KEY),
       at,
+      ...relative,
     };
   }
-  if (expr.includes("..")) return range(text, concept, expr, exprStart, at);
-  return { kind: "in", concept, states: keys(text, expr, exprStart, "state", STATE), at };
+  if (expr.includes("..")) return { ...range(text, concept, expr, exprStart, at), ...relative };
+  return { kind: "in", concept, states: keys(text, expr, exprStart, "state", STATE), at, ...relative };
 }
 
 function wave(text: string, written: string, start: number): WaveRef {
   if (WAVE.test(written)) return Number(written);
-  if (written === "first" || written === "last") return written;
+  if (written === "first" || written === "last" || written === "previous") return written;
   if (KEY.test(written) && !RESERVED.has(written)) return { var: written };
   throw new RuleSyntaxError(
     text,
@@ -98,7 +129,6 @@ function wave(text: string, written: string, start: number): WaveRef {
 }
 
 export function formatFilter(filter: Filter): string {
-  if (filter.of !== undefined) throw new Error("relative conditions are phase 6 (P6-5)");
   let expr: string;
   switch (filter.kind) {
     case "in":
@@ -111,7 +141,7 @@ export function formatFilter(filter: Filter): string {
       expr = filter.reasons.length ? `missing(${filter.reasons.join(",")})` : "missing";
       break;
   }
-  return `${filter.concept}:${expr}${waveSuffix(filter.at)}`;
+  return `${relativeKey(filter.concept, filter.of)}:${expr}${waveSuffix(filter.at)}`;
 }
 
 export function formatBounds(
@@ -129,7 +159,6 @@ export function formatBounds(
 // not written.
 export function waveSuffix(at: WaveRef): string {
   if (at === "view") return "";
-  if (at === "previous") throw new Error("previous waves are phase 6 (P6-5)");
   return `@${typeof at === "object" ? at.var : at}`;
 }
 

@@ -6,6 +6,7 @@ from pathlib import Path
 import unittest
 
 from explorer.modules.language import (
+    RESERVED,
     And,
     Arithmetic,
     Call,
@@ -13,15 +14,22 @@ from explorer.modules.language import (
     Every,
     Exists,
     FilterSyntaxError,
+    FixedWave,
+    InRange,
     InStates,
     Members,
+    Moved,
     Not,
     Number,
+    Observed,
+    ObservedWave,
     Or,
     Order,
     Predicate,
+    PreviousWave,
     Reading,
     Relation,
+    Relative,
     RuleSyntaxError,
     Value,
     ViewWave,
@@ -232,6 +240,62 @@ class FilterEntryTest(unittest.TestCase):
             parse_filters(['gender = female and age >= 18', 'race:african']),
             parse_filters(['gender:female', 'age:18..', 'race:african']),
         )
+
+
+class RelationalSyntaxTest(unittest.TestCase):
+    """docs/design/phase6.md §2.2 beyond the fixture rows."""
+
+    def test_a_relative_prefix_is_split_from_the_concept_key(self) -> None:
+        expected = InStates('adult.a_marstt', ('1',), FixedWave(2), of=Relative.MOTHER)
+        for text in ('mother.adult.a_marstt:1@2', 'mother.adult.a_marstt@2 = 1'):
+            with self.subTest(text=text):
+                self.assertEqual(parse_rule(text).predicate, expected)
+        self.assertEqual(
+            parse_rule('father.age@first < 30').predicate,
+            InRange('age', None, 30.0, False, ObservedWave(Observed.FIRST), of=Relative.FATHER),
+        )
+        self.assertEqual(format_readable(expected), 'mother.adult.a_marstt@2 = 1')
+
+    def test_new_reserved_words(self) -> None:
+        for word in ('mother', 'father', 'partner', 'moved', 'resident_overlap', 'household', 'previous'):
+            with self.subTest(word=word):
+                self.assertIn(word, RESERVED)
+                with self.assertRaises(RuleSyntaxError) as caught:
+                    parse_rule(f'age > 3 and {word} = 3')
+                self.assertEqual(caught.exception.message, f'{word!r} is a reserved word')
+                with self.assertRaises(RuleSyntaxError):
+                    parse_rule(f'exists wave {word}: age@{word} > 3')
+
+    def test_previous_parses_in_rules_and_definitions(self) -> None:
+        self.assertEqual(
+            parse_rule('marital_status:married@previous').predicate,
+            InStates('marital_status', ('married',), PreviousWave()),
+        )
+        definition = parse_definition('resident_overlap(household@previous, household) < 0.5').definition
+        self.assertEqual(format_compact(definition.predicate), 'resident_overlap(household@previous,household)<0.5')  # type: ignore[union-attr]
+
+    def test_in_every_wave_reaches_household_waves(self) -> None:
+        predicate = parse_rule('moved(1, view) in every wave').predicate
+        self.assertEqual(predicate, Every(('w',), (), Moved(FixedWave(1), WaveVar('w'))))
+
+    def test_household_wave_errors(self) -> None:
+        rows = (
+            ('moved(1, first)', 9, 14, "'first' is a reserved word, not a wave variable"),
+            ('moved(1, 2.5)', 9, 12, "expected a wave, found '2.5'"),
+            (
+                'resident_overlap(household)',
+                0,
+                27,
+                'resident_overlap needs two households: resident_overlap(household@a, household@b)',
+            ),
+            ('resident_overlap(household@last, household)', 27, 31, "'last' is not a household wave"),
+        )
+        for text, start, end, message in rows:
+            with self.subTest(text=text), self.assertRaises(RuleSyntaxError) as caught:
+                parse_rule(text)
+            self.assertEqual(
+                (caught.exception.start, caught.exception.end, caught.exception.message), (start, end, message)
+            )
 
 
 if __name__ == '__main__':

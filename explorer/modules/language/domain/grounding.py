@@ -17,6 +17,8 @@ from .tree import (
     Every,
     Exists,
     FixedWave,
+    HouseholdAt,
+    HouseholdWave,
     InRange,
     InStates,
     IsMissing,
@@ -31,6 +33,7 @@ from .tree import (
     Predicate,
     PreviousWave,
     Reading,
+    ReadingKey,
     Relative,
     Value,
     ViewWave,
@@ -39,13 +42,15 @@ from .tree import (
     WaveTerm,
     WaveVar,
     conditions,
+    household_terms,
 )
 
 
 def ground(predicate: Predicate, view_wave: int) -> Predicate | bool:
     """`predicate` with each quantifier replaced by the OR (exists) or AND (every) of its body over the assignments,
-    wave variables substituted with fixed waves, and constants folded: an empty exists is `False`, an empty every is
-    `True`; `False` drops out of an OR and makes an AND `False`, and dually. The result has no quantifiers and no wave
+    wave variables substituted with fixed waves, `previous` with the wave before `view_wave` (from wave 2), and
+    constants folded: `moved` with one wave twice is `False`; an empty exists is `False`, an empty every is `True`;
+    `False` drops out of an OR and makes an AND `False`, and dually. The result has no quantifiers and no wave
     variables; it may hold observed-wave readings and comparisons. Raises `ValueError` for an unbound variable."""
     return _ground(predicate, view_wave, {})
 
@@ -60,32 +65,41 @@ def assignments(
             yield inner
 
 
-def readings(predicate: Predicate, view_wave: int) -> frozenset[tuple[str, int]]:
-    """Every `(concept, wave)` the ground rule reads when `view_wave` is viewed; an observed-wave reading reads all
-    four waves of its concept, and a member aggregate reads its members' concepts in the view wave."""
+def readings(predicate: Predicate, view_wave: int) -> frozenset[ReadingKey]:
+    """Every `(concept, wave)` the ground rule reads when `view_wave` is viewed, and `(concept, wave, relative)` for
+    each relative reading; an observed-wave reading reads all four waves of its concept, a member aggregate reads its
+    members' concepts in the view wave, and `@previous` in wave 1 reads nothing (there is no wave before it)."""
     grounded = ground(predicate, view_wave)
     if isinstance(grounded, bool):
         return frozenset()
-    found: set[tuple[str, int]] = set()
+    found: set[ReadingKey] = set()
     for condition in conditions(grounded):
         match condition:
-            case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
-                raise NotImplementedError('relative conditions are phase 6 (P6-5)')
             case InStates(concept, _, at) | InRange(concept, _, _, _, at) | IsMissing(concept, _, at):
-                found.update(_waves(concept, at, view_wave))
+                found.update(_waves(concept, at, view_wave, condition.of))
             case Compare(left, _, right):
                 found.update(_value_readings(left, view_wave))
                 found.update(_value_readings(right, view_wave))
             case Moved():
-                raise NotImplementedError('moved is phase 6 (P6-5)')
+                pass
             case _:
                 assert_never(condition)
     return frozenset(found)
 
 
-def definition_readings(definition: Definition, view_wave: int) -> frozenset[tuple[str, int]]:
-    """Every `(concept, wave)` a derived concept's definition reads for its value in `view_wave`, as `readings` counts
-    them; a recode or bins reads its input in that wave."""
+def household_waves(predicate: Predicate, view_wave: int) -> frozenset[int]:
+    """The waves at which the ground rule reads the person's resident household, through `moved` and
+    `resident_overlap` (docs/design/phase6.md §2.1); `previous` in wave 1 names no wave."""
+    grounded = ground(predicate, view_wave)
+    if isinstance(grounded, bool):
+        return frozenset()
+    found = {_household_number(at, view_wave) for at in household_terms(grounded)}
+    return frozenset(wave for wave in found if wave in WAVES)
+
+
+def definition_readings(definition: Definition, view_wave: int) -> frozenset[ReadingKey]:
+    """Every reading a derived concept's definition makes for its value in `view_wave`, as `readings` counts them; a
+    recode or bins reads its input in that wave."""
     match definition:
         case Formula(expression):
             return frozenset(_value_readings(expression, view_wave))
@@ -97,30 +111,48 @@ def definition_readings(definition: Definition, view_wave: int) -> frozenset[tup
             assert_never(definition)
 
 
-def _waves(concept: str, at: WaveRef, view_wave: int) -> Iterator[tuple[str, int]]:
+def _key(concept: str, wave: int, of: Relative | None) -> ReadingKey:
+    return (concept, wave) if of is None else (concept, wave, of)
+
+
+def _waves(concept: str, at: WaveRef, view_wave: int, of: Relative | None) -> Iterator[ReadingKey]:
     match at:
         case ViewWave():
-            yield concept, view_wave
+            yield _key(concept, view_wave, of)
         case FixedWave(number):
-            yield concept, number
+            yield _key(concept, number, of)
         case ObservedWave():
             for wave in WAVES:
-                yield concept, wave
+                yield _key(concept, wave, of)
         case WaveVar(name):
             raise ValueError(f'wave variable {name!r} is not bound by exists or every')
         case PreviousWave():
-            raise NotImplementedError('previous waves are phase 6 (P6-5)')
+            if view_wave - 1 in WAVES:
+                yield _key(concept, view_wave - 1, of)
         case _:
             assert_never(at)
 
 
-def _value_readings(value: Value, view_wave: int) -> Iterator[tuple[str, int]]:
+def _household_number(at: HouseholdWave, view_wave: int) -> int:
+    """The wave of a ground household reference; `previous` in wave 1 is wave 0, which doesn't exist."""
+    match at:
+        case ViewWave():
+            return view_wave
+        case FixedWave(number):
+            return number
+        case PreviousWave():
+            return view_wave - 1
+        case WaveVar(name):
+            raise ValueError(f'wave variable {name!r} is not bound by exists or every')
+        case _:
+            assert_never(at)
+
+
+def _value_readings(value: Value, view_wave: int) -> Iterator[ReadingKey]:
     match value:
-        case Reading(of=Relative()):
-            raise NotImplementedError('relative readings are phase 6 (P6-5)')
         case Reading(concept, at):
-            yield from _waves(concept, at, view_wave)
-        case Number():
+            yield from _waves(concept, at, view_wave, value.of)
+        case Number() | Overlap():
             return
         case Arithmetic(_, left, right):
             yield from _value_readings(left, view_wave)
@@ -133,8 +165,6 @@ def _value_readings(value: Value, view_wave: int) -> Iterator[tuple[str, int]]:
                 yield from readings(where, view_wave)
             if of is not None:
                 yield from _value_readings(of, view_wave)
-        case Overlap():
-            raise NotImplementedError('resident_overlap is phase 6 (P6-5)')
         case _:
             assert_never(value)
 
@@ -148,18 +178,20 @@ def _ground(predicate: Predicate, view_wave: int, environment: Mapping[str, int]
         case Not(child):
             grounded = _ground(child, view_wave, environment)
             return (not grounded) if isinstance(grounded, bool) else Not(grounded)
-        case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
-            raise NotImplementedError('relative conditions are phase 6 (P6-5)')
         case InStates(concept, states, at):
-            return InStates(concept, states, _at(at, environment))
+            return InStates(concept, states, _at(at, view_wave, environment), of=predicate.of)
         case InRange(concept, minimum, maximum, upper_inclusive, at):
-            return InRange(concept, minimum, maximum, upper_inclusive, _at(at, environment))
+            return InRange(concept, minimum, maximum, upper_inclusive, _at(at, view_wave, environment), of=predicate.of)
         case IsMissing(concept, reasons, at):
-            return IsMissing(concept, reasons, _at(at, environment))
+            return IsMissing(concept, reasons, _at(at, view_wave, environment), of=predicate.of)
         case Compare(left, relation, right):
-            return Compare(_value(left, environment), relation, _value(right, environment))
-        case Moved():
-            raise NotImplementedError('moved is phase 6 (P6-5)')
+            return Compare(_value(left, view_wave, environment), relation, _value(right, view_wave, environment))
+        case Moved(first, second):
+            ground_first = _household(first, view_wave, environment)
+            ground_second = _household(second, view_wave, environment)
+            if _household_number(ground_first, view_wave) == _household_number(ground_second, view_wave):
+                return False  # one household compared with itself (docs/design/phase6.md §2.3)
+            return Moved(ground_first, ground_second)
         case Exists(variables, constraints, body):
             return _fold(
                 Or,
@@ -199,30 +231,52 @@ def _fold(kind: type[And] | type[Or], children: list[Predicate | bool]) -> Predi
     return kept[0] if len(kept) == 1 else kind(tuple(kept))
 
 
-def _at(at: WaveRef, environment: Mapping[str, int]) -> WaveRef:
-    if isinstance(at, WaveVar):
-        if at.name not in environment:
-            raise ValueError(f'wave variable {at.name!r} is not bound by exists or every')
-        return FixedWave(environment[at.name])
-    return at
+def _at(at: WaveRef, view_wave: int, environment: Mapping[str, int]) -> WaveRef:
+    """A wave variable becomes its fixed wave, and `previous` the wave before `view_wave` (none in wave 1)."""
+    match at:
+        case WaveVar(name):
+            if name not in environment:
+                raise ValueError(f'wave variable {name!r} is not bound by exists or every')
+            return FixedWave(environment[name])
+        case PreviousWave():
+            return FixedWave(view_wave - 1) if view_wave - 1 in WAVES else at
+        case ViewWave() | FixedWave() | ObservedWave():
+            return at
+        case _:
+            assert_never(at)
 
 
-def _value(value: Value, environment: Mapping[str, int]) -> Value:
+def _household(at: HouseholdWave, view_wave: int, environment: Mapping[str, int]) -> HouseholdWave:
+    match at:
+        case WaveVar(name):
+            if name not in environment:
+                raise ValueError(f'wave variable {name!r} is not bound by exists or every')
+            return FixedWave(environment[name])
+        case PreviousWave():
+            return FixedWave(view_wave - 1) if view_wave - 1 in WAVES else at
+        case ViewWave() | FixedWave():
+            return at
+        case _:
+            assert_never(at)
+
+
+def _value(value: Value, view_wave: int, environment: Mapping[str, int]) -> Value:
     match value:
-        case Reading(of=Relative()):
-            raise NotImplementedError('relative readings are phase 6 (P6-5)')
         case Reading(concept, at):
-            return Reading(concept, _at(at, environment))
+            return Reading(concept, _at(at, view_wave, environment), of=value.of)
         case Number():
             return value
         case Arithmetic(operator, left, right):
-            return Arithmetic(operator, _value(left, environment), _value(right, environment))
+            return Arithmetic(operator, _value(left, view_wave, environment), _value(right, view_wave, environment))
         case Call(function, arguments):
-            return Call(function, tuple(_value(argument, environment) for argument in arguments))
+            return Call(function, tuple(_value(argument, view_wave, environment) for argument in arguments))
         case Members():
             return value
-        case Overlap():
-            raise NotImplementedError('resident_overlap is phase 6 (P6-5)')
+        case Overlap(first, second):
+            return Overlap(
+                HouseholdAt(_household(first.at, view_wave, environment)),
+                HouseholdAt(_household(second.at, view_wave, environment)),
+            )
         case _:
             assert_never(value)
 

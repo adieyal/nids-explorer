@@ -62,17 +62,6 @@ class FixtureDocumentTest(unittest.TestCase):
                 definition = definition_from_document(json.dumps(case['definition']))
                 self.assertEqual(json.loads(definition_to_document(definition)), case['definition'])
 
-    def test_phase6_documents_round_trip(self) -> None:
-        """The phase 6 rows' documents already read and write (P6-4); their texts wait for P6-5."""
-        for case in CASES['phase6']['expressions']:
-            with self.subTest(text=case['text']):
-                predicate = from_document(json.dumps(case['predicate']))
-                self.assertEqual(json.loads(to_document(predicate)), case['predicate'])
-        for case in CASES['phase6']['definitions']:
-            with self.subTest(text=case['text']):
-                definition = definition_from_document(json.dumps(case['definition']))
-                self.assertEqual(json.loads(definition_to_document(definition)), case['definition'])
-
 
 class NodeDocumentTest(unittest.TestCase):
     def test_temporal_nodes_and_values_have_their_documented_shape(self) -> None:

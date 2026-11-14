@@ -10,7 +10,7 @@ from typing import assert_never
 
 from .compact import format_number
 from .formatting import format_binding
-from .grounding import assignments, ground, readings
+from .grounding import assignments, ground, household_waves, readings
 from .spans import Path
 from .tree import (
     WAVES,
@@ -44,6 +44,7 @@ from .tree import (
     WaveRef,
     WaveVar,
     conditions,
+    household_terms,
 )
 
 MAX_CONDITIONS = 64
@@ -53,6 +54,14 @@ MAX_READINGS = 32
 MAX_QUANTIFIER_VARIABLES = 3
 MAX_RULE_VARIABLES = 4
 MAX_NESTING = 2
+PREVIOUS_IN_RULE = (
+    'previous is for concept definitions; in a rule write the wave (marital_status@1) or use exists waves a -> b'
+)
+PARTNER_SPARSE_WAVES = frozenset((2, 3))
+PARTNER_SPARSE = (
+    'partner is often unrecorded in waves 2 and 3 (about 26,000 people a wave), so most readings there are missing'
+)
+RELATIVE_IN_MEMBERS = "a relative can't be read inside members(…)"
 
 
 class Kind(StrEnum):
@@ -152,10 +161,8 @@ class _Checker:
                     self.visit(child, (*path, index), bound, nesting)
             case Not(child):
                 self.visit(child, (*path, 0), bound, nesting)
-            case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
-                raise NotImplementedError('relative conditions are phase 6 (P6-5)')
             case InStates(key, states, at):
-                terms = self.terms(key, at, path, bound)
+                terms = self.terms(key, at, path, bound, node.of)
                 if terms is None:
                     return
                 if terms.kind is not Kind.CATEGORY:
@@ -168,20 +175,30 @@ class _Checker:
                 if minimum is not None and maximum is not None and minimum > maximum:
                     low, high = format_number(minimum), format_number(maximum)
                     self.error(key, f'{key} range minimum {low} is above maximum {high}', path)
-                terms = self.terms(key, at, path, bound)
+                terms = self.terms(key, at, path, bound, node.of)
                 if terms is not None and terms.kind is Kind.CATEGORY:
                     self.error(key, f'{key} is a category concept; filter it by states', path)
             case IsMissing(key, reasons, at):
                 for reason in reasons:
                     if reason not in self.missing_reasons:
                         self.error(key, f'{reason!r} is not a missing reason', path)
-                self.terms(key, at, path, bound)
+                self.terms(key, at, path, bound, node.of)
             case Compare(left, relation, right):
                 self.compare(left, relation, right, path, bound)
             case Exists(variables, constraints, body) | Every(variables, constraints, body):
                 self.quantifier(node, variables, constraints, body, path, bound, nesting)
-            case Moved():
-                raise NotImplementedError('moved is phase 6 (P6-5)')
+            case Moved(first, second):
+                self.wave(None, first, path, bound)
+                self.wave(None, second, path, bound)
+                if isinstance(first, FixedWave) and first == second:
+                    self.warnings.append(
+                        Issue(
+                            None,
+                            f'moved({first.number}, {first.number}) compares a household with itself and is always '
+                            'false',
+                            path,
+                        )
+                    )
             case _:
                 assert_never(node)
 
@@ -199,11 +216,15 @@ class _Checker:
                     self.error(key, f'wave variable {name!r} is not bound by exists or every', path)
                 return None
             case PreviousWave():
-                raise NotImplementedError('previous waves are phase 6 (P6-5)')
+                if not self.definition:
+                    self.error(key, PREVIOUS_IN_RULE, path)
+                return None
             case _:
                 assert_never(at)
 
-    def terms(self, key: str, at: WaveRef, path: Path, bound: frozenset[str]) -> ConceptTerms | None:
+    def terms(
+        self, key: str, at: WaveRef, path: Path, bound: frozenset[str], of: Relative | None
+    ) -> ConceptTerms | None:
         """Check the wave reference and look the concept up, recording any issue."""
         wave = self.wave(key, at, path, bound)
         terms = self.concepts.get(key)
@@ -214,6 +235,8 @@ class _Checker:
             self.warnings.append(
                 Issue(key, f'{key} is not collected in wave {wave}, so every value there is missing', path)
             )
+        if of is Relative.PARTNER and wave in PARTNER_SPARSE_WAVES:
+            self.warnings.append(Issue(key, PARTNER_SPARSE, path))
         return terms
 
     def compare(self, left: Value, relation: Relation, right: Value, path: Path, bound: frozenset[str]) -> None:
@@ -253,15 +276,14 @@ class _Checker:
         if not isinstance(left.at, ViewWave):
             return None
         wave = format_binding_term(right.at)
-        return f'a wave goes on the reading: {left.concept}@{wave} {relation.value} {right.concept}'
+        prefix = '' if left.of is None else f'{left.of.value}.'
+        return f'a wave goes on the reading: {prefix}{left.concept}@{wave} {relation.value} {right.concept}'
 
     def side(self, value: Value, path: Path, bound: frozenset[str]) -> _Side | None:
         """`None` when the side is already wrong (an error is recorded) or unknown."""
         match value:
-            case Reading(of=Relative()):
-                raise NotImplementedError('relative readings are phase 6 (P6-5)')
             case Reading(key, at):
-                terms = self.terms(key, at, path, bound)
+                terms = self.terms(key, at, path, bound, value.of)
                 if terms is None:
                     return None
                 return _Side(key if terms.kind is Kind.CATEGORY else None, False)
@@ -284,8 +306,10 @@ class _Checker:
                     self.error(None, 'save count(members …) as a derived concept and use it here', path)
                     return None
                 return self.members(where, of, path)
-            case Overlap():
-                raise NotImplementedError('resident_overlap is phase 6 (P6-5)')
+            case Overlap(first, second):
+                self.wave(None, first.at, path, bound)
+                self.wave(None, second.at, path, bound)
+                return _Side(None, False)
             case _:
                 assert_never(value)
 
@@ -309,6 +333,9 @@ class _Checker:
             nested.extend(_member_predicates(of))
         if any(isinstance(node, Exists | Every) for predicate in nested for node in _nodes(predicate)):
             self.error(None, "a quantifier can't be used inside members(…)", path)
+            return None
+        if any(reading.of is not None for reading in inside):
+            self.error(None, RELATIVE_IN_MEMBERS, path)
             return None
         if any(not isinstance(reading.at, ViewWave) for reading in inside):
             self.error(None, 'members(…) reads each member in the same wave; remove the wave', path)
@@ -438,7 +465,7 @@ class _Checker:
                     f'at most {MAX_GROUND_CONDITIONS} are allowed',
                     (),
                 )
-            read = len(readings(grounded, view_wave))
+            read = len(readings(grounded, view_wave)) + len(household_waves(grounded, view_wave))
             if reading_error is None and read > MAX_READINGS:
                 reading_error = Issue(
                     None,
@@ -459,7 +486,7 @@ def format_binding_term(at: WaveRef) -> str:
         case ObservedWave(which):
             return which.value
         case PreviousWave():
-            raise NotImplementedError('previous waves are phase 6 (P6-5)')
+            return 'previous'
         case _:
             assert_never(at)
 
@@ -552,6 +579,7 @@ def _wave_refs(predicate: Predicate) -> Iterator[WaveRef]:
     for condition in conditions(predicate):
         for reading in _condition_readings(condition):
             yield reading.at
+    yield from household_terms(predicate)
 
 
 def _variables_read(predicate: Predicate) -> Iterator[str]:

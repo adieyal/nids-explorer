@@ -250,9 +250,16 @@ def wave_number(at: WaveRef, view_wave: int) -> int:
         case WaveVar() | ObservedWave():
             raise ValueError(f'{at} is resolved by grounding and the evaluator, not to one wave')
         case PreviousWave():
-            raise NotImplementedError('previous waves are phase 6 (P6-5)')
+            return previous_wave(view_wave)
         case _:
             assert_never(at)
+
+
+def previous_wave(view_wave: int) -> int:
+    """The wave a `@previous` reading takes when `view_wave` is read; wave 1 has none (docs/design/phase6.md §2.6)."""
+    if view_wave - 1 not in WAVES:
+        raise ValueError(f'wave {view_wave} has no previous wave')
+    return view_wave - 1
 
 
 def conditions(predicate: Predicate) -> Iterator[Condition]:
@@ -310,5 +317,40 @@ def _value_concepts(value: Value) -> Iterator[str]:
                 yield from concepts_read(where)
             if of is not None:
                 yield from _value_concepts(of)
+        case _:
+            assert_never(value)
+
+
+def household_terms(predicate: Predicate) -> Iterator[HouseholdWave]:
+    """Every household wave the predicate's `moved` and `resident_overlap` name, depth first and into quantifier bodies
+    but not into member aggregates (docs/design/phase6.md §2.1)."""
+    for condition in conditions(predicate):
+        match condition:
+            case Moved(first, second):
+                yield first
+                yield second
+            case Compare(left, _, right):
+                yield from value_household_terms(left)
+                yield from value_household_terms(right)
+            case InStates() | InRange() | IsMissing():
+                pass
+            case _:
+                assert_never(condition)
+
+
+def value_household_terms(value: Value) -> Iterator[HouseholdWave]:
+    """Every household wave the value's `resident_overlap` calls name, not into member aggregates."""
+    match value:
+        case Overlap(first, second):
+            yield first.at
+            yield second.at
+        case Reading() | Number() | Members():
+            return
+        case Arithmetic(_, left, right):
+            yield from value_household_terms(left)
+            yield from value_household_terms(right)
+        case Call(_, arguments):
+            for argument in arguments:
+                yield from value_household_terms(argument)
         case _:
             assert_never(value)

@@ -7,6 +7,7 @@ from explorer.modules.language import (
     And,
     ParsedRule,
     Predicate,
+    ReadingKey,
     ReadingValue,
     Truth,
     ValidationReport,
@@ -60,7 +61,7 @@ class RulesFacade:
     def validate(self, predicate: Predicate) -> ValidationReport:
         return validate_predicate(self._concepts, predicate)
 
-    def evaluate(self, predicate: Predicate, view_wave: int, values: Mapping[tuple[str, int], ReadingValue]) -> Truth:
+    def evaluate(self, predicate: Predicate, view_wave: int, values: Mapping[ReadingKey, ReadingValue]) -> Truth:
         """The reference meaning of `predicate` for one person; SQL compilers are tested against it."""
         return evaluate(predicate, view_wave, values)
 
