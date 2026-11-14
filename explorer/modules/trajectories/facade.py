@@ -2,6 +2,8 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
+from explorer.modules.concepts import WeightKind
+
 from .application.dtos import MemberPage
 from .application.ports import BaselineCompare, ConceptPlans, TrajectoryReader
 from .application.use_cases import (
@@ -15,7 +17,7 @@ from .application.use_cases import (
 from .domain import trajectory as trajectories
 from .domain.attrition import Attrition
 from .domain.binning import Binning
-from .domain.observations import Cohort
+from .domain.observations import WAVES, Cohort
 from .domain.timeline import PersonTimeline
 from .domain.trajectory import Flow, Trajectory, TransitionMatrix
 
@@ -32,10 +34,22 @@ class TrajectoriesFacade:
     ) -> TrajectoriesFacade:
         return cls(reader, concepts, compare)
 
-    def trajectory(self, key: str, cohort: Cohort, binning: Binning | None) -> Trajectory:
+    def trajectory(
+        self,
+        key: str,
+        cohort: Cohort,
+        binning: Binning | None,
+        weight: WeightKind | None = None,
+        end: int = WAVES[-1],
+    ) -> Trajectory:
         """`binning` None picks the default. Raises `ConceptNotFound`, or `InvalidTrajectory` for binning on a
-        category, fixed bins without buckets or with too many, or a cohort without a baseline wave."""
-        return build_trajectory(self._concepts, self._reader, key, cohort, binning)
+        category, fixed bins without buckets or with too many, or a cohort without a baseline wave.
+
+        `weight` None is unweighted. Otherwise the cohort's covered members are weighted by their baseline wave's
+        cross-sectional weight, or, for `WeightKind.PANEL`, by the panel weight of wave `end` (the matrix's `to` wave,
+        else 4); `WeightsUnavailable` unless the panel baseline is wave 1 and `end` has a panel weight. `Trajectory`
+        then carries `tallies` and `weighting`, and `matrix`, `flows` and `waves` are weight sums with `n` beside."""
+        return build_trajectory(self._concepts, self._reader, key, cohort, binning, weight, end)
 
     def compare(
         self, key: str, cohort_a: Cohort, cohort_b: Cohort, binning: Binning | None

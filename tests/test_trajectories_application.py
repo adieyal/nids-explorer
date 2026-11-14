@@ -14,6 +14,8 @@ from explorer.modules.concepts import (
     MissingReason,
     State,
     ValuePlan,
+    WeightKind,
+    WeightPlan,
 )
 from explorer.modules.distributions import Comparison
 from explorer.modules.rules import And
@@ -34,6 +36,7 @@ from explorer.modules.trajectories import (
     Trajectory,
     TrajectoryPlan,
     WaveCondition,
+    WeightedPaths,
 )
 
 type Json = dict[str, 'Json'] | list['Json'] | str | int | float | bool | None
@@ -80,6 +83,9 @@ class FakePlans:
         item = self._concepts[key]
         return ValuePlan(key, wave, item.entity, item.kind, (), None, None)
 
+    def weight_plan(self, kind: WeightKind, wave: int) -> WeightPlan:
+        raise AssertionError('an unweighted trajectory reads no weight')
+
 
 class FakeReader:
     def __init__(
@@ -105,6 +111,9 @@ class FakeReader:
     def paths(self, plan: TrajectoryPlan, cohort: Cohort) -> Mapping[tuple[Observation, ...], int]:
         self.path_calls.append((plan, cohort))
         return self._paths
+
+    def weighted_paths(self, plan: TrajectoryPlan, cohort: Cohort, weight: WeightPlan) -> WeightedPaths:
+        raise AssertionError('an unweighted trajectory reads no weight')
 
     def members(
         self, plan: TrajectoryPlan, cohort: Cohort, selection: Selection, limit: int | None, offset: int

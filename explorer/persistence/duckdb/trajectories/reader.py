@@ -2,7 +2,7 @@
 
 The SQL is a mechanical translation of a `TrajectoryPlan` (docs/design/phase3.md §2.5). It reports what it sees and
 decides nothing: no precedence, no folding, no bin edges. The only arithmetic is counting the plan's edges at or below
-a value.
+a value, and, for the weighted read, summing the weight of each path's covered people.
 """
 
 from __future__ import annotations
@@ -14,7 +14,7 @@ from types import MappingProxyType
 
 import duckdb
 
-from explorer.modules.concepts import Entity, Kind, MissingReason, ValuePlan
+from explorer.modules.concepts import Entity, Kind, MissingReason, Tally, ValuePlan, WeightPlan
 from explorer.modules.trajectories import (
     WAVES,
     Cohort,
@@ -25,6 +25,7 @@ from explorer.modules.trajectories import (
     TrajectoryPlan,
     WaveCondition,
     WavePlan,
+    WeightedPaths,
 )
 from explorer.persistence.duckdb.concepts.materialised import Frames, MaterialisedRelations, register
 from explorer.persistence.duckdb.concepts.values import Parameter
@@ -35,9 +36,9 @@ READING_FIELDS = {'state': 's', 'bin': 'b', 'missing': 'm'}
 
 type Row = Sequence[object]
 
-# Cached reads, keyed on the plan and the people. The survey is read-only and a plan carries its concept's whole
-# reading (sources, codes, range, bins), so the same key always reads the same rows; an edited concept compiles to a
-# different plan, hence a different key.
+# Cached reads, keyed on the plan and the people (a weighted read also on the weight plan). The survey is read-only and
+# a plan carries its concept's whole reading (sources, codes, range, bins), so the same key always reads the same rows;
+# an edited concept compiles to a different plan, hence a different key.
 PATHS_CACHE = 32  # a key holds the cohort's members: up to about 1 MB for a whole wave
 PERSON_CACHE = 4096  # one plan for one person: four observations
 # Every concept relation in a statement costs a few milliseconds to plan, so one person's plans are read as separate
@@ -50,6 +51,7 @@ class DuckDbTrajectoryReader:
         self._connection = connection
         self._relations = relations if relations is not None else MaterialisedRelations(connection)
         self._paths = lru_cache(maxsize=PATHS_CACHE)(self._read_paths)
+        self._weighted = lru_cache(maxsize=PATHS_CACHE)(self._read_weighted)
         self._person = lru_cache(maxsize=PERSON_CACHE)(self._read_person)
 
     def values(self, plan: TrajectoryPlan, cohort: Cohort, waves: tuple[int, ...]) -> Mapping[int, Mapping[float, int]]:
@@ -80,9 +82,7 @@ class DuckDbTrajectoryReader:
         return self._paths(plan, cohort)
 
     def _read_paths(self, plan: TrajectoryPlan, cohort: Cohort) -> Mapping[tuple[Observation, ...], int]:
-        for wave in plan.waves:
-            if wave.value.kind is not Kind.CATEGORY and wave.edges is None:
-                raise ValueError(f'{plan.concept} is a number and needs bin edges in wave {wave.wave}')
+        _require_edges(plan)
         parameters: dict[str, Parameter] = {}
         frames: Frames = {}
         observed = _observations(plan, cohort, self._relations, parameters, frames)
@@ -96,6 +96,49 @@ class DuckDbTrajectoryReader:
             key = tuple(_observation(row, position * len(FIELDS), known) for position in range(len(plan.waves)))
             paths[key] = paths.get(key, 0) + int(row[-1])
         return MappingProxyType(paths)  # shared by every hit of the cache
+
+    def weighted_paths(self, plan: TrajectoryPlan, cohort: Cohort, weight: WeightPlan) -> WeightedPaths:
+        return self._weighted(plan, cohort, weight)
+
+    def _read_weighted(self, plan: TrajectoryPlan, cohort: Cohort, weight: WeightPlan) -> WeightedPaths:
+        """Joins the weight relation to each member: on `pid` for a person weight, else on their `person_wave` household
+        in the weight's wave (and, when `resident_only`, only if they are resident there). A member with no row, or a
+        weight that is null or not above zero, is uncovered."""
+        _require_edges(plan)
+        parameters: dict[str, Parameter] = {}
+        frames: Frames = {}
+        observed = _observations(plan, cohort, self._relations, parameters, frames)
+        compiled = self._relations.relation(weight.value, cohort.persons, 'wt_', frames)
+        parameters.update(compiled.parameters)
+        household = weight.value.entity is Entity.HOUSEHOLD
+        joins = ''
+        if household or weight.resident_only:
+            parameters['weight_wave'] = weight.wave
+            joins = 'LEFT JOIN person_wave pww ON pww.pid = o.pid AND pww.wave = $weight_wave'
+        resident = ' AND coalesce(pww.is_resident, FALSE)' if weight.resident_only else ''
+        covered = f'coalesce(wr.value > 0{resident}, FALSE)'
+        key = 'pww.hhid' if household else 'o.pid'
+        columns = ', '.join(_columns(plan))
+        sql = (
+            f'SELECT {columns}, count(*) FILTER (WHERE {covered}), '
+            f'coalesce(sum(wr.value) FILTER (WHERE {covered}), 0), count(*) FILTER (WHERE NOT {covered}) '
+            f'FROM ({observed}) o {joins} LEFT JOIN ({compiled.sql}) wr ON wr.id = {key} GROUP BY ALL'
+        )
+        with self._connection.cursor() as cursor:
+            register(cursor, frames)
+            rows = cursor.execute(sql, parameters).fetchall()
+        paths: dict[tuple[Observation, ...], Tally] = {}
+        known: dict[tuple[object, ...], Observation] = {}
+        uncovered = 0
+        for row in rows:
+            uncovered += _identifier(row[-1])
+            if _identifier(row[-3]) == 0:
+                continue
+            key_ = tuple(_observation(row, position * len(FIELDS), known) for position in range(len(plan.waves)))
+            before = paths.get(key_)
+            tally = Tally(_identifier(row[-3]), float(row[-2]))
+            paths[key_] = tally if before is None else Tally(before.n + tally.n, before.weight + tally.weight)
+        return WeightedPaths(MappingProxyType(paths), uncovered)  # shared by every hit of the cache
 
     def members(
         self, plan: TrajectoryPlan, cohort: Cohort, selection: Selection, limit: int | None, offset: int
@@ -161,6 +204,12 @@ class DuckDbTrajectoryReader:
                 tuple(_observation(row, first + position * len(FIELDS), known) for position in range(len(plan.waves)))
             )
         return PersonMarks(evidence, households, tuple(observations))
+
+
+def _require_edges(plan: TrajectoryPlan) -> None:
+    for wave in plan.waves:
+        if wave.value.kind is not Kind.CATEGORY and wave.edges is None:
+            raise ValueError(f'{plan.concept} is a number and needs bin edges in wave {wave.wave}')
 
 
 def _observations(

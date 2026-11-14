@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 
-from explorer.modules.concepts import Concept, ConceptNotFound, Tally
+from explorer.modules.concepts import Concept, ConceptNotFound, Tally, WeightKind, WeightPlan
 
 from ..domain.attrition import (
     CLASS_ORDER,
@@ -29,19 +29,53 @@ from ..domain.observations import (
 from ..domain.states import state_space
 from ..domain.timeline import PersonTimeline, person_timeline, timeline_keys
 from ..domain.trajectory import Trajectory, trajectory
+from ..domain.weighting import Weighting
 from .dtos import MemberPage
-from .errors import PersonNotFound
+from .errors import PersonNotFound, WeightsUnavailable
 from .ports import BaselineCompare, ConceptPlans, TrajectoryReader
 
 
 def build_trajectory(
-    concepts: ConceptPlans, reader: TrajectoryReader, key: str, cohort: Cohort, binning: Binning | None
+    concepts: ConceptPlans,
+    reader: TrajectoryReader,
+    key: str,
+    cohort: Cohort,
+    binning: Binning | None,
+    weight: WeightKind | None = None,
+    end: int = WAVES[-1],
 ) -> Trajectory:
-    """Reads the cohort's values (quantile binning only), then its observation paths, and folds them."""
+    """Reads the cohort's values (quantile binning only), then its observation paths, and folds them. With a `weight`,
+    it also reads the covered members' weighted paths (docs/design/phase7.md §2.2): the state space, bins and `paths`
+    stay unweighted, so switching weights on changes the numbers and never the axis. `end` picks the panel weight's
+    wave and is used for nothing else."""
     concept = concepts.get_concept(key)
     binning, edges = _bins(concepts, reader, concept, cohort, binning)
-    paths = reader.paths(plan(concepts, key, edges or None), cohort)
-    return trajectory(key, binning, cohort, state_space(concept, edges, binning, paths), paths)
+    chosen = plan(concepts, key, edges or None)
+    paths = reader.paths(chosen, cohort)
+    space = state_space(concept, edges, binning, paths)
+    if weight is None:
+        return trajectory(key, binning, cohort, space, paths)
+    weights = weight_plan(concepts, weight, cohort, end)
+    found = reader.weighted_paths(chosen, cohort, weights)
+    weighting = Weighting.of(weights.kind, weights.value.concept, weights.wave, found.paths.values(), found.uncovered)
+    return trajectory(key, binning, cohort, space, paths, found.paths, weighting)
+
+
+def weight_plan(concepts: ConceptPlans, kind: WeightKind, cohort: Cohort, end: int) -> WeightPlan:
+    """The weight each member carries in every wave: the baseline wave's cross-sectional weight, or, for a cohort
+    followed from wave 1, the end wave's panel weight."""
+    baseline = cohort.baseline_wave
+    if baseline is None:
+        raise InvalidTrajectory('A trajectory follows a cohort from a baseline wave.')
+    if kind is WeightKind.CROSS_SECTIONAL:
+        return concepts.weight_plan(kind, baseline)
+    if baseline != WAVES[0]:
+        raise WeightsUnavailable(
+            'Panel weights describe the wave-1 population; follow a cohort from wave 1 to use them.'
+        )
+    if end not in WAVES or end <= baseline:
+        raise WeightsUnavailable(f'There is no panel weight in wave {end}: it starts at wave {WAVES[1]}.')
+    return concepts.weight_plan(kind, end)
 
 
 def compare_trajectories(
