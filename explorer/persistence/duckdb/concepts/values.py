@@ -45,6 +45,12 @@ def relation(plan: ValuePlan, persons: frozenset[int] | None, prefix: str = '') 
         )
 
         return derived_relation(plan, persons, prefix)
+    if plan.relation is not None:
+        from explorer.persistence.duckdb.concepts.relational import (
+            relation as relational_relation,  # relational reads this module
+        )
+
+        return relational_relation(plan, persons, prefix)
     if not plan.sources:
         raise ValueError(f'{plan.concept} is not collected in wave {plan.wave}')
     key = 'pid' if plan.entity is Entity.PERSON else 'hhid'
@@ -68,10 +74,12 @@ def relation(plan: ValuePlan, persons: frozenset[int] | None, prefix: str = '') 
         earlier = ''.join(
             f' AND NOT EXISTS (SELECT 1 FROM s{prior} WHERE s{prior}.id = r.id)' for prior in range(index)
         )
+        # A skip_null source's NULL records count as absent, so the next source is tried (§4.3).
+        present = f' AND {_quote(source.column)} IS NOT NULL' if source.skip_null else ''
         tables.append(
             f's{index} AS (SELECT id, value, {index} AS source, record, {reason} AS missing_reason, {state} AS state '
             f'FROM (SELECT {key} AS id, CAST({_quote(source.column)} AS DOUBLE) AS value, rowid AS record '
-            f'FROM {_quote(TABLES.get(source.module, source.module))} WHERE wave = ${prefix}wave{scope}) r '
+            f'FROM {_quote(TABLES.get(source.module, source.module))} WHERE wave = ${prefix}wave{scope}{present}) r '
             f'WHERE TRUE{earlier})'
         )
     union = ' UNION ALL '.join(f'SELECT * FROM s{index}' for index in range(len(plan.sources)))
@@ -100,10 +108,11 @@ class DuckDbConceptValues:
 
 
 def concept_value(plan: ValuePlan, row: Sequence[object]) -> ConceptValue:
-    """A ConceptValue from `(id, value, state, missing_reason, source)` selected from a plan's relation; a derived
-    concept's `source` is NULL."""
+    """A ConceptValue from `(id, value, state, missing_reason, source)` selected from a plan's relation; a derived or
+    relation concept's `source` is NULL."""
     identifier, value, state, reason, source = row
-    if not isinstance(identifier, int) or isinstance(source, int) == (plan.derivation is not None):
+    sourceless = plan.derivation is not None or plan.relation is not None
+    if not isinstance(identifier, int) or isinstance(source, int) == sourceless:
         raise TypeError(f'unexpected relation row {row!r}')
     return ConceptValue(
         id=identifier,
