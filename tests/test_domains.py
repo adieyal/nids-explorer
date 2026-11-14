@@ -45,11 +45,11 @@ class DomainTests(unittest.TestCase):
         assert row is not None
         return row[0]
 
-    def test_six_domains_list_sixteen_curated_concepts(self) -> None:
+    def test_domains_list_curated_concepts(self) -> None:
         definitions = self.domains.definitions()
         self.assertEqual([definition.key for definition in definitions], list(Domain))
         keys = [key for definition in definitions for key in definition.concepts]
-        self.assertEqual(len(set(keys)), 16)
+        self.assertEqual(len(set(keys)), 28)
         self.assertLessEqual(set(keys), {concept.key for concept in self.concepts.list_concepts()})
 
     def test_income_percentile_matches_sql_and_households_are_not_duplicated(self) -> None:

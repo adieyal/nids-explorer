@@ -44,10 +44,11 @@ class IndicatorMetadata:
 
 def indicator_metadata(concept: Concept) -> IndicatorMetadata:
     """A concept as the wave-independent indicator entry the frontend catalogue carries: its distinct sources in
-    binding order, and the range of its first binding (every binding of a seeded concept has the same range)."""
+    binding order, and the range of its first binding (every binding of a seeded concept has the same range). A derived
+    or relation concept has no bindings, so no sources and no range."""
     sources = dict.fromkeys(IndicatorSource(source.module.value, source.column) for binding in concept.bindings for source in binding.sources)
-    first = concept.bindings[0]
-    return IndicatorMetadata(concept.title, tuple(sources), concept.kind.value, concept.unit, first.minimum, first.maximum, concept.note)
+    first = concept.bindings[0] if concept.bindings else None
+    return IndicatorMetadata(concept.title, tuple(sources), concept.kind.value, concept.unit, first.minimum if first else None, first.maximum if first else None, concept.note)
 
 
 @dataclass(frozen=True)

@@ -17,8 +17,8 @@ MISSING_WORDS = ('missing', 'refus', "don't know", 'not applicable', 'not asked'
 # waves 1 to 3.
 UNLABELLED_MISSING = {('gender', 4): {-9}}
 # The reported concepts read the adult, child and proxy questionnaires as one group, because they ask the same question
-# (docs/design/phase7.md §4.2).
-SHARED_GROUPS = {'reported_gender': 'reported', 'reported_birth_year': 'reported'}
+# (docs/design/phase7.md §4.2). Enrolment reads all three questionnaires as one group (docs/design/phase6.md §4.3).
+SHARED_GROUPS = {'reported_gender': 'reported', 'reported_birth_year': 'reported', 'currently_enrolled': 'enrolment'}
 
 
 def missing_label(label: str) -> bool:
@@ -44,7 +44,7 @@ class CuratedConceptTests(unittest.TestCase):
 
     def test_each_source_treats_exactly_its_missing_labelled_codes_as_missing(self) -> None:
         concepts = self.facade.list_concepts()
-        self.assertEqual(len(concepts), 24)
+        self.assertEqual(len(concepts), 37)
         for concept in concepts:
             if concept.key == OUTCOME:
                 continue

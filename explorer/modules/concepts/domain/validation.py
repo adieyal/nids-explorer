@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from enum import StrEnum
 
-from .model import Concept, Kind, SourceVariable, SurveyModule
+from .model import Concept, Entity, Kind, SourceVariable, SurveyModule
 
 
 class Severity(StrEnum):
@@ -44,6 +44,8 @@ def _concept_issues(concept: Concept, dictionary: dict[tuple[int, SurveyModule, 
         error(None, 'only number and money concepts have buckets')
     if any(low >= high for low, high in zip(concept.buckets, concept.buckets[1:], strict=False)):
         error(None, f'bucket edges {list(concept.buckets)} are not strictly increasing')
+    if concept.relation is not None and concept.entity is not Entity.PERSON:
+        error(None, 'a relation concept is a person concept')
     states = {state.key for state in concept.states}
     bound: set[int] = set()
     for binding in concept.bindings:
@@ -54,8 +56,17 @@ def _concept_issues(concept: Concept, dictionary: dict[tuple[int, SurveyModule, 
             bound.add(wave)
         if binding.minimum is not None and binding.maximum is not None and binding.minimum > binding.maximum:
             error(None, f'the binding for waves {waves} has min {binding.minimum} above max {binding.maximum}')
-        for source in binding.sources:
+        for position, source in enumerate(binding.sources):
             name = f'{source.module}.{source.column}'
+            if source.skip_null:
+                following = binding.sources[position + 1 : position + 2]
+                if not following:
+                    error(None, f'{name} skips NULL, but no source follows it')
+                elif following[0].module is not source.module:
+                    error(
+                        None,
+                        f'{name} skips NULL, but the next source reads {following[0].module}, not {source.module}',
+                    )
             if source.module.entity is not concept.entity:
                 error(
                     None, f'{name} holds {source.module.entity} records, but the concept is a {concept.entity} concept'

@@ -13,6 +13,7 @@ class Domain(StrEnum):
     FINANCES = 'finances'
     HEALTH = 'health'
     HOUSING = 'housing'
+    LIFE_EVENTS = 'life_events'
 
 
 @dataclass(frozen=True)
@@ -34,7 +35,13 @@ BUILT_IN_DOMAINS: tuple[DomainDefinition, ...] = (
         Domain.FAMILY,
         'Family and household',
         'Relationships and the household around this person.',
-        ('household_residents', 'marital_status'),
+        (
+            'household_residents',
+            'marital_status',
+            'mother_coresidence',
+            'father_coresidence',
+            'partner_coresidence',
+        ),
     ),
     DomainDefinition(
         Domain.WORK,
@@ -59,6 +66,22 @@ BUILT_IN_DOMAINS: tuple[DomainDefinition, ...] = (
         'Housing and services',
         'Space, electricity and the household water supply.',
         ('household_rooms', 'electricity_access', 'main_water_source'),
+    ),
+    DomainDefinition(
+        Domain.LIFE_EVENTS,
+        'Life events',
+        'Changes between the previous wave and this one.',
+        (
+            'event_birth',
+            'event_death',
+            'event_marriage',
+            'event_separation',
+            'event_moved_household',
+            'event_job_gained',
+            'event_job_lost',
+            'event_school_entry',
+            'event_school_exit',
+        ),
     ),
 )
 
