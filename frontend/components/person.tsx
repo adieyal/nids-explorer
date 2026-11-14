@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import type { Concept } from "@/features/concepts";
 import { DomainEditor } from "@/features/domains";
 import { selectionQuery, type FilterConcept } from "@/features/filters";
@@ -18,12 +19,16 @@ export function PersonProfile({
   catalogue,
   concepts,
   params,
+  family,
 }: {
   view: View<"person">;
   timeline: Timeline;
   catalogue: Concept[];
   concepts: FilterConcept[];
   params: URLSearchParams;
+  // "Parents and partner", rendered on the server and slotted in below the
+  // timeline.
+  family: ReactNode;
 }) {
   const { data, meta } = view,
     base = selectionQuery(data.filters.wave, params),
@@ -162,6 +167,7 @@ export function PersonProfile({
           )}
         </section>
       )}
+      {family}
       <Panel title="Roster-listed households">
         {data.memberships.length ? (
           <ul className={styles.households}>

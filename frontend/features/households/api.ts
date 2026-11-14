@@ -45,6 +45,38 @@ export const householdCardsSchema = z.object({
   indicators: z.record(z.string(), indicatorSchema.shape.indicator),
 });
 
+// `GET /households/<wave>/<hhid>/network` (docs/design/phase6.md §11.2): the
+// anchor's component of linked households across the waves. The §11.2
+// example, tests/fixtures/phase6/network.json, parses with this.
+const pids = z.array(z.number().int());
+
+export const networkSchema = z
+  .object({
+    // Node indices below index `nodes`.
+    anchor: index,
+    // [wave, hhid, resident pids], ordered by wave then hhid.
+    nodes: z.array(z.tuple([waveSchema, z.number().int(), pids])),
+    // [first, second, shared pids, continues]: first is in the earlier wave.
+    links: z.array(z.tuple([index, index, pids, z.boolean()])),
+    // The filmstrip's frame in each wave, as a node index.
+    main_line: z.array(index.nullable()).length(4),
+  })
+  .superRefine((network, context) => {
+    const reaches = (at: number | null) => at === null || at < network.nodes.length;
+    if (
+      !reaches(network.anchor) ||
+      !network.links.every(([first, second]) => reaches(first) && reaches(second)) ||
+      !network.main_line.every(reaches)
+    )
+      context.addIssue({ code: "custom", message: "The network names a node it does not list." });
+  });
+
+export type Network = z.infer<typeof networkSchema>;
+
+export function loadNetwork(wave: number, hhid: number): Promise<Network> {
+  return backendJson(`/households/${wave}/${hhid}/network`, networkSchema, { cache: "no-store" });
+}
+
 export type Frame =
   | { wave: number; hhid: number; shared: number | null; family: Family; layout: FamilyLayout }
   | { wave: number; hhid: null };

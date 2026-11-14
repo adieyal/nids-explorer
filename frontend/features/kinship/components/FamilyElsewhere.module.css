@@ -1,0 +1,52 @@
+.body {
+  display: grid;
+  gap: var(--space-3);
+}
+.cell {
+  display: grid;
+  gap: 2px;
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-sm);
+}
+/* The relative's household differs from the person's. */
+.cell[data-differs] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+/* A missing value: its reason beside a neutral swatch, never a hue. */
+.missing {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--ink-2);
+}
+.swatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  background: var(--missing);
+}
+.swatch[data-hatched] {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--missing) 0 2px,
+    var(--surface) 2px 4px
+  );
+  box-shadow: inset 0 0 0 1px var(--missing);
+}
+.legend {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+.outline {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
