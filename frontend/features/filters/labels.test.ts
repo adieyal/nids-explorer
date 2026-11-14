@@ -36,9 +36,10 @@ describe("filter chip labels", () => {
     expect(labelOf("age:13..19")).toBe("Age 13–19");
   });
 
-  it("read @first and @last as the first and last wave", () => {
+  it("read @first, @last and @previous as the first, last and previous wave", () => {
     expect(labelOf("age:13..19@first")).toBe("Age 13–19 (first wave)");
     expect(labelOf("employment_status:employed@last")).toBe("Employment status: Employed (last wave)");
+    expect(labelOf("employment_status:employed@previous")).toBe("Employment status: Employed (previous wave)");
   });
 
   it("keep an acronym's capitals after the relative", () => {
