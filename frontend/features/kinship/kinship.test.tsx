@@ -59,7 +59,7 @@ describe("FamilyElsewhere", () => {
   });
 
   it("marks a relation the API left out, and the outline in a legend", () => {
-    expect(html).toContain("Not recorded"); // father and partner in W4
+    expect(html).toContain("not recorded"); // father and partner in W4
     expect(html).toContain("Outlined:");
   });
 

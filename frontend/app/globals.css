@@ -320,19 +320,6 @@ tbody tr:hover {
 .detail-stats {
   margin-bottom: 20px;
 }
-.family-strip {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 18px;
-  font-size: 0.8rem;
-  border-bottom: 1px solid var(--line);
-  padding-bottom: 23px;
-  margin-top: 26px;
-}
-.family-strip .muted {
-  flex-basis: 100%;
-  font-size: var(--text-xs);
-}
 .source-section {
   margin-top: 45px;
 }
@@ -416,40 +403,9 @@ tbody tr:hover {
   padding: 3px 7px;
   border-radius: 3px;
 }
-.transition-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-.transition {
-  padding: 22px;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-}
-.transition h3 {
-  font-size: 1rem;
-  margin-bottom: 18px;
-}
-.transition h3 a {
-  text-decoration: none;
-}
-.transition .eyebrow {
-  font-size: var(--text-xs);
-}
 .overlap-count {
   font-size: 1.2rem;
   font-weight: 500;
-}
-.transition p {
-  font-size: 0.75rem;
-  color: var(--muted);
-  margin: 9px 0;
-}
-.transition details {
-  border-top: 1px solid var(--line);
-  padding-top: 8px;
-  margin-top: 16px;
 }
 .pid-list {
   display: flex;
@@ -472,9 +428,6 @@ tbody tr:hover {
   font-size: 2.7rem;
 }
 @media (max-width: 1050px) {
-  .transition-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
   .page-heading .tag {
     white-space: normal;
   }
@@ -534,9 +487,6 @@ tbody tr:hover {
   .section-heading > a {
     font-size: 0.77rem;
   }
-  .transition-grid {
-    grid-template-columns: 1fr;
-  }
   .segmented {
     max-width: 100%;
     flex-wrap: wrap;
@@ -555,9 +505,6 @@ tbody tr:hover {
   }
   .inline-form button {
     width: 100%;
-  }
-  .family-strip {
-    gap: 14px;
   }
   .empty {
     padding: 25px;
@@ -1141,9 +1088,6 @@ tbody tr:hover {
   border: 1px solid #ba7848;
   border-radius: 10px;
   background: #fff8ed;
-}
-.pid {
-  margin-right: 10px;
 }
 .family-diagram .node {
   transform-box: view-box;

@@ -119,11 +119,26 @@ describe("HouseholdNetwork", () => {
     expect(merged).toContain(">Merged<");
   });
 
+  it("explains the link styles and the main line in a key", () => {
+    expect(html).toContain("</span>Continues</li>");
+    expect(html).toContain("Linked, does not continue");
+    expect(html).toContain("Main line");
+  });
+
   it("offers the links as a table", () => {
     expect(html).toContain("Show as table");
     expect(html.match(/<tr>/g)).toHaveLength(3); // header and two links
     expect(html).toContain("<td>Yes</td>");
     expect(html).toContain("<td>No</td>");
+  });
+
+  it("renders the nodes in layout order, so Tab follows the visual order", () => {
+    // Listed out of order: wave 2 first, then wave 1's higher hhid.
+    const unordered = renderToStaticMarkup(
+      <HouseholdNetwork network={network([[2, 5], [1, 9], [1, 3]])} scope={new URLSearchParams()} />,
+    );
+    const rendered = [...unordered.matchAll(/>Household (\d+)</g)].map((m) => m[1]);
+    expect(rendered).toEqual(["3", "9", "5"]);
   });
 
   it("shows no diagram for a household with no linked households", () => {

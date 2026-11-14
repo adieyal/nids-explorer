@@ -9,7 +9,7 @@ import { loadTimeline } from "@/features/people";
 import { loadPage, searchOf, viewError } from "@/lib/page";
 import { href } from "@/lib/api";
 import { readScope, scopeQuery } from "@/lib/scope";
-import { ErrorState, PageHeader, Skeleton } from "@/ui";
+import { ErrorState, PageHeader, Panel, Skeleton } from "@/ui";
 
 type Props = {
   params: Promise<{ pid: string }>;
@@ -24,7 +24,12 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 // rest of the page does not wait for it.
 async function Family({ pid, scope }: { pid: string; scope: URLSearchParams }) {
   const relatives = await loadRelatives(pid).catch(viewError);
-  if ("message" in relatives) return <ErrorState title="Could not load parents and partner" {...relatives} />;
+  if ("message" in relatives)
+    return (
+      <Panel title="Parents and partner">
+        <ErrorState title="Could not load parents and partner" {...relatives} />
+      </Panel>
+    );
   return <FamilyElsewhere relatives={relatives} scope={scope} />;
 }
 
@@ -64,7 +69,13 @@ export default async function PersonPage({ params, searchParams }: Props) {
       concepts={filterConcepts(concepts)}
       params={search}
       family={
-        <Suspense fallback={<Skeleton shape="table" />}>
+        <Suspense
+          fallback={
+            <Panel title="Parents and partner">
+              <Skeleton shape="table" />
+            </Panel>
+          }
+        >
           <Family pid={pid} scope={scopeQuery(search)} />
         </Suspense>
       }

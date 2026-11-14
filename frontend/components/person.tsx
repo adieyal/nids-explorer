@@ -143,30 +143,6 @@ export function PersonProfile({
           </p>
         }
       />
-      {data.selected_domain === "family" && (
-        <section className="family-strip">
-          <strong>Recorded parents</strong>
-          {[
-            ["Mother", data.current.mother],
-            ["Father", data.current.father],
-          ].map(([label, parent]) =>
-            typeof parent === "string" ? null : (
-              <span key={String(label)}>
-                {String(label)}:{" "}
-                {parent.pid && parent.indexed ? (
-                  <Link
-                    href={href(`/people/${parent.pid}`, params)}
-                  >
-                    {parent.pid}
-                  </Link>
-                ) : (
-                  (parent.pid ?? parent.label)
-                )}
-              </span>
-            ),
-          )}
-        </section>
-      )}
       {family}
       <Panel title="Roster-listed households">
         {data.memberships.length ? (

@@ -49,6 +49,10 @@ export function HouseholdNetwork({
     pageOf = (node: number) => href(`/households/${nodes[node][0]}/${nodes[node][1]}`, scope),
     label = (node: number) => `W${nodes[node][0]} · Household ${nodes[node][1]}`,
     sharedText = (shared: number[]) => `${residents(shared.length)}: ${shared.join(", ")}`,
+    // Drawn left to right, top to bottom, so Tab follows the visual order.
+    tabOrder = nodes
+      .map((_, node) => node)
+      .sort((a, b) => layout.nodes[a].x - layout.nodes[b].x || layout.nodes[a].y - layout.nodes[b].y),
     columnX = (wave: number) => MARGIN + (wave - 1) * (NODE_WIDTH + COLUMN_GAP);
   return (
     <Panel title="Household over time">
@@ -92,8 +96,9 @@ export function HouseholdNetwork({
                 </path>
               );
             })}
-            {nodes.map(([wave, hhid, people], node) => {
-              const { x, y } = layout.nodes[node],
+            {tabOrder.map((node) => {
+              const [wave, hhid, people] = nodes[node],
+                { x, y } = layout.nodes[node],
                 note = caption(node);
               return (
                 <g key={node}>
@@ -126,6 +131,20 @@ export function HouseholdNetwork({
             })}
           </svg>
         </div>
+        <ul className={styles.legend}>
+          <li>
+            <span className={styles.keyLine} aria-hidden="true" />
+            Continues
+          </li>
+          <li>
+            <span className={styles.keyLine} data-dashed="" aria-hidden="true" />
+            Linked, does not continue
+          </li>
+          <li>
+            <span className={styles.keyNode} aria-hidden="true" />
+            Main line
+          </li>
+        </ul>
         <Disclosure summary="Show as table">
           <table className={styles.table}>
             <thead>
