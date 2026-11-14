@@ -1,5 +1,10 @@
 import type { Metadata } from "next";
-import { ConceptCatalogue, listConcepts } from "@/features/concepts";
+import {
+  ConceptCatalogue,
+  UserConcepts,
+  listConcepts,
+  listUserConcepts,
+} from "@/features/concepts";
 import { scopeQuery } from "@/lib/scope";
 
 export const metadata: Metadata = { title: "Concepts · NIDS explorer" };
@@ -11,6 +16,15 @@ type Props = {
 // Concepts are not scoped to a cohort, but their links carry the URL's scope
 // back to the pages that are.
 export default async function ConceptsPage({ searchParams }: Props) {
-  const [concepts, search] = await Promise.all([listConcepts(), searchParams]);
-  return <ConceptCatalogue concepts={concepts} scope={scopeQuery(search)} />;
+  const [concepts, mine, search] = await Promise.all([
+    listConcepts(),
+    listUserConcepts(),
+    searchParams,
+  ]);
+  const scope = scopeQuery(search);
+  return (
+    <ConceptCatalogue concepts={concepts} scope={scope}>
+      <UserConcepts concepts={mine} scope={scope} />
+    </ConceptCatalogue>
+  );
 }

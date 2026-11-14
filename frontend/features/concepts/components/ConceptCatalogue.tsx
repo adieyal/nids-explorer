@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { href } from "@/lib/api";
 import { PageHeader } from "@/ui";
 import { WaveRuler } from "@/ui/charts";
@@ -6,13 +7,16 @@ import type { Concept } from "../api";
 import { ENTITY_LABELS, KIND_LABELS, WAVES } from "../labels";
 import styles from "./ConceptCatalogue.module.css";
 
-// `scope` is the URL's cohort scope, carried by the concept links.
+// `scope` is the URL's cohort scope, carried by the concept links; `children`
+// (the user's own concepts) come between the header and the curated table.
 export function ConceptCatalogue({
   concepts,
   scope,
+  children,
 }: {
   concepts: Concept[];
   scope: URLSearchParams;
+  children?: ReactNode;
 }) {
   return (
     <>
@@ -20,6 +24,7 @@ export function ConceptCatalogue({
         title="Concepts"
         description="Curated, wave-harmonised definitions of survey variables: the sources each reads in every wave, how their codes map onto its states, and how many records each wave covers."
       />
+      {children}
       {concepts.length === 0 ? (
         <p role="status">The catalogue holds no curated concepts.</p>
       ) : (
