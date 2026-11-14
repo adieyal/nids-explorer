@@ -354,6 +354,12 @@ The adapter joins the weight relation mechanically: `concepts.values.relation(we
 - `build_trajectory(…, weight)` picks the wave by §2.2 and raises `WeightsUnavailable` for panel with a baseline other than 1. `Trajectory` gains `tallies: Mapping[tuple[int, ...], Tally] | None` and `weighting: Weighting | None`. `WaveCounts`, `TransitionMatrix` and `Flow` gain parallel `n` fields; the weighted counts go in the existing fields.
 - `Weighting(kind, concept, wave, covered, uncovered, population)` is a frozen DTO in each module's `application/dtos.py`, with the same fields in both. `population` is the rounded total weight of the covered units in scope.
 
+**Decided when W2 started (2026-11-14).**
+- `Weighting` lives in each module's **domain** (`trajectories/domain/weighting.py`, and the same in `distributions`), exported from the module root. The domain's `Trajectory` holds one, and the domain may not import `application`.
+- The trajectories `ConceptPlans` port gains `weight_plan(kind, wave)`. W2 merges after W1, which adds `ConceptsFacade.weight_plan`; there is no stub.
+- `build_trajectory` gains `end: int = 4`, used only to pick the panel weight's wave (§2.2). The API passes `to` for the matrix view.
+- The weighted fixtures (`trajectories_*_weighted.json`, `distribution_weighted.json`, `crosstab_weighted.json`) are synthetic: scaled copies of real payloads with a constant weight per state, rounded per cell. Tests assert their `n` exactly and their weights within rounding, from fake paths built to match.
+
 ### 2.5 API
 
 **Parameter:** `weights=cs|panel`; absent means unweighted. Any other value is a 400 `invalid_request` ("weights must be cs or panel"). `explorer/api/weights.py` has `weight_parameter(request) -> WeightKind | None` and maps `WeightsUnavailable` to 400 `{"error": {"status": 400, "code": "weights_unavailable", "message": "…"}}`. It applies to `/`, `/distribution`, `/trajectories`, `/attrition` and `/people/<pid>/timeline` (the `detail` card). Every other endpoint ignores `weights`, as it ignores any parameter it doesn't read.
