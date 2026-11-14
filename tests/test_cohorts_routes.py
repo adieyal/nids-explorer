@@ -299,19 +299,22 @@ class CohortRouteTests(unittest.TestCase):
         self.assertEqual(len(people), women['count'])
         self.assertEqual({row['gender'] for row in people}, {'Female'})
 
-    def test_a_cohort_edit_is_not_answered_from_a_cached_trajectory(self) -> None:
+    def test_a_cohort_edit_is_not_answered_from_a_cached_result(self) -> None:
         cohort = self.create('Women', filters=('gender:female',))
         path = f'/trajectories?view=sankey&cohort={cohort["id"]}'
-        women = body(self.client.get(path))
-        self.assertEqual(women, body(self.client.get(path)))  # the second answer is the cached one
-        self.assertEqual(women['size'], cohort['count'])
+        chart = f'/distribution?concept=gender&wave=2&cohort={cohort["id"]}'
+        women, women_chart = body(self.client.get(path)), body(self.client.get(chart))
+        self.assertEqual(women, body(self.client.get(path)))  # the second answers are the cached ones
+        self.assertEqual(women_chart, body(self.client.get(chart)))
+        self.assertEqual((women['size'], women_chart['total']), (cohort['count'], cohort['count']))
         edited = body(
             self.client.patch(f'/cohorts/{cohort["id"]}', json={'expected_version': 1, 'filters': ['gender:male']})
         )
-        men = body(self.client.get(path))
-        self.assertEqual(men['size'], edited['count'])
+        men, men_chart = body(self.client.get(path)), body(self.client.get(chart))
+        self.assertEqual((men['size'], men_chart['total']), (edited['count'], edited['count']))
         self.assertNotEqual(men['size'], women['size'])
         self.assertEqual(men['flows'], body(self.client.get('/trajectories?view=sankey&wave=2&f=gender:male'))['flows'])
+        self.assertEqual({as_dict(bar)['key'] for bar in as_list(men_chart['bars'])}, {'male'})
 
     def test_members_pages_are_compact_and_count_people_without_a_record(self) -> None:
         frozen = self.create('Wave 4 women', kind='snapshot', wave=4, filters=('gender:female',))
