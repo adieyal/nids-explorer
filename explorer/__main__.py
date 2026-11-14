@@ -1,9 +1,65 @@
-"""Run the explorer on loopback: uv run python -m explorer."""
+"""Run the explorer on loopback: uv run python -m explorer.
+
+Several worker processes serve requests in parallel: most request time is Python holding the GIL, so threads in one
+process do not. Gunicorn forks the workers before any app exists; each worker then builds its own app, with its own
+DuckDB connections and warmed caches. The user store is migrated once, in a spawned process, before the workers start,
+so this process never opens DuckDB and no connection is inherited across a fork.
+"""
+
 import argparse
+from multiprocessing import get_context
+import sys
+
+from flask import Flask
+from gunicorn.app.base import BaseApplication  # type: ignore[import-untyped]  # gunicorn ships no type hints
 
 from .app import create_app
+from .composition import STORE_PATH, migrate_store
 
-parser = argparse.ArgumentParser(description='Run the local, read-only NIDS explorer')
-parser.add_argument('--port',type=int,default=8766)
-args = parser.parse_args()
-create_app(warm=True).run(host='127.0.0.1',port=args.port,debug=False)
+THREADS = 2  # per worker: a slow request (a rule check may run 30 s) does not block its worker's other requests
+
+
+class Server(BaseApplication):  # type: ignore[misc]  # untyped base class
+    def __init__(self, port: int, workers: int) -> None:
+        self._options = {
+            'bind': f'127.0.0.1:{port}',
+            'workers': workers,
+            'worker_class': 'gthread',
+            'threads': THREADS,
+            'accesslog': '-',
+        }
+        super().__init__()
+
+    def load_config(self) -> None:
+        for key, value in self._options.items():
+            self.cfg.set(key, value)
+
+    def load(self) -> Flask:
+        """Runs in each worker, after the fork."""
+        return create_app(warm=True)
+
+
+def migrate_once() -> None:
+    process = get_context('spawn').Process(target=migrate_store, args=(STORE_PATH,))
+    process.start()
+    process.join()
+    if process.exitcode != 0:
+        sys.exit(f'The user store {STORE_PATH} could not be migrated; see the error above.')
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description='Run the local, read-only NIDS explorer')
+    parser.add_argument('--port', type=int, default=8766)
+    parser.add_argument('--workers', type=int, default=4, help='worker processes; 1 runs a single process')
+    args = parser.parse_args()
+    if args.workers < 1:
+        parser.error('--workers must be at least 1')
+    if args.workers == 1:
+        create_app(warm=True).run(host='127.0.0.1', port=args.port, debug=False)
+        return
+    migrate_once()
+    Server(args.port, args.workers).run()
+
+
+if __name__ == '__main__':
+    main()

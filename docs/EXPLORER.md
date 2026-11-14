@@ -106,7 +106,7 @@ Use **Inspect roster** beside a household member to examine that specific source
 
 `explorer/data.py` owns typed cohort criteria and read-only queries. `explorer/cohorts.py` freezes baseline membership and classifies later observations. `explorer/domains.py` defines the curated indicators, source selection and comparison calculations. `explorer/app.py` owns input validation, JSON routes and CSV responses. Query strings retain the selected wave and cohort criteria; URLs can be bookmarked.
 
-The optional startup port is the only runtime option. Stop the server with Ctrl-C. Data preparation remains in the existing scripts and runs separately.
+The runtime options are `--port` and `--workers` (default 4). The server is gunicorn: `--workers` processes, each with two threads, so a page's concurrent requests run in parallel rather than queueing on one Python process. `--workers 1` runs the single-process Flask server instead. Each worker builds its own app after the fork, with its own read-only DuckDB connections and warmed caches (the server answers about 8 s after start and holds about 240 MB, growing to about 330 MB as its bounded caches fill). The user store is migrated once, in a separate process, before the workers start. Every cache that depends on the user store is keyed on what each request reads from sqlite (the cohort version, the concept revision), so a write in one worker is seen by the next request to any other. Stop the server with Ctrl-C. Data preparation remains in the existing scripts and runs separately.
 
 ## Verification
 

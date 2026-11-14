@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from contextlib import closing
 import logging
 from pathlib import Path
 
@@ -68,6 +69,13 @@ def build_cohorts(rules: RulesFacade, store_path: Path) -> CohortsFacade:
     migration raises `StoreMigrationError` and the app must not start."""
     migrate(store_path, _legacy_filters, rules)
     return CohortsFacade.from_ports(store=SqliteCohortStore(store_path), rules=rules)
+
+
+def migrate_store(store_path: Path = STORE_PATH, database: Path = DATABASE) -> None:
+    """Migrates the user store as `create_app` does, then closes everything it opened; a server that starts several app
+    processes runs this once first, so that each process finds nothing left to migrate."""
+    with closing(connect(database)) as connection:
+        build_cohorts(build_rules(connection, build_concepts(connection, store_path)), store_path)
 
 
 def _legacy_filters(fields: Mapping[str, str]) -> tuple[int, tuple[str, ...]]:
