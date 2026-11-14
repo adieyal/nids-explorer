@@ -31,6 +31,7 @@ const navigation = [
     links: [
       { path: "/", label: "Overview", cohortParams: true },
       { path: "/cohort", label: "Cohorts", cohortParams: true },
+      { path: "/attrition", label: "Attrition", cohortParams: true },
       { path: "/rules", label: "Rules", cohortParams: true },
     ],
   },
@@ -52,7 +53,7 @@ const navigation = [
 
 // Routes that show the cohort rail: the pages whose numbers depend on the
 // active cohort and its filters. Every other route runs full width.
-const railRoutes = new Set(["/", "/cohort"]);
+const railRoutes = new Set(["/", "/cohort", "/attrition"]);
 
 // The viewed wave: a household page's path wave, else the URL's `wave`, else
 // the API's default, wave 4.
