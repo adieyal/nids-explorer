@@ -505,6 +505,8 @@ features/domains/components/ConceptCard.tsx   the percentile card, moved from co
 
 ## 6. Legacy code deleted
 
+Completed on 2026-11-14.
+
 | Deleted | Where |
 |---|---|
 | `explorer/cohorts.py` (`EmploymentState`, `STATE_LABELS`, `CohortObservation`, `WaveSnapshot`, `CohortHistory`, `trajectories`, `employment_state`, `cohort_history`, `baseline_description`) | PR E |

@@ -141,6 +141,16 @@ button.chipLabel:hover {
 .mode legend {
   width: 100%;
 }
+/* The Wave select in the chip editor: laid out as a Field is. */
+.wave {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+}
 .bounds {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

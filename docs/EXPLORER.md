@@ -48,11 +48,11 @@ Saved groups persist in `data/cohorts.sqlite`, separately from the read-only sur
 
 ## Follow a person's history
 
-Use the lookup bar or select a person from the cohort. All four waves remain visible, including explicit no-evidence states. Selecting a wave changes the detail cards, source module and roster associations. The cohort's age or employment filters do not suppress the person's other waves.
+Open the search palette (the search button, or Ctrl/Cmd+K) or select a person from the cohort. All four waves remain visible, including explicit no-evidence states. Selecting a wave changes the detail cards, source module and roster associations. The cohort's age or employment filters do not suppress the person's other waves.
 
 Variable-guide and source-field searches also offer matching variable-name completions and update results as you type.
 
-Typing two or more ID digits offers up to eight matching people or households. Use arrow keys and Enter, click, or tap a suggestion. Escape and Tab dismiss the list. People are searched globally, including those without evidence in the selected wave; household suggestions belong to the selected wave. Current cohort filters are preserved when opening a result. Manual full-ID submission remains available if suggestions cannot load.
+Typing an ID in the search palette offers matching people and households. Use arrow keys and Enter, click, or tap a result. Escape closes the palette. People are searched globally, including those without evidence in the selected wave; a household ID names its own wave, and the result opens in that wave. Current cohort filters are preserved when opening a result.
 
 The timeline and compact age/gender context use individual-derived fields. A roster-only person may have no individual-derived age/gender but still have demographic information in the roster. Do not infer age from a roster birth year. For roster-only records with an association, the source inspector defaults to that roster record and states its household scope.
 
@@ -104,7 +104,7 @@ Use **Inspect roster** beside a household member to examine that specific source
 
 ## Local implementation
 
-`explorer/data.py` owns typed cohort criteria and read-only queries. `explorer/cohorts.py` freezes baseline membership and classifies later observations. `explorer/domains.py` defines the curated indicators, source selection and comparison calculations. `explorer/app.py` owns input validation, JSON routes and CSV responses. Query strings retain the selected wave and cohort criteria; URLs can be bookmarked.
+`explorer/data.py` owns typed cohort criteria and read-only queries. `explorer/modules/cohorts` freezes baseline membership, and `explorer/modules/trajectories` classifies later observations. `explorer/domains.py` defines the curated indicators, source selection and comparison calculations. `explorer/app.py` owns input validation, JSON routes and CSV responses. Query strings retain the selected wave and cohort criteria; URLs can be bookmarked.
 
 The runtime options are `--port` and `--workers` (default 4). The server is gunicorn: `--workers` processes, each with two threads, so a page's concurrent requests run in parallel rather than queueing on one Python process. `--workers 1` runs the single-process Flask server instead. Each worker builds its own app after the fork, with its own read-only DuckDB connections and warmed caches (the server answers about 8 s after start and holds about 240 MB, growing to about 330 MB as its bounded caches fill). The user store is migrated once, in a separate process, before the workers start. Every cache that depends on the user store is keyed on what each request reads from sqlite (the cohort version, the concept revision), so a write in one worker is seen by the next request to any other. Stop the server with Ctrl-C. Data preparation remains in the existing scripts and runs separately.
 

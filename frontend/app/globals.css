@@ -403,23 +403,6 @@ tbody tr:hover {
   padding: 3px 7px;
   border-radius: 3px;
 }
-.overlap-count {
-  font-size: 1.2rem;
-  font-weight: 500;
-}
-.pid-list {
-  display: flex;
-  gap: 7px;
-  flex-wrap: wrap;
-  margin-top: 10px;
-}
-.pid-list a {
-  font-family: monospace;
-  font-size: var(--text-xs);
-  background: var(--wash);
-  padding: 4px 8px;
-  border-radius: 3px;
-}
 .error-page {
   max-width: 800px;
   margin: 50px auto;
@@ -559,19 +542,6 @@ tbody tr:hover {
 .domain-nav [aria-current]:hover {
   background: var(--accent);
 }
-.domain-heading {
-  margin-bottom: 12px;
-}
-.domain-heading h2 {
-  font-family: Georgia, serif;
-  font-size: 2rem;
-  font-weight: 400;
-}
-.domain-heading p {
-  font-size: 0.85rem;
-  color: var(--muted);
-  margin: 7px 0 0;
-}
 .comparison-note {
   font-size: 0.77rem;
   color: var(--muted);
@@ -666,17 +636,12 @@ tbody tr:hover {
   border-right: 5px solid transparent;
   border-top: 6px solid var(--accent);
 }
-.percentile-axis,
-.percentile-direction {
+.percentile-axis {
   display: flex;
   justify-content: space-between;
   font-size: var(--text-xs);
   color: var(--muted);
   margin-top: 8px;
-}
-.percentile-direction {
-  font-size: var(--text-xs);
-  margin-top: 3px;
 }
 .rank-breakdown {
   display: grid;
@@ -716,19 +681,6 @@ tbody tr:hover {
 .indicator-explanation {
   font-size: 0.8rem;
   color: var(--ink);
-}
-.comparison-details {
-  border-top: 1px solid var(--line);
-  margin-top: 20px;
-  padding-top: 9px;
-}
-.comparison-details summary {
-  font-size: var(--text-xs);
-}
-.comparison-details p {
-  font-size: var(--text-xs);
-  color: var(--muted);
-  margin-top: 12px;
 }
 .category-context {
   font-size: 0.8rem;
@@ -816,9 +768,6 @@ tbody tr:hover {
     padding: 11px 12px;
     font-size: 0.85rem;
   }
-  .domain-heading .tag {
-    font-size: var(--text-xs);
-  }
   .indicator-value {
     font-size: 2rem;
   }
@@ -827,15 +776,13 @@ tbody tr:hover {
   }
   .comparison-population,
   .indicator-note,
-  .category-label,
-  .comparison-details p {
+  .category-label {
     font-size: 0.78rem;
   }
   .rank-heading {
     font-size: 0.85rem;
   }
-  .percentile-axis,
-  .percentile-direction {
+  .percentile-axis {
     font-size: var(--text-xs);
   }
   .rank-breakdown {
@@ -851,16 +798,10 @@ tbody tr:hover {
     font-size: 0.78rem;
     gap: 8px 18px;
   }
-  .domain-heading h2 {
-    font-size: 1.9rem;
-  }
 }
 .indicator-card header {
   min-height: 96px;
   margin-bottom: 20px;
-}
-.family-section {
-  margin: 32px 0;
 }
 .family-diagram {
   max-width: 100%;
@@ -1068,13 +1009,6 @@ tbody tr:hover {
 .household-story > .page-heading h1 {
   font-size: clamp(1.8rem, 3vw, 2.6rem);
   line-height: 1.15;
-}
-.household-story .family-section > .section-heading,
-.household-story .family-section > p.context-note {
-  display: none;
-}
-.household-story .family-section {
-  margin-top: 12px;
 }
 .household-story .household-history-selection {
   margin: 14px 0;
