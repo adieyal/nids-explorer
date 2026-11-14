@@ -30,7 +30,7 @@ Employment groups use the same derived `empl_stat` field as the overview. Code 3
 
 For an unsaved cohort, changing the baseline wave automatically rebuilds its PID set. Changing a follow-up wave or group never does. To change other baseline criteria, use **Edit baseline cohort filters** to return to the overview. All four waves remain visible even when wave 4 defines the cohort. Observation-wave selection and person return links support earlier waves. The reference colour defaults to the baseline wave, and can be changed independently.
 
-**Export full cohort history** downloads the whole original group, with one row per PID-wave slot, raw employment/outcome codes, readable labels and link household ID. It intentionally includes all original members, even if the displayed list is restricted to a follow-up subgroup.
+**Export history (CSV)** downloads the whole original group, with one row per PID-wave slot and the columns `baseline_wave`, `pid`, `wave`, `state` and `state_label`. It intentionally includes all original members, even if the displayed list is restricted to a follow-up subgroup.
 
 For the 6,003 people employed in wave 1, the exported history has 24,012 slots. Recorded employed counts in waves 2, 3 and 4 are 2,509, 2,747 and 2,752. Combined unemployed counts are 440, 543 and 365. In wave 4, another 1,175 are not economically active, 476 are recorded deceased and 1,235 lack a recorded employment value. These categories sum to the same 6,003; none are silently dropped.
 
@@ -104,7 +104,7 @@ Use **Inspect roster** beside a household member to examine that specific source
 
 ## Local implementation
 
-`explorer/data.py` owns typed cohort criteria and read-only queries. `explorer/modules/cohorts` freezes baseline membership, and `explorer/modules/trajectories` classifies later observations. `explorer/domains.py` defines the curated indicators, source selection and comparison calculations. `explorer/app.py` owns input validation, JSON routes and CSV responses. Query strings retain the selected wave and cohort criteria; URLs can be bookmarked.
+`explorer/data.py` owns typed cohort criteria and read-only queries. `explorer/modules/cohorts` freezes baseline membership, and `explorer/modules/trajectories` classifies later observations. `explorer/modules/domains` keeps the domains: named, ordered lists of concepts, built in or kept by the user. `explorer/app.py` owns input validation, JSON routes and CSV responses. Query strings retain the selected wave and cohort criteria; URLs can be bookmarked.
 
 The runtime options are `--port` and `--workers` (default 4). The server is gunicorn: `--workers` processes, each with two threads, so a page's concurrent requests run in parallel rather than queueing on one Python process. `--workers 1` runs the single-process Flask server instead. Each worker builds its own app after the fork, with its own read-only DuckDB connections and warmed caches (the server answers about 8 s after start and holds about 240 MB, growing to about 330 MB as its bounded caches fill). The user store is migrated once, in a separate process, before the workers start. Every cache that depends on the user store is keyed on what each request reads from sqlite (the cohort version, the concept revision), so a write in one worker is seen by the next request to any other. Stop the server with Ctrl-C. Data preparation remains in the existing scripts and runs separately.
 
