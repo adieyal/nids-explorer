@@ -28,7 +28,9 @@ class Selection:
     parameters: Mapping[str, Parameter]
 
 
-def selection(predicate: Predicate | None, view_wave: int, plans: Mapping[tuple[str, int], ValuePlan]) -> Selection:
+def selection(
+    predicate: Predicate | bool | None, view_wave: int, plans: Mapping[tuple[str, int], ValuePlan]
+) -> Selection:
     """The people of `PeopleMatcher.matching_people` as SQL."""
     parameters: dict[str, Parameter] = {'view_wave': view_wave}
     readings = sorted(plans)
@@ -37,7 +39,10 @@ def selection(predicate: Predicate | None, view_wave: int, plans: Mapping[tuple[
     for reading in readings:
         tables.append(f'{leaves[reading]} AS ({_reading(plans[reading], leaves[reading], parameters)})')
     joins = ''.join(f' JOIN {leaves[reading]} USING (pid)' for reading in readings)
-    condition = 'TRUE' if predicate is None else _condition(predicate, view_wave, leaves, parameters)
+    if predicate is None or isinstance(predicate, bool):
+        condition = 'FALSE' if predicate is False else 'TRUE'
+    else:
+        condition = _condition(predicate, view_wave, leaves, parameters)
     sql = f'WITH {", ".join(tables)} SELECT pid FROM population{joins} WHERE ({condition}) IS TRUE ORDER BY pid'
     return Selection(sql, parameters)
 
@@ -47,12 +52,22 @@ class DuckDbPeopleMatcher:
         self._connection = connection
 
     def matching_people(
-        self, predicate: Predicate | None, view_wave: int, plans: Mapping[tuple[str, int], ValuePlan]
+        self,
+        predicate: Predicate | bool | None,
+        view_wave: int,
+        plans: Mapping[tuple[str, int], ValuePlan],
+        timeout: float,
     ) -> tuple[int, ...]:
+        del timeout  # interrupted by a timer from phase 5 P5-4
         compiled = selection(predicate, view_wave, plans)
         with self._connection.cursor() as cursor:
             rows = cursor.execute(compiled.sql, dict(compiled.parameters)).fetchall()
         return tuple(int(row[0]) for row in rows)
+
+    def explain(
+        self, predicate: Predicate | bool | None, view_wave: int, plans: Mapping[tuple[str, int], ValuePlan]
+    ) -> str:
+        raise NotImplementedError('the SQL of a rule is written by phase 5 P5-4')
 
 
 def _reading(plan: ValuePlan, name: str, parameters: dict[str, Parameter]) -> str:

@@ -7,17 +7,8 @@ from dataclasses import KW_ONLY, dataclass
 from enum import StrEnum
 
 from explorer.modules.language import Definition
-
-
-class Kind(StrEnum):
-    CATEGORY = 'category'
-    NUMBER = 'number'
-    MONEY = 'money'
-
-
-class Entity(StrEnum):
-    PERSON = 'person'
-    HOUSEHOLD = 'household'
+from explorer.modules.language import Entity as Entity
+from explorer.modules.language import Kind as Kind
 
 
 class SurveyModule(StrEnum):

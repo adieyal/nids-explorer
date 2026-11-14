@@ -198,14 +198,14 @@ type Predicate = And | Or | Not | Condition | Quantifier
 
 
 def wave_number(at: WaveRef, view_wave: int) -> int:
-    """The wave a level 1 condition reads, with the view wave resolved to `view_wave`."""
+    """The wave a ground level 1 condition reads, with the view wave resolved to `view_wave`."""
     match at:
         case ViewWave():
             return view_wave
         case FixedWave(number):
             return number
         case WaveVar() | ObservedWave():
-            raise NotImplementedError('wave variables and observed waves are resolved by grounding (phase 5 P5-3)')
+            raise ValueError(f'{at} is resolved by grounding and the evaluator, not to one wave')
         case _:
             assert_never(at)
 
@@ -260,17 +260,3 @@ def _value_concepts(value: Value) -> Iterator[str]:
                 yield from _value_concepts(of)
         case _:
             assert_never(value)
-
-
-def readings(predicate: Predicate, view_wave: int) -> frozenset[tuple[str, int]]:
-    """Every `(concept, wave)` the predicate reads when `view_wave` is viewed."""
-    found: set[tuple[str, int]] = set()
-    for condition in conditions(predicate):
-        match condition:
-            case InStates(concept, _, at) | InRange(concept, _, _, _, at) | IsMissing(concept, _, at):
-                found.add((concept, wave_number(at, view_wave)))
-            case Compare():
-                raise NotImplementedError('comparisons are read through grounding (phase 5 P5-3)')
-            case _:
-                assert_never(condition)
-    return frozenset(found)

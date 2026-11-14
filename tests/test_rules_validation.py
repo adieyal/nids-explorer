@@ -51,9 +51,15 @@ class FakeConcepts:
     def missing_reasons(self) -> frozenset[str]:
         return REASONS
 
+    def revision(self) -> int:
+        return 0
+
 
 class NoPeople:
-    def matching_people(self, predicate: object, view_wave: int, plans: object) -> tuple[int, ...]:
+    def matching_people(self, predicate: object, view_wave: int, plans: object, timeout: float) -> tuple[int, ...]:
+        raise AssertionError('validation must not select people')
+
+    def explain(self, predicate: object, view_wave: int, plans: object) -> str:
         raise AssertionError('validation must not select people')
 
 
@@ -80,7 +86,9 @@ class ValidPredicateTest(unittest.TestCase):
 
 class ValidationErrorTest(unittest.TestCase):
     def assert_only_error(self, predicate: Predicate, issue: Issue) -> None:
-        self.assertEqual(validate(predicate), ValidationReport((issue,), ()))
+        report = validate(predicate)
+        self.assertEqual(report.warnings, ())
+        self.assertEqual([(found.concept, found.message) for found in report.errors], [(issue.concept, issue.message)])
 
     def test_unknown_concept(self) -> None:
         self.assert_only_error(InStates('age', ('young',), VIEW), Issue('age', "no concept is called 'age'"))
@@ -154,16 +162,18 @@ class ValidationErrorTest(unittest.TestCase):
         self.assertEqual(
             report.errors,
             (
-                Issue('employment_status', "employment_status has no state 'retired'"),
-                Issue('age', "no concept is called 'age'"),
-                Issue('weekly_work_hours', 'weekly_work_hours is not a category concept; filter it by range'),
+                Issue('employment_status', "employment_status has no state 'retired'", (0, 0)),
+                Issue('age', "no concept is called 'age'", (1, 0, 0, 0)),
+                Issue('weekly_work_hours', 'weekly_work_hours is not a category concept; filter it by range', (1, 1)),
             ),
         )
         self.assertEqual(
             report.warnings,
             (
                 Issue(
-                    'weekly_work_hours', 'weekly_work_hours is not collected in wave 4, so every value there is missing'
+                    'weekly_work_hours',
+                    'weekly_work_hours is not collected in wave 4, so every value there is missing',
+                    (2, 0),
                 ),
             ),
         )
@@ -186,9 +196,9 @@ class ValidationErrorTest(unittest.TestCase):
         self.assertEqual(
             report.errors,
             (
-                Issue('age', 'wave 9 does not exist; waves run 1 to 4'),
-                Issue('age', "no concept is called 'age'"),
-                Issue('household_income', 'household_income range minimum 10 is above maximum 1'),
+                Issue('age', 'wave 9 does not exist; waves run 1 to 4', (0,)),
+                Issue('age', "no concept is called 'age'", (0,)),
+                Issue('household_income', 'household_income range minimum 10 is above maximum 1', (1,)),
             ),
         )
         self.assertEqual(report.warnings, ())
@@ -197,7 +207,7 @@ class ValidationErrorTest(unittest.TestCase):
 class ValidationWarningTest(unittest.TestCase):
     def test_concept_not_bound_in_a_fixed_wave(self) -> None:
         warning = Issue(
-            'weekly_work_hours', 'weekly_work_hours is not collected in wave 1, so every value there is missing'
+            'weekly_work_hours', 'weekly_work_hours is not collected in wave 1, so every value there is missing', ()
         )
         for predicate in (
             InRange('weekly_work_hours', 0, 40, True, FixedWave(1)),
@@ -228,12 +238,12 @@ class RealConceptsTest(unittest.TestCase):
         self.assertEqual(
             rules.validate(IsMissing('net_worth', ('out_of_range',), FixedWave(2))),
             ValidationReport(
-                (), (Issue('net_worth', 'net_worth is not collected in wave 2, so every value there is missing'),)
+                (), (Issue('net_worth', 'net_worth is not collected in wave 2, so every value there is missing', ()),)
             ),
         )
         self.assertEqual(
             rules.validate(InStates('gender', ('unknown',), VIEW)),
-            ValidationReport((Issue('gender', "gender has no state 'unknown'"),), ()),
+            ValidationReport((Issue('gender', "gender has no state 'unknown'", ()),), ()),
         )
 
 

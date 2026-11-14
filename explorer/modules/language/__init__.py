@@ -1,5 +1,6 @@
 """Language: the syntax tree of rules and derived concept definitions, their text styles and documents (pure)."""
 
+from .domain.checks import ConceptTerms, Entity, Issue, Kind, ValidationReport, check, check_value
 from .domain.compact import RESERVED, format_number
 from .domain.definitions import (
     Bin,
@@ -13,7 +14,10 @@ from .domain.definitions import (
     definition_to_document,
 )
 from .domain.documents import PredicateDocumentError, from_document, to_document
+from .domain.evaluation import Missing, ReadingValue, Truth, derive, evaluate
 from .domain.formatting import format_compact, format_definition, format_filters, format_readable
+from .domain.grounding import ground, readings
+from .domain.inference import Inferred, infer
 from .domain.parser import ParsedDefinition, ParsedRule, parse_definition, parse_filters, parse_rule
 from .domain.spans import FilterSyntaxError, Path, RuleSyntaxError, Span
 from .domain.tree import (
@@ -51,7 +55,6 @@ from .domain.tree import (
     WaveVar,
     concepts_read,
     conditions,
-    readings,
     wave_number,
 )
 from .facade import LanguageFacade
@@ -66,8 +69,10 @@ __all__ = [
     'Bins',
     'Call',
     'Compare',
+    'ConceptTerms',
     'Condition',
     'Definition',
+    'Entity',
     'Every',
     'Exists',
     'FilterSyntaxError',
@@ -78,9 +83,13 @@ __all__ = [
     'Group',
     'InRange',
     'InStates',
+    'Inferred',
     'IsMissing',
+    'Issue',
+    'Kind',
     'LanguageFacade',
     'Members',
+    'Missing',
     'Not',
     'Number',
     'Observed',
@@ -95,26 +104,35 @@ __all__ = [
     'PredicateDocumentError',
     'Quantifier',
     'Reading',
+    'ReadingValue',
     'Recode',
     'Relation',
     'RuleSyntaxError',
     'Span',
+    'Truth',
+    'ValidationReport',
     'Value',
     'ViewWave',
     'WaveOrder',
     'WaveRef',
     'WaveTerm',
     'WaveVar',
+    'check',
+    'check_value',
     'concepts_read',
     'conditions',
     'definition_from_document',
     'definition_to_document',
+    'derive',
+    'evaluate',
     'format_compact',
     'format_definition',
     'format_filters',
     'format_number',
     'format_readable',
     'from_document',
+    'ground',
+    'infer',
     'parse_definition',
     'parse_filters',
     'parse_rule',

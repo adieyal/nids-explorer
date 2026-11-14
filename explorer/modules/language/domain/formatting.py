@@ -78,6 +78,16 @@ def format_readable(predicate: Predicate) -> str:
             return one_line
 
 
+def format_value(value: Value) -> str:
+    """A value in the readable style."""
+    return _Writer(compact=False).value(value)
+
+
+def format_binding(variables: tuple[str, ...], constraints: tuple[WaveOrder, ...]) -> str:
+    """A quantifier's binding in the readable style: `a < b, c`."""
+    return _Writer(compact=False).binding(variables, constraints)
+
+
 def format_definition(definition: Definition) -> str:
     """The readable text of a definition; recode and bins put each group or bin on its own line."""
     writer = _Writer(compact=False)
@@ -220,16 +230,16 @@ class _Writer:
     def binder(self, quantifier: Exists | Every, variables: tuple[str, ...], constraints: tuple[WaveOrder, ...]) -> str:
         keyword = 'exists' if isinstance(quantifier, Exists) else 'every'
         word = 'wave' if len(variables) == 1 else 'waves'
-        chains = _chains(variables, constraints)
-        separator = '' if self.compact else ' '
-        written = self.comma.join(
+        return f'{keyword} {word} {self.binding(variables, constraints)}'
+
+    def binding(self, variables: tuple[str, ...], constraints: tuple[WaveOrder, ...]) -> str:
+        return self.comma.join(
             ''.join(
-                _term(term) if index == 0 else f'{separator}{order}{separator}{_term(term)}'
+                _term(term) if index == 0 else f'{self.space}{order}{self.space}{_term(term)}'
                 for index, (order, term) in enumerate(chain)
             )
-            for chain in chains
+            for chain in _chains(variables, constraints)
         )
-        return f'{keyword} {word} {written}'
 
 
 def _chains(variables: tuple[str, ...], constraints: tuple[WaveOrder, ...]) -> list[list[tuple[str, WaveTerm]]]:

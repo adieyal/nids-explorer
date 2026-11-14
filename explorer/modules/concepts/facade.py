@@ -51,6 +51,10 @@ class ConceptsFacade:
         """Every reason a concept value can be missing."""
         return frozenset(MissingReason)
 
+    def revision(self) -> int:
+        """Changes whenever a concept's meaning may change; constant until user concepts exist (phase 5 P5-5b)."""
+        return 0
+
     def plan(self, key: str, wave: int) -> ValuePlan:
         """How the concept is read in `wave`; a plan without sources means the wave does not collect it."""
         return get_plan(self._concepts, self._raw, key, wave)
