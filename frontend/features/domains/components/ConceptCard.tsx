@@ -1,13 +1,13 @@
 import type { z } from "zod";
 import type { indicatorSchema } from "@/lib/api";
-import { formatDecimal, formatMoney, number } from "@/ui/format";
+import { formatConceptNumber, formatMoney, number } from "@/ui/format";
 
 // A number or money value as the whole explorer shows it: rand without cents,
 // other numbers with at most one decimal. The indicator's measure says which.
 function amount(card: ConceptCardData, value: number) {
   return card.indicator.measure === "money"
     ? formatMoney(value)
-    : formatDecimal(value, 1);
+    : formatConceptNumber(value, card.indicator.unit);
 }
 
 export type ConceptCardData = z.infer<typeof indicatorSchema>;
