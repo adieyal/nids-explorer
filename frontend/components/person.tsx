@@ -19,6 +19,7 @@ export function PersonProfile({
   catalogue,
   concepts,
   params,
+  events,
   family,
 }: {
   view: View<"person">;
@@ -26,6 +27,8 @@ export function PersonProfile({
   catalogue: Concept[];
   concepts: FilterConcept[];
   params: URLSearchParams;
+  // "Life events", rendered on the server and slotted in above the timeline.
+  events: ReactNode;
   // "Parents and partner", rendered on the server and slotted in below the
   // timeline.
   family: ReactNode;
@@ -112,6 +115,7 @@ export function PersonProfile({
           death, a move or a zero value.
         </p>
       )}
+      {events}
       <PersonTimeline
         timeline={timeline}
         catalogue={catalogue}

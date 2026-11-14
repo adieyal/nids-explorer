@@ -135,3 +135,22 @@ export async function getUserConcept(key: string): Promise<UserConcept | undefin
     throw error;
   }
 }
+
+// What copying a curated derived concept needs (docs/design/phase6.md §5.1):
+// `GET /concepts/<key>`'s title and readable definition.
+const copySourceSchema = z.object({
+  key: z.string(),
+  title: z.string(),
+  provenance: z.enum(["curated", "automatic", "user"]),
+  // Null for a concept read from source fields rather than defined.
+  definition: z.string().nullable(),
+});
+export type CopySource = z.infer<typeof copySourceSchema>;
+
+// The curated concept called `key` as a source to copy: the 404 and the
+// concept's other provenances are the API's and the caller's to report.
+export async function getCopySource(key: string): Promise<CopySource> {
+  return backendJson(`/concepts/${encodeURIComponent(key)}`, copySourceSchema, {
+    cache: "no-store",
+  });
+}

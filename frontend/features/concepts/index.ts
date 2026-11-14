@@ -1,11 +1,12 @@
 export {
   conceptCoverage,
   findConcept,
+  getCopySource,
   getUserConcept,
   listConcepts,
   listUserConcepts,
 } from "./api";
-export type { Concept, UserConcept, UserConceptSummary, WaveCoverage } from "./api";
+export type { Concept, CopySource, UserConcept, UserConceptSummary, WaveCoverage } from "./api";
 export { automaticKey, conceptEntry, searchConcepts } from "./client";
 export type { ConceptEntry, ConceptSummary } from "./client";
 export { ConceptActions } from "./components/ConceptActions";

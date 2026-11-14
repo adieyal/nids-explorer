@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { CohortProblem, loadScope } from "@/features/cohorts";
 import { listConcepts } from "@/features/concepts";
 import {
@@ -9,6 +10,7 @@ import {
   selectionQuery,
 } from "@/features/filters";
 import { FilterSyntaxError, parseFilter } from "@/features/language";
+import { EventTable, loadEventCounts } from "@/features/life-events";
 import { RailSummary, ShellSidebar } from "@/features/shell";
 import {
   DEFAULT_CONCEPT,
@@ -41,6 +43,7 @@ import {
   ErrorState,
   PageHeader,
   Panel,
+  Skeleton,
   Tabs,
   WaveSwitcher,
   formatNumber,
@@ -73,6 +76,19 @@ function saveQuery(wave: number, filters: readonly string[]) {
   const query = new URLSearchParams({ wave: String(wave) });
   for (const text of filters) query.append("f", text);
   return query;
+}
+
+// The cohort's life events by wave; they stream in on their own, so the
+// trajectory does not wait for them. `selection` is the baseline selection.
+async function LifeEvents({ selection }: { selection: URLSearchParams }) {
+  const rows = await loadEventCounts(selection).catch(viewError);
+  if ("message" in rows)
+    return (
+      <Panel title="Life events">
+        <ErrorState title="Could not load life events" {...rows} />
+      </Panel>
+    );
+  return <EventTable rows={rows} selection={selection} />;
 }
 
 // Cohort over time: the baseline cohort followed across the four waves for one
@@ -257,6 +273,15 @@ export default async function CohortPage({ searchParams }: Props) {
           />
         )
       ) : null}
+      <Suspense
+        fallback={
+          <Panel title="Life events">
+            <Skeleton shape="table" />
+          </Panel>
+        }
+      >
+        <LifeEvents selection={selectionQuery(baseline, search)} />
+      </Suspense>
       <Disclosure summary="How this cohort is followed">
         <div className={styles.method}>
           <p>

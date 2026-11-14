@@ -81,6 +81,53 @@ describe("codec completions", () => {
   });
 });
 
+describe("completions for relational rules", () => {
+  const labels = (text: string, mode: "rule" | "definition" = "rule") => {
+    const expectation = expectedAt(text, text.length, mode);
+    return codecCompletions(expectation, text.slice(expectation.replace.start)).map(
+      (option) => option.label,
+    );
+  };
+
+  it("offer a relative as a prefix, and moved as a function", () => {
+    const expectation = expectedAt("mo", 2),
+      options = codecCompletions(expectation, "mo");
+    expect(options.map((option) => option.label)).toEqual(["mother", "moved"]);
+    expect(options.map((option) => option.apply)).toEqual(["mother.", "moved("]);
+    expect(labels("pa")).toEqual(["partner"]);
+    expect(labels("fa")).toEqual(["father"]);
+  });
+
+  it("offer resident_overlap as a function", () => {
+    expect(labels("res")).toEqual(["resident_overlap"]);
+  });
+
+  it("offer household inside resident_overlap(", () => {
+    expect(labels("resident_overlap(")).toEqual(["household"]);
+    expect(labels("resident_overlap(household@1, ")).toEqual(["household"]);
+  });
+
+  it("offer household waves inside moved( and household@", () => {
+    expect(labels("moved(1, ")).toEqual(["1", "2", "3", "4", "view"]);
+    expect(labels("resident_overlap(household@")).toEqual(["1", "2", "3", "4", "view"]);
+  });
+
+  it("offer previous as a wave in a definition only", () => {
+    expect(labels("marital_status@", "definition")).toContain("previous");
+    expect(labels("marital_status@")).not.toContain("previous");
+    expect(labels("moved(", "definition")).toContain("previous");
+  });
+
+  it("offer the no_relative reason", () => {
+    expect(labels("mother.age is missing(")).toContain("no_relative");
+    expect(
+      codecCompletions(expectedAt("mother.age is missing(", 22), "").find(
+        (option) => option.label === "no_relative",
+      )?.detail,
+    ).toBe("no linked relative");
+  });
+});
+
 describe("RuleCheckPanel", () => {
   const panel = (result: RuleCheck, text: string, cohort: string | null = null) =>
     renderToStaticMarkup(<RuleCheckPanel result={result} text={text} wave={1} cohort={cohort} />);

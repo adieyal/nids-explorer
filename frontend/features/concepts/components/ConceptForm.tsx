@@ -33,13 +33,20 @@ export function ActionMessage({ state }: { state: ConceptActionState }) {
 // title, unit and note, and the definition in the rule editor's definition
 // mode, with what the check inferred: kind, unit, entity and waves. `concept`
 // is the user concept being edited, absent for a new one; its key is fixed.
-// The wave and cohort props of the editor mean nothing in definition mode.
-export function ConceptForm({ concept }: { concept?: UserConcept }) {
+// `copy` starts a new concept from a curated one's title and definition
+// (docs/design/phase6.md §5.1). The wave and cohort props of the editor mean nothing in definition mode.
+export function ConceptForm({
+  concept,
+  copy,
+}: {
+  concept?: UserConcept;
+  copy?: { title: string; definition: string };
+}) {
   const [state, dispatch, pending] = useActionState(
       concept ? updateConcept : createConcept,
       IDLE,
     ),
-    [definition, setDefinition] = useState(concept?.definition ?? ""),
+    [definition, setDefinition] = useState(concept?.definition ?? copy?.definition ?? ""),
     [check, setCheck] = useState<DefinitionCheck | null>(null),
     ready = check?.ok === true;
   return (
@@ -79,7 +86,7 @@ export function ConceptForm({ concept }: { concept?: UserConcept }) {
         </Field>
       )}
       <Field label="Title" hint="Up to 80 characters.">
-        <TextInput name="title" required maxLength={80} defaultValue={concept?.title ?? ""} />
+        <TextInput name="title" required maxLength={80} defaultValue={concept?.title ?? copy?.title ?? ""} />
       </Field>
       <Field
         label="Unit"

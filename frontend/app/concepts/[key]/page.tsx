@@ -9,6 +9,7 @@ import {
   conceptCoverage,
   ENTITY_LABELS,
   findConcept,
+  getCopySource,
   getUserConcept,
   KIND_LABELS,
   type UserConcept,
@@ -44,7 +45,10 @@ export default async function ConceptPage({ params, searchParams }: Props) {
     if (!mine) notFound();
     return <UserConceptPage concept={mine} scope={scope} />;
   }
-  const coverage = await conceptCoverage(concept.key);
+  const [coverage, source] = await Promise.all([
+    conceptCoverage(concept.key),
+    getCopySource(concept.key),
+  ]);
   return (
     <>
       <PageHeader
@@ -81,6 +85,11 @@ export default async function ConceptPage({ params, searchParams }: Props) {
               Chart on overview
             </Button>
             <AddToDomain conceptKey={concept.key} />
+            {source.definition !== null && (
+              <Button href={href("/concepts/new", scope, { from: concept.key })}>
+                Copy to my concepts
+              </Button>
+            )}
           </>
         }
       />

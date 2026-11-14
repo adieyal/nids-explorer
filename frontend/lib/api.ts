@@ -20,6 +20,7 @@ export const missingReasonSchema = z.enum([
   "out_of_range",
   "unmapped",
   "incomplete",
+  "no_relative",
 ]);
 export type MissingReason = z.infer<typeof missingReasonSchema>;
 export const MISSING_REASON_LABELS: Record<MissingReason, string> = {
@@ -29,6 +30,7 @@ export const MISSING_REASON_LABELS: Record<MissingReason, string> = {
   out_of_range: "out of range",
   unmapped: "unmapped code",
   incomplete: "incomplete inputs",
+  no_relative: "no linked relative",
 };
 export const domainSchema = z.enum([
   "education",

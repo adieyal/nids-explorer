@@ -3,7 +3,7 @@
 // The `f=` names of phase 4 (parseExpression, parseFilters, formatExpression,
 // formatFilters, parseFilter, formatFilter) keep their contracts.
 export { expectedAt } from "./completion";
-export { formatFilter, formatNumber, parseFilter } from "./compact";
+export { RELATIVES, formatFilter, formatNumber, parseFilter } from "./compact";
 export {
   formatCompact,
   formatDefinition,

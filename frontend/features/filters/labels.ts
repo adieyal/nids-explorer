@@ -2,7 +2,7 @@ import type { Concept } from "@/features/concepts";
 import { MISSING_REASON_LABELS, missingReasonSchema } from "@/lib/api";
 import { formatDecimal } from "@/ui/format";
 import { predicateLabel } from "./compound";
-import type { Filter, Predicate } from "@/features/language";
+import type { Filter, Predicate, Relative } from "@/features/language";
 
 // What the filter controls need from a catalogue concept.
 export type FilterConcept = Pick<
@@ -35,14 +35,25 @@ export function reasonLabel(reason: string) {
   return known.success ? MISSING_REASON_LABELS[known.data] : reason;
 }
 
-// A filter as a chip reads, e.g. "Age 13–19" or "Marital status missing".
-// A concept or state the catalogue does not know is shown by its key; the
-// backend reports it as an issue.
+// Whose value a condition reads (docs/design/phase6.md §12.3).
+export const RELATIVE_LABELS: Record<Relative, string> = {
+  mother: "Mother",
+  father: "Father",
+  partner: "Partner",
+};
+
+// "Employment status" as it reads after "Mother's"; an acronym keeps its case.
+const lowerFirst = (title: string) => title.replace(/^[A-Z](?=[^A-Z]|$)/, (letter) => letter.toLowerCase());
+
+// A filter as a chip reads, e.g. "Age 13–19 (W2)" or "Mother's employment
+// status: Employed". A concept or state the catalogue does not know is shown
+// by its key; the backend reports it as an issue.
 export function filterLabel(
   filter: Filter,
   concept: FilterConcept | undefined,
 ): string {
-  const title = concept?.title ?? filter.concept,
+  const name = concept?.title ?? filter.concept,
+    title = filter.of ? `${RELATIVE_LABELS[filter.of]}'s ${lowerFirst(name)}` : name,
     value = (n: number) => formatValue(n, concept);
   let text: string;
   switch (filter.kind) {
@@ -73,7 +84,9 @@ export function filterLabel(
         : `${title} missing`;
       break;
   }
-  return filter.at === "view" ? text : `${text} · wave ${filter.at}`;
+  const { at } = filter;
+  if (at === "view") return text;
+  return `${text} (${typeof at === "number" ? `W${at}` : typeof at === "string" ? at : at.var})`;
 }
 
 // A chip's whole expression as it reads, e.g. "not Marital status: Married
