@@ -3,6 +3,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import { useEffect, useState, type MouseEvent } from "react";
 import { ConceptPicker, withFilters, type FilterConcept } from "@/features/filters";
 import { useNavigate } from "@/features/shell";
+import { WeightingNote, acrossWavesNote } from "@/features/weights";
 import {
   href,
   MISSING_REASON_LABELS,
@@ -18,9 +19,9 @@ import {
   type Basis,
   type StackedState,
 } from "@/ui/charts";
-import { formatDecimal, formatMoney, formatNumber } from "@/ui/format";
+import { LOW_N, formatDecimal, formatEstimate, formatMoney, formatNumber } from "@/ui/format";
 import { chartData } from "../actions";
-import type { ChartResult, Crosstab, Distribution } from "../api";
+import type { ChartData, ChartResult, Crosstab, Distribution } from "../api";
 import { chartTexts, dataText, formatChart, parseChart, withCharts } from "../params";
 import styles from "./Charts.module.css";
 
@@ -188,6 +189,7 @@ export function ChartCard({
           {loaded.error}
         </p>
       )}
+      {loaded && "chart" in loaded && <ChartWeighting chart={loaded.chart} />}
       {loaded && "chart" in loaded && loaded.chart.kind === "distribution" && (
         <Bars chart={loaded.chart.data} name={heading} />
       )}
@@ -214,6 +216,18 @@ export function ChartCard({
   );
 }
 
+// How a weighted chart was weighted; nothing for an unweighted one, or one the
+// API did not say how it weighted.
+function ChartWeighting({ chart }: { chart: ChartData }) {
+  if (chart.kind === "waves") {
+    const note = acrossWavesNote(chart.data.map((wave) => wave.weighting));
+    return note ? <p className={styles.note}>{note}</p> : null;
+  }
+  return chart.data.weighting ? (
+    <WeightingNote weighting={chart.data.weighting} className={styles.note} />
+  ) : null;
+}
+
 const unitLabel = (chart: { unit: string }) =>
   chart.unit === "households" ? "Households" : "People";
 
@@ -234,12 +248,17 @@ const sideNames = (compare: { a: CohortRef | null; b: CohortRef }) => [
 ];
 
 // One side's numbers on a distribution's bars, in bar order.
+// Weighted, `n` is the unweighted units with a value, `ns` those behind each
+// bar and `missingN` those missing a value by reason.
 type Side = {
   total: number;
   missing: Distribution["missing"];
   counts: number[];
   percents: (number | null)[];
   median: number | null;
+  n?: number;
+  ns?: (number | undefined)[];
+  missingN?: Distribution["missing"];
 };
 
 function sides(chart: Distribution): { name: string | null; side: Side }[] {
@@ -250,13 +269,19 @@ function sides(chart: Distribution): { name: string | null; side: Side }[] {
       counts: valued.map((row) => row.count),
       percents: valued.map((row) => row.percent),
       median: chart.kind === "category" ? null : chart.median,
+      n: chart.n,
+      ns: valued.map((row) => row.n),
+      missingN: chart.missing_n,
     };
   if (!chart.compare) return [{ name: null, side: a }];
   const [nameA, nameB] = sideNames(chart.compare),
     b = chart.compare.b_side;
   return [
     { name: nameA, side: a },
-    { name: nameB, side: { ...b, median: "median" in b ? b.median : null } },
+    {
+      name: nameB,
+      side: { ...b, median: "median" in b ? b.median : null, missingN: b.missing_n },
+    },
   ];
 }
 
@@ -282,6 +307,7 @@ function Bars({ chart, name }: { chart: Distribution; name: string }) {
           key: row.key,
           label: row.label,
           count: side.counts[index] ?? 0,
+          n: side.ns?.[index],
           share: (side.percents[index] ?? 0) / 100,
           href: href("/", withFilters(search, row.filters)),
         })),
@@ -295,6 +321,7 @@ function Bars({ chart, name }: { chart: Distribution; name: string }) {
               key: `missing-${reason}`,
               label: label.charAt(0).toUpperCase() + label.slice(1),
               count,
+              n: side.missingN?.[reason],
               share: count / (side.total + missingTotal),
               missing: reason === "no_record" ? ("no_record" as const) : ("code" as const),
             },
@@ -315,6 +342,8 @@ function Bars({ chart, name }: { chart: Distribution; name: string }) {
           <BarList
             rows={rows(side)}
             total={side.total}
+            totalN={side.n}
+            unit={chart.weighting ? chart.unit : undefined}
             caption={sideName ? `${name}: ${sideName}` : name}
             colour={index ? 2 : "accent"}
           />
@@ -416,10 +445,12 @@ function AcrossWaves({
               quartiles: chart.quartiles,
               median: chart.median,
               total: chart.total,
+              n: chart.n,
+              weighted: Boolean(chart.weighting),
             };
           // Side B has no quartiles: its median alone.
           return chart.compare
-            ? [a, { label: `W${wave} B`, wave, quartiles: null, ...chart.compare.b_side }]
+            ? [a, { label: `W${wave} B`, wave, quartiles: null, ...chart.compare.b_side, weighted: a.weighted }]
             : [a];
         })}
       />
@@ -442,6 +473,9 @@ type RangeRow = {
   quartiles: [number, number] | null;
   median: number | null;
   total: number;
+  // Weighted: `total` is an estimate and `n` the unweighted units behind it.
+  n?: number;
+  weighted: boolean;
 };
 
 function MedianRanges({ first, rows }: { first: Distribution; rows: RangeRow[] }) {
@@ -479,7 +513,7 @@ function MedianRanges({ first, rows }: { first: Distribution; rows: RangeRow[] }
             Median, IQR
           </span>
         </div>
-        {rows.map(({ label, wave, quartiles, median, total }) => (
+        {rows.map(({ label, wave, quartiles, median, total, n, weighted }) => (
           <div role="row" key={label} className={styles.rangeRow}>
             <span role="rowheader">{label}</span>
             <span role="cell" className={styles.track} aria-hidden="true">
@@ -508,7 +542,19 @@ function MedianRanges({ first, rows }: { first: Distribution; rows: RangeRow[] }
                         {" · "}
                       </>
                     )}
-                    n {formatNumber(total)}
+                    {weighted ? (
+                      <>
+                        {formatEstimate(total)} {first.unit}
+                        {n !== undefined &&
+                          (n < LOW_N ? (
+                            <em> · n {formatNumber(n)} (low n)</em>
+                          ) : (
+                            <> · n {formatNumber(n)}</>
+                          ))}
+                      </>
+                    ) : (
+                      <>n {formatNumber(total)}</>
+                    )}
                   </small>
                 </>
               ) : (
@@ -547,8 +593,11 @@ function Table({
         <section key={index} aria-label={names[index] ?? undefined}>
           {names[index] && <h4 className={styles.sideName}>{names[index]}</h4>}
           <p className={styles.note}>
-            {formatNumber(side.total)} {chart.unit} with both values ·{" "}
-            {formatNumber(side.missing)} missing either
+            {chart.weighting ? formatEstimate(side.total) : formatNumber(side.total)}{" "}
+            {chart.unit} with both values
+            {chart.weighting && side.n !== undefined && <> (n = {formatNumber(side.n)})</>} ·{" "}
+            {chart.weighting ? formatEstimate(side.missing) : formatNumber(side.missing)} missing
+            either
           </p>
           <Heatmap
             rowLabel={rowsTitle}
@@ -556,6 +605,8 @@ function Table({
             rows={chart.rows.map((row) => row.label)}
             cols={chart.columns.map((column) => column.label)}
             cells={side.cells.map((row) => row.map((cell) => cell.count))}
+            n={side.cells.map((row) => row.map((cell) => cell.n))}
+            unit={chart.weighting ? chart.unit : undefined}
             basis={basis}
             basisHref={basisHref}
             cellHref={(r, c) =>

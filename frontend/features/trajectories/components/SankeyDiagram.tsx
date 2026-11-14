@@ -1,5 +1,6 @@
 import type { CSSProperties } from "react";
 import { Disclosure, formatNumber, formatPercent } from "@/ui";
+import { LOW_N, formatEstimate } from "@/ui/format";
 import { Legend, textOn } from "@/ui/charts";
 import { MISSING_REASON_LABELS } from "@/lib/api";
 import type { SankeyTrajectory } from "../api";
@@ -21,8 +22,22 @@ const FLOW_WIDTH = 100;
 
 const same = (a: At, b: At) => a.wave === b.wave && a.state === b.state;
 
+// A figure of the diagram: a count, or when weighted an estimate with its
+// unweighted `n` ("22% · ≈11 200 000 people · n = 6 012 · low n",
+// docs/design/phase7.md §2.6). An `n` the API did not send is left out.
+function figures(data: SankeyTrajectory) {
+  const weighted = Boolean(data.weighting),
+    unit = data.weighting?.unit ?? "people",
+    count = (value: number) => (weighted ? formatEstimate(value) : formatNumber(value)),
+    low = (n: number | undefined) => weighted && n !== undefined && n < LOW_N,
+    sample = (n: number | undefined) =>
+      weighted && n !== undefined ? ` · n = ${formatNumber(n)}${low(n) ? " · low n" : ""}` : "";
+  return { weighted, unit, count, low, sample };
+}
+
 // Flows (the default trajectory view): one 100 % stacked bar per wave, joined
-// by flows between adjacent waves whose width is proportional to people. Every
+// by flows between adjacent waves whose width is proportional to people (weighted:
+// to the estimate of people). Every
 // segment and flow is a link to its people (`hrefFor`). `selected` is the
 // current people selection, which stays highlighted. Server-rendered: no
 // client JavaScript.
@@ -45,7 +60,10 @@ export function SankeyDiagram({
       height: SANKEY_HEIGHT,
       gap: GAP,
     }),
-    size = data.size;
+    size = data.size,
+    { weighted, unit, count, low, sample } = figures(data),
+    // The unweighted n of each flow, which the layout does not carry.
+    flowN = new Map(data.flows.map(([w, source, target, , n]) => [`${w}-${source}-${target}`, n]));
   const at = (wave: number, state: number): At => ({
     wave,
     state: views[state].key,
@@ -88,7 +106,10 @@ export function SankeyDiagram({
               if (node.count === 0) return null;
               const view = views[node.state],
                 height = node.y1 - node.y0,
-                text = `Wave ${wave.wave}, ${view.label}: ${formatNumber(node.count)} (${pct(node.count, size)})`;
+                n = wave.n?.[node.state],
+                text = weighted
+                  ? `Wave ${wave.wave}, ${view.label}: ${pct(node.count, size)} · ${count(node.count)} ${unit}${sample(n)}`
+                  : `Wave ${wave.wave}, ${view.label}: ${formatNumber(node.count)} (${pct(node.count, size)})`;
               return (
                 <a
                   key={view.key}
@@ -108,7 +129,9 @@ export function SankeyDiagram({
                   {height >= LABEL_HEIGHT ? (
                     <span className={styles.value}>
                       {height >= COUNT_HEIGHT ? (
-                        <span className={styles.count}>{formatNumber(node.count)}</span>
+                        <span className={styles.count}>
+                          {low(n) ? <em>{count(node.count)}</em> : count(node.count)}
+                        </span>
                       ) : null}
                       {formatPercent(node.count / size, 0)}
                     </span>
@@ -134,7 +157,11 @@ export function SankeyDiagram({
                 const source = views[link.source],
                   target = views[link.target],
                   ats = [at(link.fromWave, link.source), at(link.fromWave + 1, link.target)],
-                  text = `${source.label} in wave ${link.fromWave} → ${target.label} in wave ${link.fromWave + 1}: ${formatNumber(link.count)} (${pct(link.count, data.waves[w].counts[link.source])} of ${source.label})`;
+                  share = pct(link.count, data.waves[w].counts[link.source]),
+                  route = `${source.label} in wave ${link.fromWave} → ${target.label} in wave ${link.fromWave + 1}`,
+                  text = weighted
+                    ? `${route}: ${share} of ${source.label} · ${count(link.count)} ${unit}${sample(flowN.get(`${link.fromWave}-${link.source}-${link.target}`))}`
+                    : `${route}: ${formatNumber(link.count)} (${share} of ${source.label})`;
                 return (
                   <a
                     key={`${link.source}-${link.target}`}
@@ -178,12 +205,27 @@ function FlowTables({
   hrefFor: (at: At[]) => string;
   at: (wave: number, state: number) => At;
 }) {
-  const missing = data.waves.filter((wave) => Object.keys(wave.missing).length);
+  const missing = data.waves.filter((wave) => Object.keys(wave.missing).length),
+    { weighted, unit, count, low } = figures(data),
+    // A cell's unweighted n beside its share, set in italics when it is low.
+    nOf = (n: number | undefined) =>
+      weighted && n !== undefined ? (
+        <span className={tables.share}>{low(n) ? <em>n = {formatNumber(n)} (low n)</em> : `n = ${formatNumber(n)}`}</span>
+      ) : null;
   return (
     <div className={styles.tables}>
       <div className={tables.scroll}>
         <table className={tables.table}>
-          <caption>People in each state, by wave ({formatNumber(data.size)} followed)</caption>
+          <caption>
+            {weighted ? (
+              <>
+                People in each state, by wave ({count(data.size)} {unit} followed
+                {data.n !== undefined && `, n = ${formatNumber(data.n)}`})
+              </>
+            ) : (
+              <>People in each state, by wave ({formatNumber(data.size)} followed)</>
+            )}
+          </caption>
           <thead>
             <tr>
               <th scope="col">State</th>
@@ -201,11 +243,12 @@ function FlowTables({
                 {data.waves.map((wave) => (
                   <td key={wave.wave}>
                     <a href={hrefFor([at(wave.wave, i)])}>
-                      {formatNumber(wave.counts[i] ?? 0)}
+                      {count(wave.counts[i] ?? 0)}
                     </a>
                     <span className={tables.share}>
                       {data.size > 0 ? formatPercent((wave.counts[i] ?? 0) / data.size) : "–"}
                     </span>
+                    {nOf(wave.n?.[i])}
                   </td>
                 ))}
               </tr>
@@ -221,7 +264,7 @@ function FlowTables({
               {Object.entries(wave.missing)
                 .map(
                   ([reason, n]) =>
-                    `${formatNumber(n ?? 0)} ${MISSING_REASON_LABELS[reason as keyof typeof MISSING_REASON_LABELS] ?? reason}`,
+                    `${count(n ?? 0)} ${MISSING_REASON_LABELS[reason as keyof typeof MISSING_REASON_LABELS] ?? reason}`,
                 )
                 .join(", ")}
             </li>
@@ -235,11 +278,11 @@ function FlowTables({
             <tr>
               <th scope="col">From</th>
               <th scope="col">To</th>
-              <th scope="col">People</th>
+              <th scope="col">{weighted ? `People (estimate of ${unit})` : "People"}</th>
             </tr>
           </thead>
           <tbody>
-            {data.flows.map(([wave, source, target, count]) => {
+            {data.flows.map(([wave, source, target, flow, n]) => {
               const leaving = data.waves.find((w) => w.wave === wave)?.counts[source] ?? 0;
               return (
                 <tr key={`${wave}-${source}-${target}`}>
@@ -251,11 +294,12 @@ function FlowTables({
                   </td>
                   <td>
                     <a href={hrefFor([at(wave, source), at(wave + 1, target)])}>
-                      {formatNumber(count)}
+                      {count(flow)}
                     </a>
                     <span className={tables.share}>
-                      {leaving > 0 ? formatPercent(count / leaving) : "–"}
+                      {leaving > 0 ? formatPercent(flow / leaving) : "–"}
                     </span>
+                    {nOf(n)}
                   </td>
                 </tr>
               );

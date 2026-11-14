@@ -6,13 +6,22 @@ describe("readScope", () => {
     expect(readScope(new URLSearchParams("cohort=a1&vs=b2&wave=2"))).toEqual({
       cohort: "a1",
       vs: "b2",
+      weights: null,
     });
+  });
+
+  it("reads weights, and nothing else as a weighting", () => {
+    expect(readScope(new URLSearchParams("weights=cs")).weights).toBe("cs");
+    expect(readScope({ weights: ["panel", "cs"] }).weights).toBe("panel");
+    expect(readScope(new URLSearchParams("weights=household")).weights).toBeNull();
+    expect(readScope(new URLSearchParams("weights=")).weights).toBeNull();
   });
 
   it("reads route searchParams, taking the first of repeated values", () => {
     expect(readScope({ cohort: ["a1", "x"], vs: undefined })).toEqual({
       cohort: "a1",
       vs: null,
+      weights: null,
     });
   });
 
@@ -20,6 +29,7 @@ describe("readScope", () => {
     expect(readScope(new URLSearchParams("cohort=&f=age:13..19"))).toEqual({
       cohort: null,
       vs: null,
+      weights: null,
     });
   });
 });
@@ -39,6 +49,19 @@ describe("withScope", () => {
       "cohort=c3&wave=3",
     );
     expect(input.toString()).toBe("cohort=a1&vs=b2&wave=3");
+  });
+});
+
+describe("withScope and weights", () => {
+  it("sets weights when the scope holds them and removes them when it does not", () => {
+    const input = new URLSearchParams("wave=2&weights=panel");
+    expect(
+      withScope(input, { cohort: "a1", vs: null, weights: "cs" }).toString(),
+    ).toBe("wave=2&weights=cs&cohort=a1");
+    expect(withScope(input, { cohort: null, vs: null }).toString()).toBe("wave=2");
+    expect(withScope(input, { ...readScope(input), cohort: "a1" }).toString()).toBe(
+      "wave=2&weights=panel&cohort=a1",
+    );
   });
 });
 

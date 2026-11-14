@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { compareSchema, missingReasonSchema } from "@/lib/api";
+import { compareSchema, missingReasonSchema, weightingSchema } from "@/lib/api";
 import { findConcept } from "@/features/concepts";
 import { BackendError, backendJson } from "@/lib/backend";
 import { chartTexts, dataText, parseChart, type ChartSpec } from "./params";
@@ -16,19 +16,41 @@ const unit = z.enum(["people", "households"]);
 // Missing values by reason; reasons that do not occur are left out.
 const missing = z.partialRecord(missingReasonSchema, count);
 
+// Weighted responses (docs/design/phase7.md §2.5) carry the unweighted number
+// of units beside every estimate, and say how it was weighted. Both are absent
+// from an unweighted response.
+const weighting = weightingSchema.nullish();
+const sample = count.optional();
+// Unweighted units missing a value, by reason.
+const missingN = z.partialRecord(missingReasonSchema, count).optional();
+
 // With `vs=`, side B on side A's bars or buckets (docs/design/phase4.md §5.3):
-// one count and percentage per bar, in the same order.
-const barsSide = { total: count, counts: z.array(count), percents: z.array(percent), missing };
+// one count and percentage per bar, in the same order. Weighted, `n` is the
+// units with a value and `ns` the unweighted units per bar (the design says
+// side B gains "the same n fields" without naming them).
+const barsSide = {
+  total: count,
+  counts: z.array(count),
+  percents: z.array(percent),
+  missing,
+  n: sample,
+  ns: z.array(count).optional(),
+  missing_n: missingN,
+  weighting,
+};
 
 const categorySchema = z.object({
   concept: z.string(),
   kind: z.literal("category"),
   unit,
   total: count,
+  n: sample,
+  weighting,
   bars: z.array(
-    z.object({ key: z.string(), label: z.string(), count, percent, filters }),
+    z.object({ key: z.string(), label: z.string(), count, n: sample, percent, filters }),
   ),
   missing,
+  missing_n: missingN,
   compare: compareSchema(z.object(barsSide)).optional(),
 });
 
@@ -37,6 +59,8 @@ const numberSchema = z.object({
   kind: z.enum(["number", "money"]),
   unit,
   total: count,
+  n: sample,
+  weighting,
   buckets: z.array(
     z.object({
       label: z.string(),
@@ -44,11 +68,13 @@ const numberSchema = z.object({
       maximum: z.number().nullable(),
       upper_inclusive: z.boolean(),
       count,
+      n: sample,
       percent,
       filters,
     }),
   ),
   missing,
+  missing_n: missingN,
   median: z.number().nullable(),
   // The lower and upper quartile; null without observed values.
   quartiles: z.tuple([z.number(), z.number()]).nullable(),
@@ -58,33 +84,43 @@ const numberSchema = z.object({
   ).optional(),
 });
 
-const distributionSchema = z.discriminatedUnion("kind", [
+export const distributionSchema = z.discriminatedUnion("kind", [
   categorySchema,
   numberSchema,
 ]);
 
 const heading = z.object({ key: z.string(), label: z.string() });
 
+const cell = { count, n: sample, row_percent: percent };
+
 // `missing` counts the units missing either concept's value.
-const crosstabSchema = z.object({
+export const crosstabSchema = z.object({
   concept: z.string(),
   by: z.string(),
   unit,
   rows: z.array(heading),
   columns: z.array(heading),
-  cells: z.array(z.array(z.object({ count, row_percent: percent, filters }))),
+  cells: z.array(z.array(z.object({ ...cell, filters }))),
   row_totals: z.array(count),
+  row_n: z.array(count).optional(),
   column_totals: z.array(count),
+  column_n: z.array(count).optional(),
   total: count,
+  n: sample,
   missing: count,
+  weighting,
   // Side B's cells on the shared rows and columns.
   compare: compareSchema(
     z.object({
       total: count,
-      cells: z.array(z.array(z.object({ count, row_percent: percent }))),
+      n: sample,
+      cells: z.array(z.array(z.object(cell))),
       row_totals: z.array(count),
+      row_n: z.array(count).optional(),
       column_totals: z.array(count),
+      column_n: z.array(count).optional(),
       missing: count,
+      weighting,
     }),
   ).optional(),
 });

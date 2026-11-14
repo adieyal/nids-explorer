@@ -56,3 +56,12 @@ export function formatRange(
 // Whole-number display used across the explorer ("Not recorded" for no value).
 export const number = (value: number | null | undefined) =>
   value == null ? "Not recorded" : formatNumber(value);
+
+// A weighted estimate to three significant figures: formatEstimate(50771827)
+// === "≈50 800 000". The "≈" says it is an estimate, never a count.
+export function formatEstimate(n: number) {
+  return "≈" + grouped(Number(n.toPrecision(3)), 0, 0);
+}
+
+// A weighted figure over fewer unweighted units than this is marked "low n".
+export const LOW_N = 30;

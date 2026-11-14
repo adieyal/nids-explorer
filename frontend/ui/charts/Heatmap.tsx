@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { SegmentedControl } from "../SegmentedControl";
-import { formatNumber, formatPercent } from "../format";
+import { LOW_N, formatEstimate, formatNumber, formatPercent } from "../format";
 import { SEQUENTIAL } from "./palette";
 import styles from "./Heatmap.module.css";
 
@@ -22,12 +22,18 @@ const BASIS_CAPTIONS: Record<Basis, string> = {
 // horizontal scroll inside its container, never the page. The basis is a link
 // (basisHref), so the URL holds it. With cellHref each cell is a link, for
 // example to the people it counts; cells are many, so they don't prefetch.
+// With `unit` the counts are weighted estimates of that unit ("people"):
+// each cell shows its share first, then "≈11 200 000", and carries the
+// unweighted `n` of `n[r][c]` in its accessible label; a cell over fewer than
+// LOW_N units is set in italics and says "low n" (docs/design/phase7.md §2.6).
 export function Heatmap({
   rowLabel,
   colLabel,
   rows,
   cols,
   cells,
+  n,
+  unit,
   basis,
   basisHref,
   cellHref,
@@ -37,6 +43,9 @@ export function Heatmap({
   rows: string[];
   cols: string[];
   cells: number[][];
+  // The unweighted units behind each weighted cell; absent is shown as absent.
+  n?: (number | undefined)[][];
+  unit?: string;
   basis: Basis;
   basisHref: (b: Basis) => string;
   // A drill-down link for a cell (row r, column c), if cells link anywhere.
@@ -57,6 +66,14 @@ export function Heatmap({
   rows.forEach((_, r) =>
     cols.forEach((__, c) => (largest = Math.max(largest, shareOf(r, c)))),
   );
+  const figure = (count: number) => (unit ? formatEstimate(count) : formatNumber(count));
+  // A total's unweighted units: the sum of its cells', when every one is known.
+  const sample = (units: (number | undefined)[]) =>
+      unit && units.length && units.every((u) => u !== undefined)
+        ? ` · n = ${formatNumber(units.reduce<number>((sum, u) => sum + (u ?? 0), 0))}`
+        : "",
+    totalTitle = (count: number, units: (number | undefined)[]) =>
+      unit ? `Total: ${figure(count)} ${unit}${sample(units)}` : undefined;
   const step = (share: number) =>
     share <= 0 || largest <= 0
       ? -1
@@ -106,14 +123,43 @@ export function Heatmap({
                 {cols.map((col, c) => {
                   const count = cells[r]?.[c] ?? 0,
                     share = shareOf(r, c),
-                    s = step(share);
+                    s = step(share),
+                    units = n?.[r]?.[c],
+                    low = unit !== undefined && units !== undefined && units < LOW_N,
+                    // Weighted: share first, then the estimate and its sample.
+                    detail = unit
+                      ? `${formatPercent(share)} · ${figure(count)} ${unit}` +
+                        (units === undefined ? "" : ` · n = ${formatNumber(units)}`) +
+                        (low ? " · low n" : "")
+                      : null,
+                    value = (
+                      <>
+                        {unit ? (
+                          <>
+                            <span className={styles.share}>{formatPercent(share)}</span>
+                            <span className={styles.count}>
+                              {low ? <em>{figure(count)}</em> : figure(count)}
+                            </span>
+                          </>
+                        ) : (
+                          <>
+                            <span className={styles.count}>{formatNumber(count)}</span>
+                            <span className={styles.share}>{formatPercent(share)}</span>
+                          </>
+                        )}
+                      </>
+                    );
                   return (
                     <td
                       key={col}
                       className={styles.cell}
                       data-step={s}
                       style={s >= 0 ? { background: `var(--seq-${s + 1})` } : undefined}
-                      title={`${row} × ${col}: ${formatNumber(count)} (${formatPercent(share)} of ${basis === "total" ? "all" : basis === "row" ? "row" : "column"})`}
+                      title={
+                        detail
+                          ? `${row} × ${col}: ${detail}`
+                          : `${row} × ${col}: ${formatNumber(count)} (${formatPercent(share)} of ${basis === "total" ? "all" : basis === "row" ? "row" : "column"})`
+                      }
                     >
                       {cellHref ? (
                         <Link
@@ -121,21 +167,21 @@ export function Heatmap({
                           className={styles.cellLink}
                           // Each cell is a distinct filtered view.
                           prefetch={false}
+                          aria-label={detail ? `${row} × ${col}: ${detail}` : undefined}
                         >
-                          <span className={styles.count}>{formatNumber(count)}</span>
-                          <span className={styles.share}>{formatPercent(share)}</span>
+                          {value}
                         </Link>
                       ) : (
-                        <>
-                          <span className={styles.count}>{formatNumber(count)}</span>
-                          <span className={styles.share}>{formatPercent(share)}</span>
-                        </>
+                        value
                       )}
                     </td>
                   );
                 })}
-                <td className={`${styles.cell} ${styles.total}`}>
-                  <span className={styles.count}>{formatNumber(rowTotals[r])}</span>
+                <td
+                  className={`${styles.cell} ${styles.total}`}
+                  title={totalTitle(rowTotals[r], cols.map((_, c) => n?.[r]?.[c]))}
+                >
+                  <span className={styles.count}>{figure(rowTotals[r])}</span>
                   {basis !== "row" ? (
                     <span className={styles.share}>
                       {formatPercent(grand > 0 ? rowTotals[r] / grand : 0)}
@@ -150,18 +196,25 @@ export function Heatmap({
               <th scope="row" className={`${styles.rowHead} ${styles.total}`}>
                 Total
               </th>
-              {colTotals.map((n, c) => (
-                <td key={cols[c]} className={`${styles.cell} ${styles.total}`}>
-                  <span className={styles.count}>{formatNumber(n)}</span>
+              {colTotals.map((total, c) => (
+                <td
+                  key={cols[c]}
+                  className={`${styles.cell} ${styles.total}`}
+                  title={totalTitle(total, rows.map((_, r) => n?.[r]?.[c]))}
+                >
+                  <span className={styles.count}>{figure(total)}</span>
                   {basis !== "col" ? (
                     <span className={styles.share}>
-                      {formatPercent(grand > 0 ? n / grand : 0)}
+                      {formatPercent(grand > 0 ? total / grand : 0)}
                     </span>
                   ) : null}
                 </td>
               ))}
-              <td className={`${styles.cell} ${styles.total}`}>
-                <span className={styles.count}>{formatNumber(grand)}</span>
+              <td
+                className={`${styles.cell} ${styles.total}`}
+                title={totalTitle(grand, rows.flatMap((_, r) => cols.map((__, c) => n?.[r]?.[c])))}
+              >
+                <span className={styles.count}>{figure(grand)}</span>
               </td>
             </tr>
           </tfoot>

@@ -4,6 +4,7 @@ import {
   issueSchema,
   missingReasonSchema,
   waveSchema,
+  weightingSchema,
   type CohortRef,
 } from "@/lib/api";
 import { BackendError, backendJson } from "@/lib/backend";
@@ -15,7 +16,10 @@ import {
 } from "./params";
 
 // `/trajectories` and `/trajectories/people` (docs/design/phase3.md §4.2, §4.3).
-// The PR 0 fixtures in tests/fixtures/trajectories/ parse with these schemas.
+// The PR 0 fixtures in tests/fixtures/trajectories/ parse with these schemas,
+// and the weighted ones in tests/fixtures/phase7/ (docs/design/phase7.md §2.5):
+// weighted, `size` and the counts are estimates, `n` beside each is the
+// unweighted number of people, and `weighting` says how they were made.
 
 const count = z.number().int().nonnegative();
 const index = z.number().int().nonnegative();
@@ -38,6 +42,8 @@ const header = {
   binning: z.enum(["fixed", "baseline", "wave"]).nullable(),
   baseline_wave: waveSchema,
   size: count,
+  n: count.optional(),
+  weighting: weightingSchema.nullish(),
   filters: z.array(z.string()),
   warnings: z.array(issueSchema),
   states: z.array(trajectoryStateSchema),
@@ -46,6 +52,7 @@ const header = {
     z.object({
       wave: waveSchema,
       counts: z.array(count),
+      n: z.array(count).optional(),
       missing: z.partialRecord(missingReasonSchema, count),
     }),
   ),
@@ -65,14 +72,16 @@ export const matrixSchema = z.object({
     from: waveSchema,
     to: waveSchema,
     counts: z.array(z.array(count)),
+    n: z.array(z.array(count)).optional(),
     row_percent: z.array(z.array(z.number().nullable())),
   }),
 });
 
 export const sankeySchema = z.object({
   ...header,
-  // from_wave, source, target, count; adjacent wave pairs; zeros omitted.
-  flows: z.array(z.tuple([waveSchema, index, index, count])),
+  // from_wave, source, target, count, and weighted, the unweighted n; adjacent
+  // wave pairs; zeros omitted.
+  flows: z.array(z.tuple([waveSchema, index, index, count, count.optional()])),
 });
 
 export const peopleSchema = z.object({
@@ -109,7 +118,9 @@ function compared<S extends z.ZodRawShape, B extends z.ZodRawShape>(
   block: B,
 ) {
   return schema.extend({
-    compare: compareSchema(z.object({ size: header.size, waves: header.waves, ...block })).optional(),
+    compare: compareSchema(
+      z.object({ size: header.size, n: header.n, waves: header.waves, ...block }),
+    ).optional(),
   });
 }
 const comparedSankey = compared(sankeySchema, { flows: sankeySchema.shape.flows });

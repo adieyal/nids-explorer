@@ -1,6 +1,6 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
-import { formatNumber, formatPercent } from "../format";
+import { LOW_N, formatEstimate, formatNumber, formatPercent } from "../format";
 import { swatchVar, type Slot } from "./palette";
 import styles from "./BarList.module.css";
 
@@ -8,6 +8,9 @@ export type BarRow = {
   key: string;
   label: string;
   count: number;
+  // Weighted (`unit` on the list): the unweighted units behind `count`. Absent
+  // is shown as absent.
+  n?: number;
   // Share of `total`, 0..1.
   share: number;
   href?: string;
@@ -19,15 +22,23 @@ export type BarRow = {
 // (no record) or solid (missing code) neutral bars. The list has table roles, so
 // it is its own table view. `total` is the number of people with a value: the
 // base of each share.
+// With `unit` the counts are weighted estimates of that unit ("people"):
+// shown as "≈11 200 000", with each row's unweighted `n` in its accessible
+// label, and a value over fewer than LOW_N units is set in italics and says
+// "low n" (docs/design/phase7.md §2.6). `totalN` is the unweighted `total`.
 export function BarList({
   rows,
   total,
+  totalN,
+  unit,
   colour = "accent",
   maxRows = 8,
   caption,
 }: {
   rows: BarRow[];
   total: number;
+  totalN?: number;
+  unit?: string;
   colour?: "accent" | Slot;
   maxRows?: number;
   // Accessible name for the table; the visible caption line is generated.
@@ -42,17 +53,16 @@ export function BarList({
     shown = valued.slice(0, maxRows),
     hidden = valued.slice(maxRows);
   // The count track is sized to the longest count.
-  const countChars = Math.max(
-      1,
-      ...rows.map((row) => formatNumber(row.count).length),
-    ),
+  const figure = (count: number) => (unit ? formatEstimate(count) : formatNumber(count));
+  const countChars = Math.max(1, ...rows.map((row) => figure(row.count).length)),
     vars = {
       "--bar-fill": colour === "accent" ? "var(--accent)" : swatchVar(colour),
       "--count-width": `${countChars + 0.5}ch`,
     } as CSSProperties;
   const summary =
-    `${formatNumber(total)} with a value` +
-    (missing.length ? ` · ${formatNumber(missingCount)} missing` : "");
+    `${figure(total)} with a value` +
+    (unit && totalN !== undefined ? ` (n = ${formatNumber(totalN)})` : "") +
+    (missing.length ? ` · ${figure(missingCount)} missing` : "");
 
   // Grid rows with table roles: the label track is minmax(9rem, 40%), which a
   // <table> can't express, and the fixed numeric tracks keep every bar on the
@@ -61,7 +71,15 @@ export function BarList({
     <div role="table" aria-label={name} className={styles.table}>
       {list.map((row) => {
         const width = largest > 0 ? Math.min(100, (row.count / largest) * 100) : 0,
-          exact = `${row.label}: ${formatNumber(row.count)} (${formatPercent(row.share)})`;
+          low = unit !== undefined && row.n !== undefined && row.n < LOW_N,
+          // Weighted: the share first, then the estimate and its sample.
+          detail =
+            `${formatPercent(row.share)} · ${figure(row.count)} ${unit}` +
+            (row.n === undefined ? "" : ` · n = ${formatNumber(row.n)}`) +
+            (low ? " · low n" : ""),
+          exact = unit
+            ? `${row.label}: ${detail}`
+            : `${row.label}: ${formatNumber(row.count)} (${formatPercent(row.share)})`;
         return (
           <div role="row" key={row.key} className={styles.row} title={exact}>
             <span role="rowheader" className={styles.label}>
@@ -87,8 +105,12 @@ export function BarList({
                 />
               ) : null}
             </span>
-            <span role="cell" className={styles.count}>
-              {formatNumber(row.count)}
+            <span
+              role="cell"
+              className={styles.count}
+              aria-label={unit ? detail : undefined}
+            >
+              {low ? <em>{figure(row.count)}</em> : figure(row.count)}
             </span>
             <span role="cell" className={styles.share}>
               {formatPercent(row.share)}

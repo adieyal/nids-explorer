@@ -48,6 +48,12 @@ describe("hrefFor", () => {
     },
   );
 
+  it.each(Object.entries(targets))("carries the weights on a %s", (_, [target]) => {
+    const weighted = new URLSearchParams("cohort=c1&weights=cs&wave=2");
+    expect(new URL(hrefFor(target, weighted), "http://app").searchParams.get("weights")).toBe("cs");
+    expect(new URL(hrefFor(target, search), "http://app").searchParams.has("weights")).toBe(false);
+  });
+
   it("makes a cohort the active one and keeps the comparison", () => {
     expect(hrefFor(targets.cohort[0], search)).toBe("/?cohort=c9&vs=c2");
   });

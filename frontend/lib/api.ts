@@ -95,6 +95,19 @@ export type CohortRef = z.infer<typeof cohortRefSchema>;
 export function compareSchema<T extends z.ZodType>(side: T) {
   return z.object({ a: cohortRefSchema.nullable(), b: cohortRefSchema, b_side: side });
 }
+// How a weighted estimate was made (docs/design/phase7.md §2.5): the weight,
+// the wave it is read in and who carries it. `unit` is what `covered` and
+// `uncovered` count.
+export const weightingSchema = z.object({
+  kind: z.enum(["cs", "panel"]),
+  concept: z.string(),
+  wave: waveSchema,
+  unit: z.enum(["people", "households"]),
+  covered: z.number().int().nonnegative(),
+  uncovered: z.number().int().nonnegative(),
+  population: z.number().int().nonnegative(),
+});
+export type Weighting = z.infer<typeof weightingSchema>;
 const summarySchema = z.object({
   total: z.number(),
   interviewed: z.number(),

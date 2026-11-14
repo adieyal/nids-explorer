@@ -8,7 +8,7 @@
     "kind": "cs",
     "concept": "household_weight",
     "wave": 1,
-    "unit": "person",
+    "unit": "people",
     "covered": 15846,
     "uncovered": 1359,
     "population": 26829793

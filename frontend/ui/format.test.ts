@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   formatDecimal,
+  formatEstimate,
   formatMoney,
   formatNumber,
   formatPercent,
@@ -9,6 +10,22 @@ import {
 } from "./format";
 
 const NBSP = " ";
+
+describe("formatEstimate", () => {
+  it("rounds to three significant figures behind an approximation sign", () => {
+    expect(formatEstimate(50771827)).toBe(`≈50${NBSP}800${NBSP}000`);
+    expect(formatEstimate(11234567)).toBe(`≈11${NBSP}200${NBSP}000`);
+    expect(formatEstimate(7258734)).toBe(`≈7${NBSP}260${NBSP}000`);
+    expect(formatEstimate(123456)).toBe(`≈123${NBSP}000`);
+  });
+
+  it("keeps small numbers whole and rounds up at the boundary", () => {
+    expect(formatEstimate(0)).toBe("≈0");
+    expect(formatEstimate(812)).toBe("≈812");
+    expect(formatEstimate(1234)).toBe(`≈1${NBSP}230`);
+    expect(formatEstimate(999999)).toBe(`≈1${NBSP}000${NBSP}000`);
+  });
+});
 
 describe("ui/format", () => {
   it("groups thousands with a no-break space", () => {

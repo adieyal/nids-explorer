@@ -9,6 +9,7 @@ import {
 } from "@/features/quality";
 import { RailSummary, ShellSidebar } from "@/features/shell";
 import { ViewMenu, type SavedView } from "@/features/views";
+import { WeightToggle, WeightsProblem } from "@/features/weights";
 import { href, type Issue, type View } from "@/lib/api";
 import { readScope } from "@/lib/scope";
 import {
@@ -59,7 +60,12 @@ export function Overview({
   checks,
 }: {
   view: View<"overview"> | null;
-  problem: { message: string; issues: string[]; filterIssues: Issue[] } | null;
+  problem: {
+    message: string;
+    issues: string[];
+    code: string | null;
+    filterIssues: Issue[];
+  } | null;
   concepts: FilterConcept[];
   search: URLSearchParams;
   charts: Promise<Record<string, ChartResult>>;
@@ -98,6 +104,8 @@ export function Overview({
           views={views}
           checks={checks}
         />
+      ) : problem?.code === "weights_unavailable" ? (
+        <WeightsProblem message={problem.message} path="/" search={search} />
       ) : (
         <ErrorState
           title="These filters could not be applied"
@@ -188,6 +196,7 @@ function OverviewBody({
               hrefFor={waveHref}
               counts={counts}
             />
+            <WeightToggle />
             {/* The selection's counts on one line, so charts start high.
                 Compared (vs=), one line per side, A first. */}
             {view.compare ? (
