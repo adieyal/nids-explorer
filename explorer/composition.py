@@ -14,6 +14,7 @@ from explorer.modules.concepts import ConceptDefinitionError, ConceptsFacade
 from explorer.modules.distributions import DistributionsFacade
 from explorer.modules.domains import DomainsFacade
 from explorer.modules.households import HouseholdsFacade
+from explorer.modules.kinship import KinshipFacade
 from explorer.modules.quality import QualityFacade
 from explorer.modules.rules import RulesFacade
 from explorer.modules.trajectories import TrajectoriesFacade
@@ -23,9 +24,12 @@ from explorer.persistence.duckdb.concepts.values import DuckDbConceptValues
 from explorer.persistence.duckdb.concepts.variable_catalogue import DuckDbVariableCatalogue
 from explorer.persistence.duckdb.distributions.counts import DuckDbValueCounts
 from explorer.persistence.duckdb.households.links import DuckDbHouseholdLinks
+from explorer.persistence.duckdb.kinship.relatives import DuckDbRelatives
+from explorer.persistence.duckdb.kinship.roster import DuckDbRoster
 from explorer.persistence.duckdb.rules.matching import DuckDbPeopleMatcher
 from explorer.persistence.duckdb.trajectories.reader import DuckDbTrajectoryReader
 from explorer.persistence.files.concepts import TomlConceptRepository
+from explorer.persistence.graphviz.renderer import GraphvizRenderer
 from explorer.persistence.sqlite.cohort_schema import migrate
 from explorer.persistence.sqlite.cohorts import SqliteCohortStore
 from explorer.persistence.sqlite.domains import SqliteDomainStore
@@ -75,6 +79,12 @@ def build_domains(concepts: ConceptsFacade, distributions: DistributionsFacade, 
 
 def build_households(connection: duckdb.DuckDBPyConnection) -> HouseholdsFacade:
     return HouseholdsFacade.from_ports(links=DuckDbHouseholdLinks(connection))
+
+
+def build_kinship(connection: duckdb.DuckDBPyConnection) -> KinshipFacade:
+    return KinshipFacade.from_ports(
+        roster=DuckDbRoster(connection), relatives=DuckDbRelatives(connection), renderer=GraphvizRenderer()
+    )
 
 
 def build_quality(concepts: ConceptsFacade) -> QualityFacade:

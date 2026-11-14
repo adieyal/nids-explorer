@@ -5,13 +5,12 @@ from typing import Literal
 from .api import TRAJECTORY_STATE_LABELS
 from .data import (Dataset, Employment, Field, Filters, Gender, HouseholdWave, Member, Module,
                    Observation, Outcome, Person, Sort, Summary, Transition, Variable,
-                   MODULE_LABELS, PERSON_MODULES, HOUSEHOLD_MODULES, Relationship)
+                   MODULE_LABELS, PERSON_MODULES, HOUSEHOLD_MODULES)
 from .modules.concepts import Concept, ConceptNotFound, ConceptsFacade, State
 from .modules.distributions import NumericPosition
 from .modules.domains import CategoryBar, Domain, DomainEntry, DomainsFacade
 from .modules.rules import Issue
-from .family import FamilyGraph, FamilyNode, LinkKind, Reading
-from .layout import FamilyLayout
+from .modules.kinship import Evidence, FamilyGraph, FamilyLayout, FamilyNode, LinkKind, Relationship
 
 type ResidencyView = Literal['0', '1']
 RESIDENCY_VIEWS: tuple[ResidencyView, ...] = ('0', '1')
@@ -272,7 +271,7 @@ class FamilyTableBuilder:
         self.readings: dict[ReadingValue, int] = {}
         self.links: dict[WireFamilyLink, int] = {}
 
-    def reading(self, wave: int, reading: Reading) -> int:
+    def reading(self, wave: int, reading: Evidence) -> int:
         module, _, field = reading.field.partition('.')
         identifier = self.catalog.by_field.get((wave, module, field))
         value: ReadingValue = WireReading(reading.person,identifier,reading.raw,reading.relationship) if identifier is not None else UnresolvedReading(reading.person,None,reading.field,reading.raw,reading.relationship)

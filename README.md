@@ -125,7 +125,7 @@ To build a database beside the live one, check it, then swap it in with a rename
 The explorer implementation is in `explorer/`; `docs/explorer-proposal.html` remains the original design proposal. Run its real-dataset integration checks with `uv run python -m unittest discover -s tests -v`.
 
 
-Household pages include a clickable family diagram for the selected wave and roster view: recorded mother/father links, marriages, cohabiting partners, and dotted relationships reported to the household head. Linked relatives outside the displayed roster are labelled separately. Relationship evidence and missing/status codes remain inspectable. Example: http://127.0.0.1:8766/households/4/401818. Construction/rendering lives in `explorer/family.py` and uses the system Graphviz `dot` executable on PATH.
+Household pages include a clickable family diagram for the selected wave and roster view: recorded mother/father links, marriages, cohabiting partners, and dotted relationships reported to the household head. Linked relatives outside the displayed roster are labelled separately. Relationship evidence and missing/status codes remain inspectable. Example: http://127.0.0.1:8766/households/4/401818. Construction/rendering lives in the `explorer/modules/kinship` module and uses the system Graphviz `dot` executable on PATH.
 
 
 Use **Households across waves** on a person page or beside a household roster member to follow that same person's household associations through all four waves. Select a wave/household to see the corresponding family diagram with the followed person outlined. All roster and link-file associations remain separate, including non-resident entries and explicit missing waves. Example: http://127.0.0.1:8766/people/314585/households?wave=4.
