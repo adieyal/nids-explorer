@@ -592,63 +592,6 @@ export function Household({
           </table>
         </div>
       </section>
-      <section>
-        <h2>Connected household snapshots</h2>
-        <p>
-          Links show shared residents, not a permanent household identity or
-          proof of a common address.
-        </p>
-        <div className="transition-grid">
-          {data.transitions.map((edge) => {
-            const incoming = edge.to_wave === wave,
-              otherWave = incoming ? edge.from_wave : edge.to_wave,
-              otherId = incoming ? edge.from_hhid : edge.to_hhid;
-            return (
-              <article
-                className="transition"
-                key={`${edge.from_wave}-${edge.from_hhid}-${edge.to_hhid}`}
-              >
-                <p className="eyebrow">
-                  {incoming ? "Previous" : "Next"} snapshot · wave {otherWave}
-                </p>
-                <h3>
-                  <Link
-                    href={href(`/households/${otherWave}/${otherId}`, params, {
-                      wave: otherWave,
-                    })}
-                  >
-                    Household {otherId} ↗
-                  </Link>
-                </h3>
-                <strong>{edge.shared} shared residents</strong>
-                <p>
-                  {edge.shared} of {edge.origin_size} origin residents
-                  <br />
-                  {edge.shared} of {edge.destination_size} destination residents
-                </p>
-                <details>
-                  <summary>People connecting them</summary>
-                  {edge.people.map((pid) => (
-                    <Link
-                      className="pid"
-                      key={pid}
-                      href={href(`/people/${pid}`, params, personContext)}
-                    >
-                      {pid}{" "}
-                    </Link>
-                  ))}
-                </details>
-              </article>
-            );
-          })}
-        </div>
-        {!data.transitions.length && (
-          <p className="empty">
-            No adjacent-wave resident overlap recorded. Individual histories can
-            contain gaps.
-          </p>
-        )}
-      </section>
       <SourceFields
         wave={data.filters.wave}
         fields={data.fields}

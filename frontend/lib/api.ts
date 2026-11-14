@@ -361,18 +361,6 @@ export const pageSchema = z.discriminatedUnion("page", [
       residency: z.enum(["0", "1"]),
       family: familySchema,
       layout: familyLayoutSchema,
-      transitions: z.array(
-        z.object({
-          from_wave: waveSchema,
-          from_hhid: z.number(),
-          to_wave: waveSchema,
-          to_hhid: z.number(),
-          shared: z.number(),
-          origin_size: z.number(),
-          destination_size: z.number(),
-          people: z.array(z.number()),
-        }),
-      ),
     }),
   }),
   z.object({
