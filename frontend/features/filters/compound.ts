@@ -5,22 +5,27 @@
 import {
   formatExpression,
   formatFilters,
+  formatReadable,
   parseFilters,
-  type Condition,
+  type Filter as Condition,
   type Predicate,
-} from "./syntax";
+} from "@/features/language";
 
 export type Literal = { negated: boolean; condition: Condition };
 
+// A literal's condition is a phase 4 one: a compact atom at the viewed wave
+// or a fixed wave, the waves the chip controls offer.
 function literal(predicate: Predicate): Literal | null {
-  if (predicate.kind === "not")
-    return predicate.child.kind === "not" ||
-      predicate.child.kind === "and" ||
-      predicate.child.kind === "or"
-      ? null
-      : { negated: true, condition: predicate.child };
-  if (predicate.kind === "and" || predicate.kind === "or") return null;
-  return { negated: false, condition: predicate };
+  const negated = predicate.kind === "not",
+    condition = negated ? predicate.child : predicate;
+  return isAtom(condition) &&
+    (condition.at === "view" || typeof condition.at === "number")
+    ? { negated, condition }
+    : null;
+}
+
+function isAtom(predicate: Predicate): predicate is Condition {
+  return ["in", "range", "missing"].includes(predicate.kind);
 }
 
 // The chip's literals, or null when it is not an OR of literals.
@@ -41,7 +46,8 @@ export function formatLiterals(literals: readonly Literal[]): string {
   );
 }
 
-// Every condition in the predicate, in reading order.
+// Every condition atom in the predicate, quantifier bodies included, in
+// reading order; comparisons have none.
 export function conditionsOf(predicate: Predicate): Condition[] {
   switch (predicate.kind) {
     case "and":
@@ -49,6 +55,11 @@ export function conditionsOf(predicate: Predicate): Condition[] {
       return predicate.children.flatMap(conditionsOf);
     case "not":
       return conditionsOf(predicate.child);
+    case "exists":
+    case "every":
+      return conditionsOf(predicate.body);
+    case "compare":
+      return [];
     default:
       return [predicate];
   }
@@ -67,6 +78,8 @@ export function textsFromExpression(text: string): string[] {
 // `missing` conditions are never unknown, so their negation needs no note.
 export const NOT_NOTE = "people with no record are excluded";
 
+const QUANTIFIERS: Predicate["kind"][] = ["exists", "every"];
+
 // A predicate in words: "not Employment status: Employed (people with no
 // record are excluded) or Age < 18". `label` names one condition. A compound
 // inside a compound of the other kind, or under "not", is parenthesised.
@@ -80,16 +93,25 @@ export function predicateLabel(
   };
   switch (predicate.kind) {
     case "and":
-      return predicate.children.map((child) => operand(child, ["or"])).join(" and ");
+      return predicate.children
+        .map((child) => operand(child, ["or", ...QUANTIFIERS]))
+        .join(" and ");
     case "or":
-      return predicate.children.map((child) => operand(child, ["and"])).join(" or ");
+      return predicate.children
+        .map((child) => operand(child, ["and", ...QUANTIFIERS]))
+        .join(" or ");
     case "not": {
-      const text = `not ${operand(predicate.child, ["and", "or"])}`,
+      const text = `not ${operand(predicate.child, ["and", "or", ...QUANTIFIERS])}`,
         compares =
           predicate.child.kind !== "not" &&
           conditionsOf(predicate.child).some((item) => item.kind !== "missing");
       return compares ? `${text} (${NOT_NOTE})` : text;
     }
+    case "exists":
+    case "every":
+    case "compare":
+      // Chips have no words for these; they show the readable rule text.
+      return formatReadable(predicate);
     default:
       return label(predicate);
   }

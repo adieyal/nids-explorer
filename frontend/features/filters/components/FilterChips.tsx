@@ -28,7 +28,7 @@ import {
   parseExpression,
   parseFilter,
   type Predicate as Expression,
-} from "../syntax";
+} from "@/features/language";
 import { ChipEditor } from "./ChipEditor";
 import { ConceptPicker } from "./ConceptPicker";
 import { FilterEditor } from "./FilterEditor";

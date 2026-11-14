@@ -6,7 +6,7 @@ import {
   formatNumber,
   type Filter,
   type WaveRef,
-} from "../syntax";
+} from "@/features/language";
 import styles from "./Filters.module.css";
 
 // Number inputs commit after typing pauses, as the old filter form did.
@@ -311,7 +311,7 @@ export function FilterEditor({
               Wave {wave}
             </option>
           ))}
-          {draft.at !== "view" && ![1, 2, 3, 4].includes(draft.at) && (
+          {typeof draft.at === "number" && ![1, 2, 3, 4].includes(draft.at) && (
             <option value={draft.at}>Wave {draft.at}</option>
           )}
         </select>
