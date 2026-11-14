@@ -148,8 +148,6 @@ The diagram no longer draws grey aggregate connector curves. Select a transition
 
 When a person or transition is selected, other dots remain visible at50% opacity. Hovering a dot subtly darkens it and displays its PID, actual observation wave and employment group. Clicking selects the same person. Hover uses a separate transparent canvas and regular-grid hit lookup, so it does not redraw the base chart or rebuild dot bitmaps. Leaving the chart, scrolling, pressing Escape or changing the view dismisses the tooltip. The tooltip stays within the viewport on horizontally scrolled mobile layouts; touch taps and exact-ID lookup remain available.
 
-`scripts/benchmark_trajectory_hover.js` exercises200 pointer movements, requiring immediate feedback inside every pointer event, no scheduled animation frames, no base redraw/bitmap upload and event p95 below8ms. Repeated moves within the same dot do not repaint. It also checks tooltip/click agreement. The small hover mark and tooltip snap to the dot rather than following the cursor, and only the previous marker bounds are cleared.
-
 
 ## Household family diagrams
 
