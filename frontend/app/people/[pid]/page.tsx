@@ -1,13 +1,15 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { PersonProfile } from "@/components/person";
 import { CohortProblem, loadScope } from "@/features/cohorts";
 import { listConcepts } from "@/features/concepts";
 import { filterConcepts } from "@/features/filters";
+import { FamilyElsewhere, loadRelatives } from "@/features/kinship";
 import { loadTimeline } from "@/features/people";
 import { loadPage, searchOf, viewError } from "@/lib/page";
 import { href } from "@/lib/api";
 import { readScope, scopeQuery } from "@/lib/scope";
-import { ErrorState, PageHeader } from "@/ui";
+import { ErrorState, PageHeader, Skeleton } from "@/ui";
 
 type Props = {
   params: Promise<{ pid: string }>;
@@ -16,6 +18,14 @@ type Props = {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `Person ${(await params).pid} · NIDS explorer` };
+}
+
+// The person's mother, father and partner by wave; it loads on its own, so the
+// rest of the page does not wait for it.
+async function Family({ pid, scope }: { pid: string; scope: URLSearchParams }) {
+  const relatives = await loadRelatives(pid).catch(viewError);
+  if ("message" in relatives) return <ErrorState title="Could not load parents and partner" {...relatives} />;
+  return <FamilyElsewhere relatives={relatives} scope={scope} />;
 }
 
 // The person page and its timeline are fetched in parallel; either one's 404
@@ -53,6 +63,11 @@ export default async function PersonPage({ params, searchParams }: Props) {
       catalogue={concepts}
       concepts={filterConcepts(concepts)}
       params={search}
+      family={
+        <Suspense fallback={<Skeleton shape="table" />}>
+          <Family pid={pid} scope={scopeQuery(search)} />
+        </Suspense>
+      }
     />
   );
 }

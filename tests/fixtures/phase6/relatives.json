@@ -1,0 +1,10 @@
+{"pid": 401234,
+ "waves": [
+   {"wave": 3, "hhid": 301877,
+    "relatives": [
+      {"relation": "mother", "pid": 300112, "hhid": 301877, "status": "co_resident", "source": "individual_derived.best_mthpid"},
+      {"relation": "father", "pid": null, "hhid": null, "status": "deceased", "source": "household_membership.r_fthpid"},
+      {"relation": "partner", "pid": null, "hhid": null, "status": null, "missing": "missing_code", "source": "household_membership.r_parhpid"}]},
+   {"wave": 4, "hhid": 402210,
+    "relatives": [
+      {"relation": "mother", "pid": 300112, "hhid": 401876, "status": "in_other_household", "source": "individual_derived.best_mthpid"}]}]}

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { Household } from "@/components/households";
 import { CohortProblem, loadScope } from "@/features/cohorts";
@@ -6,16 +7,18 @@ import { listConcepts } from "@/features/concepts";
 import {
   Filmstrip,
   HouseholdCards,
+  HouseholdNetwork,
   householdDomains,
   loadFilmstrip,
   loadHouseholdCards,
+  loadNetwork,
 } from "@/features/households";
 import { BackendError } from "@/lib/backend";
 import { loadPage, searchOf, viewError } from "@/lib/page";
 import { readCatalogue } from "@/lib/protocol";
 import { href } from "@/lib/api";
 import { readScope, scopeQuery, withScope } from "@/lib/scope";
-import { ErrorState, PageHeader, formatNumber, type Wave } from "@/ui";
+import { ErrorState, PageHeader, Skeleton, formatNumber, type Wave } from "@/ui";
 import { WaveRuler } from "@/ui/charts";
 
 type Props = {
@@ -26,6 +29,14 @@ type Props = {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { wave, hhid } = await params;
   return { title: `Household ${hhid} · wave ${wave} · NIDS explorer` };
+}
+
+// The household's linked households across the waves; it loads on its own, so
+// the rest of the page does not wait for it.
+async function NetworkPanel({ wave, hhid, scope }: { wave: number; hhid: number; scope: URLSearchParams }) {
+  const network = await loadNetwork(wave, hhid).catch(viewError);
+  if ("message" in network) return <ErrorState title="Could not load linked households" {...network} />;
+  return <HouseholdNetwork network={network} scope={scope} />;
 }
 
 // One wave's household: its main line across the four waves (the filmstrip),
@@ -109,7 +120,14 @@ export default async function HouseholdPage({ params, searchParams }: Props) {
       {header}
       <Household
         view={view}
-        filmstrip={<Filmstrip frames={frames} wave={wave} scope={scopeQuery(search)} />}
+        filmstrip={
+          <>
+            <Suspense fallback={<Skeleton shape="chart" />}>
+              <NetworkPanel wave={wave} hhid={hhid} scope={scopeQuery(search)} />
+            </Suspense>
+            <Filmstrip frames={frames} wave={wave} scope={scopeQuery(search)} />
+          </>
+        }
         cards={<HouseholdCards cards={cards} domains={domains} domainHref={domainHref} />}
       />
     </>

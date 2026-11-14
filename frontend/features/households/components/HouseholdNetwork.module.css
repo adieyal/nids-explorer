@@ -1,0 +1,80 @@
+.body {
+  display: grid;
+  gap: var(--space-3);
+}
+/* A network wider than its panel scrolls inside it, never the page. */
+.scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+.network {
+  display: block;
+  max-width: none;
+}
+.wave {
+  fill: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
+.node {
+  fill: var(--surface);
+  stroke: var(--line);
+  stroke-width: 1px;
+}
+.node[data-main-line] {
+  fill: var(--accent-wash);
+}
+.node[data-anchor] {
+  stroke: var(--accent);
+  stroke-width: 2px;
+}
+.node:hover {
+  stroke: var(--accent);
+}
+.title {
+  fill: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-semibold);
+}
+.meta,
+.caption {
+  fill: var(--ink-2);
+  font-size: var(--text-xs);
+}
+/* Hovering a label hovers its node. */
+.title,
+.meta {
+  pointer-events: none;
+}
+.link {
+  fill: none;
+  stroke: var(--ink-3);
+  stroke-dasharray: 5 4;
+}
+.link[data-continues] {
+  stroke: var(--ink-2);
+  stroke-dasharray: none;
+}
+.table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-sm);
+  line-height: var(--leading-sm);
+}
+.table :where(th, td) {
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  text-align: left;
+  vertical-align: top;
+}
+.table th {
+  color: var(--ink-2);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-semibold);
+}
