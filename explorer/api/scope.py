@@ -9,6 +9,8 @@ from dataclasses import dataclass
 from flask import Blueprint, Request, Response, jsonify
 
 from explorer.modules.cohorts import CohortInvalid, CohortNotFound, CohortRef, CohortsFacade, ResolvedCohort
+from explorer.modules.concepts import Diagnostic as ConceptDiagnostic
+from explorer.modules.rules import Diagnostic as RuleDiagnostic
 from explorer.modules.rules import Issue
 
 COHORT = 'cohort'
@@ -57,6 +59,17 @@ def ref_json(ref: CohortRef) -> Json:
 
 def issue_json(issue: Issue) -> Json:
     return {'concept': issue.concept, 'message': issue.message}
+
+
+def diagnostic_json(diagnostic: RuleDiagnostic | ConceptDiagnostic) -> Json:
+    """A problem with a rule or definition text (docs/design/phase5.md §8); `start` and `end` are code points."""
+    span = diagnostic.span
+    return {
+        'message': diagnostic.message,
+        'concept': diagnostic.concept,
+        'start': None if span is None else span.start,
+        'end': None if span is None else span.end,
+    }
 
 
 def error_response(
