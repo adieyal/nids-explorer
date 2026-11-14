@@ -23,9 +23,11 @@ NAMES = (
     'trajectories_matrix_weighted',
     'trajectories_sankey_weighted',
     'attrition',
+    'attrition_weighted',  # captured from the real API in P7-W3
     'quality',
     'quality_people',
     'timeline_flags',
+    'unweighted_baseline',  # route to [status, sha256]: the responses before `weights` existed (P7-W3)
 )
 HOUSEHOLD_RANGES = {1: (101012, 175202), 2: (210000, 221081), 3: (300000, 310246), 4: (400000, 415155)}
 CLASSES = ['retained', 'attrited', 'not_followed', 'deceased', 'no_evidence', 'unrecorded']
@@ -272,7 +274,7 @@ class AttritionTests(Case):
                         self.assertAlmostEqual(real(rate), 100 * attrited / (retained + attrited))
                     else:
                         self.assertIsNone(rate)
-                if comparison['unit'] == 'person':
+                if comparison['unit'] == 'people':
                     self.assertEqual(counts[0], sum(number(row['retained']) for row in rows) + missing[0])
                     self.assertEqual(counts[1], sum(number(row['attrited']) for row in rows) + missing[1])
                 medians = comparison['medians']

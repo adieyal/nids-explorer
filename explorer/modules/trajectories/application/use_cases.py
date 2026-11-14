@@ -165,9 +165,14 @@ def attrition(
     cohort: Cohort,
     at: int,
     keys: Sequence[str],
+    weight: WeightKind | None = None,
 ) -> Attrition:
     """The cohort's attrition classes in every later wave, read from raw `interview_outcome` observations (never folded
-    into a state space), and the retained against the attrited at `at`, compared at the baseline on each concept."""
+    into a state space), and the retained against the attrited at `at`, compared at the baseline on each concept.
+
+    With the cross-sectional `weight`, every member who carries the baseline wave's weight counts as an estimate with
+    the people behind it, in every wave and in each comparison; the others are left out and counted. A panel weight
+    describes only people who stayed, so it raises `WeightsUnavailable` (docs/design/phase7.md §2.2)."""
     baseline = cohort.baseline_wave
     if baseline is None:
         raise InvalidTrajectory('A trajectory follows a cohort from a baseline wave.')
@@ -182,8 +187,26 @@ def attrition(
             concepts.get_concept(key)
         except ConceptNotFound as error:
             raise InvalidTrajectory(f'No concept is called {key!r}.') from error
+    if weight is WeightKind.PANEL:
+        raise WeightsUnavailable(
+            "Panel weights exist only for people who stayed in the panel, so they can't describe who left. "
+            'Use cross-sectional weights.'
+        )
     outcomes = plan(concepts, DEATH_CONCEPT, None)
-    paths = reader.paths(outcomes, cohort)
+    paths: Mapping[tuple[Observation, ...], int | Tally]
+    weighting = None
+    if weight is None:
+        counted = reader.paths(outcomes, cohort)
+        paths, people = counted, sum(counted.values())
+        size = Tally(people, float(people))
+    else:
+        weights = concepts.weight_plan(weight, baseline)
+        found = reader.weighted_paths(outcomes, cohort, weights)
+        paths = found.paths
+        weighting = Weighting.of(
+            weights.kind, weights.value.concept, weights.wave, found.paths.values(), found.uncovered
+        )
+        size = Tally(weighting.covered, float(weighting.population))
     waves = attrition_waves(paths, WAVES, baseline)
     counts = next(wave for wave in waves if wave.wave == at).counts
     retained, attrited = (
@@ -192,18 +215,19 @@ def attrition(
         )
         for cls in (AttritionClass.RETAINED, AttritionClass.ATTRITED)
     )
-    size = sum(paths.values())
     return Attrition(
         baseline,
         at,
-        Tally(size, float(size)),
+        size,
         waves,
         attrition_rate(
             counts[CLASS_ORDER.index(AttritionClass.RETAINED)], counts[CLASS_ORDER.index(AttritionClass.ATTRITED)]
         ),
         tuple(
-            baseline_comparison(compare.compare_distribution(key, baseline, retained, attrited, None)) for key in keys
+            baseline_comparison(compare.compare_distribution(key, baseline, retained, attrited, None, weight))
+            for key in keys
         ),
+        weighting,
     )
 
 

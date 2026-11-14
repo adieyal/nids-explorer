@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from explorer.modules.concepts import ConceptsFacade
+from explorer.modules.concepts import ConceptsFacade, WeightKind
 from explorer.modules.distributions import DistributionsFacade
 
 from .application.dtos import DomainEntry
@@ -72,10 +72,15 @@ class DomainsFacade:
         hhid: int | None,
         persons: frozenset[int] | None,
         cohort_name: str | None,
+        weight: WeightKind | None = None,
     ) -> ConceptCard:
         """The card of concept `key` for person `pid`, reading household concepts for household `hhid`, and comparing
-        with `persons` (a saved cohort named `cohort_name`) or, if None, everyone. Raises `ConceptNotFound`."""
-        return domain_cards(self._concepts, self._distributions, (key,), wave, pid, hhid, persons, cohort_name)[0]
+        with `persons` (a saved cohort named `cohort_name`) or, if None, everyone. With `weight`, the comparison group
+        is weighted (`n` and `weighting` say how). Raises `ConceptNotFound`, and `WeightsUnavailable` for a panel
+        weight."""
+        return domain_cards(self._concepts, self._distributions, (key,), wave, pid, hhid, persons, cohort_name, weight)[
+            0
+        ]
 
     def household_cards(
         self,

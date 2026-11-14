@@ -82,6 +82,16 @@ export default async function AttritionPage({ searchParams }: Props) {
         />
         <Panel title="Who is still followed">
           <ErrorState title="Could not follow these people" {...loaded} />
+          {params.weights !== null ? (
+            <div className={styles.toolbar}>
+              {params.weights !== "cs" ? (
+                <Link href={attritionHref(search, { weights: "cs" })}>
+                  Use cross-sectional weights
+                </Link>
+              ) : null}
+              <Link href={attritionHref(search, { weights: null })}>Show unweighted</Link>
+            </div>
+          ) : null}
         </Panel>
       </>
     );
@@ -104,7 +114,7 @@ export default async function AttritionPage({ searchParams }: Props) {
   return (
     <PendingLinks>
       <ShellSidebar>
-        <RailSummary wave={baseline} people={data.size} />
+        <RailSummary wave={baseline} people={data.size_n ?? data.size} />
         <FilterSummary concepts={filterConcepts(concepts)} texts={filterTexts} />
         <Link href={`/?${selection}`}>Edit filters on the overview</Link>
       </ShellSidebar>
@@ -134,6 +144,26 @@ export default async function AttritionPage({ searchParams }: Props) {
                 />
               </span>
             ) : null}
+            <span className={styles.group}>
+              <span className={styles.label}>Weights</span>
+              <SegmentedControl
+                name="weights"
+                label="Survey weights"
+                value={data.weighting === null ? "unweighted" : "cs"}
+                options={[
+                  {
+                    value: "unweighted",
+                    label: "Unweighted",
+                    href: attritionHref(search, { weights: null }),
+                  },
+                  {
+                    value: "cs",
+                    label: "Weighted",
+                    href: attritionHref(search, { weights: "cs" }),
+                  },
+                ]}
+              />
+            </span>
             <BaselineConcepts
               chosen={data.comparisons.map(({ concept }) => ({
                 key: concept,
@@ -153,7 +183,7 @@ export default async function AttritionPage({ searchParams }: Props) {
           ))}
         </ul>
       ) : null}
-      {data.size === 0 ? (
+      {(data.size_n ?? data.size) === 0 ? (
         <Panel title="Who is still followed">
           <EmptyState
             title="No people match this baseline selection"

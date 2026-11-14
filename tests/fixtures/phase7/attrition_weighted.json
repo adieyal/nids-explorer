@@ -1,0 +1,718 @@
+{
+  "at": 4,
+  "baseline_wave": 1,
+  "class_filters": {
+    "attrited": "interview_outcome:refused_not_available,household_non_response,not_located,moved_outside_sa@4",
+    "deceased": "interview_outcome:household_deceased,deceased_this_wave,deceased_prior_wave@4",
+    "no_evidence": null,
+    "not_followed": "interview_outcome:not_tracked,not_co_resident@4",
+    "retained": "interview_outcome:interviewed@4",
+    "unrecorded": null
+  },
+  "classes": [
+    "retained",
+    "attrited",
+    "not_followed",
+    "deceased",
+    "no_evidence",
+    "unrecorded"
+  ],
+  "comparisons": [
+    {
+      "concept": "age",
+      "medians": [
+        21.0,
+        25.0
+      ],
+      "missing": [
+        1784,
+        24100
+      ],
+      "missing_n": [
+        6,
+        14
+      ],
+      "rows": [
+        {
+          "attrited": 1448370,
+          "key": "0..<15",
+          "label": "0–14",
+          "n": [
+            8357,
+            755
+          ],
+          "rate": 9.962871644683785,
+          "retained": 13089306
+        },
+        {
+          "attrited": 1408638,
+          "key": "15..<25",
+          "label": "15–24",
+          "n": [
+            4460,
+            716
+          ],
+          "rate": 15.723896451904604,
+          "retained": 7549943
+        },
+        {
+          "attrited": 1146528,
+          "key": "25..<35",
+          "label": "25–34",
+          "n": [
+            2621,
+            443
+          ],
+          "rate": 17.946492426890373,
+          "retained": 5242063
+        },
+        {
+          "attrited": 836056,
+          "key": "35..<45",
+          "label": "35–44",
+          "n": [
+            2247,
+            334
+          ],
+          "rate": 17.22666756777807,
+          "retained": 4017210
+        },
+        {
+          "attrited": 499908,
+          "key": "45..<55",
+          "label": "45–54",
+          "n": [
+            1866,
+            269
+          ],
+          "rate": 13.93226724442335,
+          "retained": 3088223
+        },
+        {
+          "attrited": 251505,
+          "key": "55..<65",
+          "label": "55–64",
+          "n": [
+            1205,
+            134
+          ],
+          "rate": 11.4667636876926,
+          "retained": 1941834
+        },
+        {
+          "attrited": 231382,
+          "key": "65..",
+          "label": "65+",
+          "n": [
+            940,
+            110
+          ],
+          "rate": 16.414110422919684,
+          "retained": 1178271
+        }
+      ],
+      "unit": "people"
+    },
+    {
+      "concept": "gender",
+      "medians": null,
+      "missing": [
+        504,
+        0
+      ],
+      "missing_n": [
+        1,
+        0
+      ],
+      "rows": [
+        {
+          "attrited": 2863058,
+          "key": "male",
+          "label": "Male",
+          "n": [
+            9809,
+            1352
+          ],
+          "rate": 14.317870796211016,
+          "retained": 17133337
+        },
+        {
+          "attrited": 2983429,
+          "key": "female",
+          "label": "Female",
+          "n": [
+            11892,
+            1423
+          ],
+          "rate": 13.586842322661644,
+          "retained": 18974793
+        }
+      ],
+      "unit": "people"
+    },
+    {
+      "concept": "race",
+      "medians": null,
+      "missing": [
+        0,
+        0
+      ],
+      "missing_n": [
+        0,
+        0
+      ],
+      "rows": [
+        {
+          "attrited": 3442692,
+          "key": "african",
+          "label": "African",
+          "n": [
+            17746,
+            1735
+          ],
+          "rate": 10.161895274765275,
+          "retained": 30435752
+        },
+        {
+          "attrited": 797837,
+          "key": "coloured",
+          "label": "Coloured",
+          "n": [
+            3145,
+            495
+          ],
+          "rate": 21.40462332373327,
+          "retained": 2929568
+        },
+        {
+          "attrited": 289510,
+          "key": "asian_indian",
+          "label": "Asian/Indian",
+          "n": [
+            230,
+            111
+          ],
+          "rate": 28.204071572544308,
+          "retained": 736973
+        },
+        {
+          "attrited": 1316447,
+          "key": "white",
+          "label": "White",
+          "n": [
+            581,
+            434
+          ],
+          "rate": 39.61874787076395,
+          "retained": 2006341
+        }
+      ],
+      "unit": "people"
+    },
+    {
+      "concept": "highest_education",
+      "medians": null,
+      "missing": [
+        217316,
+        60213
+      ],
+      "missing_n": [
+        102,
+        19
+      ],
+      "rows": [
+        {
+          "attrited": 244614,
+          "key": "grade_r",
+          "label": "Grade R/0",
+          "n": [
+            1489,
+            124
+          ],
+          "rate": 9.482754276202169,
+          "retained": 2334953
+        },
+        {
+          "attrited": 147410,
+          "key": "grade_1",
+          "label": "Grade 1",
+          "n": [
+            830,
+            73
+          ],
+          "rate": 9.60569160523416,
+          "retained": 1387201
+        },
+        {
+          "attrited": 141293,
+          "key": "grade_2",
+          "label": "Grade 2",
+          "n": [
+            821,
+            76
+          ],
+          "rate": 9.194518936246224,
+          "retained": 1395416
+        },
+        {
+          "attrited": 162019,
+          "key": "grade_3",
+          "label": "Grade 3",
+          "n": [
+            972,
+            83
+          ],
+          "rate": 10.327713463782981,
+          "retained": 1406760
+        },
+        {
+          "attrited": 158098,
+          "key": "grade_4",
+          "label": "Grade 4",
+          "n": [
+            1129,
+            101
+          ],
+          "rate": 9.116453937106629,
+          "retained": 1576107
+        },
+        {
+          "attrited": 188645,
+          "key": "grade_5",
+          "label": "Grade 5",
+          "n": [
+            1066,
+            110
+          ],
+          "rate": 10.918725256407289,
+          "retained": 1539075
+        },
+        {
+          "attrited": 178137,
+          "key": "grade_6",
+          "label": "Grade 6",
+          "n": [
+            1213,
+            134
+          ],
+          "rate": 8.972962789835508,
+          "retained": 1807127
+        },
+        {
+          "attrited": 342260,
+          "key": "grade_7",
+          "label": "Grade 7",
+          "n": [
+            1437,
+            167
+          ],
+          "rate": 13.40351649436129,
+          "retained": 2211249
+        },
+        {
+          "attrited": 317968,
+          "key": "grade_8",
+          "label": "Grade 8",
+          "n": [
+            1317,
+            168
+          ],
+          "rate": 12.029947747695257,
+          "retained": 2325169
+        },
+        {
+          "attrited": 294723,
+          "key": "grade_9",
+          "label": "Grade 9",
+          "n": [
+            1328,
+            168
+          ],
+          "rate": 12.285438452130547,
+          "retained": 2104239
+        },
+        {
+          "attrited": 545630,
+          "key": "grade_10",
+          "label": "Grade 10",
+          "n": [
+            1519,
+            261
+          ],
+          "rate": 16.089039207505053,
+          "retained": 2845685
+        },
+        {
+          "attrited": 447122,
+          "key": "grade_11",
+          "label": "Grade 11",
+          "n": [
+            1386,
+            196
+          ],
+          "rate": 14.11648001374008,
+          "retained": 2720254
+        },
+        {
+          "attrited": 1137098,
+          "key": "grade_12",
+          "label": "Grade 12 (Matric)",
+          "n": [
+            2067,
+            470
+          ],
+          "rate": 20.92778475208234,
+          "retained": 4296339
+        },
+        {
+          "attrited": 2465,
+          "key": "ntc_1",
+          "label": "NTC 1 / NCV 2",
+          "n": [
+            3,
+            1
+          ],
+          "rate": 11.758252241938562,
+          "retained": 18499
+        },
+        {
+          "attrited": 0,
+          "key": "ntc_2",
+          "label": "NTC 2 / NCV 3",
+          "n": [
+            11,
+            0
+          ],
+          "rate": 0.0,
+          "retained": 18501
+        },
+        {
+          "attrited": 4146,
+          "key": "ntc_3",
+          "label": "NTC 3 / NCV 4",
+          "n": [
+            20,
+            3
+          ],
+          "rate": 7.705890006133487,
+          "retained": 49657
+        },
+        {
+          "attrited": 46903,
+          "key": "certificate_without_matric",
+          "label": "Certificate without Grade 12",
+          "n": [
+            133,
+            20
+          ],
+          "rate": 12.120922371620766,
+          "retained": 340056
+        },
+        {
+          "attrited": 23372,
+          "key": "diploma_without_matric",
+          "label": "Diploma without Grade 12",
+          "n": [
+            46,
+            13
+          ],
+          "rate": 20.43757323492891,
+          "retained": 90986
+        },
+        {
+          "attrited": 179999,
+          "key": "certificate_with_matric",
+          "label": "Certificate with Grade 12",
+          "n": [
+            299,
+            71
+          ],
+          "rate": 21.938015012998346,
+          "retained": 640490
+        },
+        {
+          "attrited": 359577,
+          "key": "diploma_with_matric",
+          "label": "Diploma with Grade 12",
+          "n": [
+            383,
+            113
+          ],
+          "rate": 27.351476016865288,
+          "retained": 955076
+        },
+        {
+          "attrited": 128996,
+          "key": "bachelors",
+          "label": "Bachelor's degree",
+          "n": [
+            88,
+            37
+          ],
+          "rate": 42.464323923956876,
+          "retained": 174779
+        },
+        {
+          "attrited": 39879,
+          "key": "bachelors_and_diploma",
+          "label": "Bachelor's degree and diploma",
+          "n": [
+            52,
+            17
+          ],
+          "rate": 31.45626932542437,
+          "retained": 86897
+        },
+        {
+          "attrited": 86443,
+          "key": "honours",
+          "label": "Honours degree",
+          "n": [
+            45,
+            17
+          ],
+          "rate": 37.63316340079844,
+          "retained": 143256
+        },
+        {
+          "attrited": 45025,
+          "key": "higher_degree",
+          "label": "Higher degree (Master's, Doctorate)",
+          "n": [
+            23,
+            17
+          ],
+          "rate": 23.881760752759465,
+          "retained": 143508
+        },
+        {
+          "attrited": 3365,
+          "key": "other",
+          "label": "Other",
+          "n": [
+            27,
+            3
+          ],
+          "rate": 5.168494455196142,
+          "retained": 61741
+        },
+        {
+          "attrited": 561085,
+          "key": "no_schooling",
+          "label": "No schooling",
+          "n": [
+            3896,
+            313
+          ],
+          "rate": 9.708385926876302,
+          "retained": 5218300
+        }
+      ],
+      "unit": "people"
+    },
+    {
+      "concept": "employment_status",
+      "medians": null,
+      "missing": [
+        16769380,
+        2607938
+      ],
+      "missing_n": [
+        10389,
+        1237
+      ],
+      "rows": [
+        {
+          "attrited": 1059826,
+          "key": "not_economically_active",
+          "label": "Not economically active",
+          "n": [
+            4840,
+            573
+          ],
+          "rate": 12.313213608334857,
+          "retained": 7547399
+        },
+        {
+          "attrited": 156998,
+          "key": "unemployed_discouraged",
+          "label": "Unemployed (discouraged)",
+          "n": [
+            745,
+            102
+          ],
+          "rate": 12.686737826435134,
+          "retained": 1080499
+        },
+        {
+          "attrited": 363720,
+          "key": "unemployed_strict",
+          "label": "Unemployed (strict)",
+          "n": [
+            1420,
+            171
+          ],
+          "rate": 11.504665506879645,
+          "retained": 2797780
+        },
+        {
+          "attrited": 1658005,
+          "key": "employed",
+          "label": "Employed",
+          "n": [
+            4308,
+            692
+          ],
+          "rate": 17.322164436575317,
+          "retained": 7913576
+        }
+      ],
+      "unit": "people"
+    },
+    {
+      "concept": "household_income",
+      "medians": [
+        2280.39453125,
+        3729.80859375
+      ],
+      "missing": [
+        0,
+        0
+      ],
+      "missing_n": [
+        0,
+        0
+      ],
+      "rows": [
+        {
+          "attrited": 839815,
+          "key": "0..<2000",
+          "label": "R0–<2,000",
+          "n": [
+            2939,
+            504
+          ],
+          "rate": 15.134065094419526,
+          "retained": 4709355
+        },
+        {
+          "attrited": 800429,
+          "key": "2000..<5000",
+          "label": "R2,000–<5,000",
+          "n": [
+            1885,
+            410
+          ],
+          "rate": 19.417604559915112,
+          "retained": 3321753
+        },
+        {
+          "attrited": 456290,
+          "key": "5000..<10000",
+          "label": "R5,000–<10,000",
+          "n": [
+            646,
+            190
+          ],
+          "rate": 27.493030186357785,
+          "retained": 1203367
+        },
+        {
+          "attrited": 444554,
+          "key": "10000..<20000",
+          "label": "R10,000–<20,000",
+          "n": [
+            290,
+            159
+          ],
+          "rate": 36.9060773480663,
+          "retained": 760001
+        },
+        {
+          "attrited": 287416,
+          "key": "20000..",
+          "label": "R20,000+",
+          "n": [
+            158,
+            90
+          ],
+          "rate": 32.979649911932945,
+          "retained": 584079
+        }
+      ],
+      "unit": "households"
+    }
+  ],
+  "filters": [],
+  "rate": 13.93509679023118,
+  "size": 49296223,
+  "size_n": 28226,
+  "waves": [
+    {
+      "counts": [
+        36507010,
+        11426767,
+        0,
+        1362446,
+        0,
+        0
+      ],
+      "n": [
+        22059,
+        5291,
+        0,
+        876,
+        0,
+        0
+      ],
+      "wave": 2
+    },
+    {
+      "counts": [
+        36939781,
+        10142374,
+        0,
+        2214068,
+        0,
+        0
+      ],
+      "n": [
+        22377,
+        4370,
+        0,
+        1479,
+        0,
+        0
+      ],
+      "wave": 3
+    },
+    {
+      "counts": [
+        36108634,
+        5846487,
+        4041414,
+        3299688,
+        0,
+        0
+      ],
+      "n": [
+        21702,
+        2775,
+        1538,
+        2211,
+        0,
+        0
+      ],
+      "wave": 4
+    }
+  ],
+  "weighting": {
+    "concept": "household_weight",
+    "covered": 28226,
+    "kind": "cs",
+    "population": 49296223,
+    "uncovered": 2915,
+    "unit": "people",
+    "wave": 1
+  }
+}

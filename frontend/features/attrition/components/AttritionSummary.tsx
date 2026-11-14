@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Panel, formatNumber, formatPercent } from "@/ui";
 import { StackedBars, type StackedState } from "@/ui/charts";
-import type { Attrition, AttritionClass } from "../api";
+import type { Attrition, AttritionClass, Weighting } from "../api";
 import styles from "./Attrition.module.css";
 
 // The class names the page shows, and the slot each wears (docs/design/phase7.md
@@ -15,6 +15,18 @@ const CLASS_VIEWS: Record<AttritionClass, Pick<StackedState, "label" | "slot">> 
   no_evidence: { label: "No wave evidence", slot: "missing" },
   unrecorded: { label: "Not recorded", slot: 3 },
 };
+
+// What a weighted count is, in words: the weight that was read and how many of the cohort carry it
+// (docs/design/phase7.md §2.6, which W4's label.ts takes over).
+function weightingText(weighting: Weighting): string {
+  const total = weighting.covered + weighting.uncovered;
+  return (
+    `Weighted estimates for the population (${weighting.kind === "cs" ? "cross-sectional" : "panel"} ` +
+    `weight, wave ${weighting.wave}). ${formatNumber(weighting.covered)} of ${formatNumber(total)} ` +
+    `people carry this weight; the other ${formatNumber(weighting.uncovered)} are left out. ` +
+    "Point estimates only, without standard errors."
+  );
+}
 
 // "Who is still followed": the cohort's members in each wave after the
 // baseline, by class, then the classes in the wave `at` as links to the
@@ -47,7 +59,8 @@ export function AttritionSummary({
       <div className={styles.body}>
         <p className={styles.caption}>
           {formatNumber(data.size)} people in wave {data.baseline_wave}, by what became of them
-          in each later wave. Counts are unweighted people.
+          in each later wave.{" "}
+          {data.weighting ? weightingText(data.weighting) : "Counts are unweighted people."}
         </p>
         {data.waves.length ? <StackedBars rows={rows} states={states} /> : null}
         {last ? (
@@ -59,6 +72,7 @@ export function AttritionSummary({
                   <th scope="col">Class</th>
                   <th scope="col">People</th>
                   <th scope="col">Share</th>
+                  {last.n ? <th scope="col">n</th> : null}
                 </tr>
               </thead>
               <tbody>
@@ -80,6 +94,7 @@ export function AttritionSummary({
                       <td data-numeric="">
                         {data.size > 0 ? formatPercent(people / data.size) : null}
                       </td>
+                      {last.n ? <td data-numeric="">{formatNumber(last.n[index])}</td> : null}
                     </tr>
                   );
                 })}

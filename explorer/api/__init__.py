@@ -9,6 +9,7 @@ from .scope import COHORT, VERSUS, Scope, ref_json, scope, scope_errors
 from .search import search_routes
 from .trajectories import TRAJECTORY_STATE_LABELS, Versus, trajectories_blueprint
 from .views import view_routes
+from .weights import unit_name, weight_parameter, weighting_json, weights_errors
 
 __all__ = [
     'COHORT',
@@ -27,5 +28,9 @@ __all__ = [
     'scope_errors',
     'search_routes',
     'trajectories_blueprint',
+    'unit_name',
     'view_routes',
+    'weight_parameter',
+    'weighting_json',
+    'weights_errors',
 ]

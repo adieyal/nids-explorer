@@ -1,0 +1,58 @@
+{
+ "/?wave=1&page=3": [
+  200,
+  "7d33dc9259be20fb4fe6b1bf3da84f098ee31521d40b3cd3a5e016494faccef3"
+ ],
+ "/?wave=2": [
+  200,
+  "41da327cd15a141f8fc13bdf7150894ffe9f43d31acf424968c53bd36fb67694"
+ ],
+ "/?wave=2&f=gender:female": [
+  200,
+  "db38de1b3e7c5df79286a7447f1a53a76ad4b8c3792c4bed3d76a61e441ebb01"
+ ],
+ "/attrition?wave=1&at=4": [
+  200,
+  "0fda7257600612d8bfebf2c643452da324f5d054d1018daa1b57ed098e7fd120"
+ ],
+ "/attrition?wave=2&at=3&a=gender": [
+  200,
+  "09ae18430bdac07c209978d552725a3a7b295172ed2e674f9dddddd03d8262aa"
+ ],
+ "/distribution?concept=age&wave=2": [
+  200,
+  "a1fba6386364821c9bca44ab37a4bc4c3e2c1a5a835d3e93bc778af980554523"
+ ],
+ "/distribution?concept=gender&by=race&wave=1": [
+  200,
+  "233f133333c4c28c4559839244ed81b98f179b2eca61a099fd6a507f33961fb3"
+ ],
+ "/distribution?concept=household_income&wave=1": [
+  200,
+  "c16f0b021b9fe0bda08e466e3dfe8c0eba48b16455dcca81a8b624f01c9d9672"
+ ],
+ "/distribution?concept=marital_status&wave=2": [
+  200,
+  "61a543be6323842e8035ff5bb9172d007f92929524a8f53e1bdd8ef41020885d"
+ ],
+ "/people/314585/timeline?wave=2&cell=household_income": [
+  200,
+  "650c5cceb911be1764278942aae096eb9fac7f778e3c7ce64a5a6a5829ea6c4d"
+ ],
+ "/trajectories?t=age&wave=2&view=matrix": [
+  200,
+  "3767e6873cf6236df2a0b1e33feb4e25fb754b6491d8911e47ba43535ebbeb97"
+ ],
+ "/trajectories?t=employment_status&wave=1&view=dots": [
+  200,
+  "de1c55b2eaac4f9b445c5d30bfd0237ae3fdae39cb6033e22d7aba337179245b"
+ ],
+ "/trajectories?t=employment_status&wave=1&view=matrix&from=1&to=3": [
+  200,
+  "a51e2b2b096dadb7766fa4f5493fc426bc2d025b7397ce21b21946d6abd3cf31"
+ ],
+ "/trajectories?t=employment_status&wave=1&view=sankey": [
+  200,
+  "2a4a36ed42dd0f89e15f2aa8159c4ec526566b57ebd135ef8c2a2401971d2ef9"
+ ]
+}

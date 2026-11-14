@@ -161,6 +161,7 @@
   "total": 27245392,
   "n": 16025,
   "missing": 21258873,
+  "missing_n": 14261,
   "weighting": {
     "kind": "cs",
     "concept": "household_weight",

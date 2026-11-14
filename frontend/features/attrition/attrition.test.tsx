@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../tests/fixtures/phase7/attrition.json";
+import weightedFixture from "../../../tests/fixtures/phase7/attrition_weighted.json";
 import { backendJson } from "@/lib/backend";
 import { formatNumber as n } from "@/ui";
 import { attritionSchema, loadAttrition } from "./api";
@@ -13,6 +14,7 @@ vi.mock("@/lib/backend", async (original) => ({
 }));
 
 const data = attritionSchema.parse(fixture);
+const weighted = attritionSchema.parse(weightedFixture);
 const selection = new URLSearchParams("wave=1&cohort=c1&f=age%3A0..14");
 const titles = new Map([
   ["age", "Age"],
@@ -31,13 +33,30 @@ describe("the /attrition payload", () => {
     expect(data.baseline_wave).toBe(1);
     expect(data.waves.map((wave) => wave.wave)).toEqual([2, 3, 4]);
     expect(data.waves[2].counts).toEqual([22161, 2800, 1796, 2231, 2128, 25]);
-    expect(data.comparisons.map((comparison) => comparison.unit)).toContain("household");
+    expect(data.comparisons.map((comparison) => comparison.unit)).toContain("households");
+    expect(data.weighting).toBeNull();
+    expect(data.size_n).toBeUndefined();
   });
 
-  it("rejects an unknown class, a wave outside 1–4 and a weighting the route does not send", () => {
+  it("parses a weighted payload, with its n beside every estimate", () => {
+    expect(weighted.weighting).toMatchObject({ kind: "cs", unit: "people", wave: 1 });
+    expect(weighted.size_n).toBe(weighted.weighting?.covered);
+    expect(weighted.size).toBe(weighted.weighting?.population);
+    for (const wave of weighted.waves) expect(wave.n).toHaveLength(wave.counts.length);
+    for (const comparison of weighted.comparisons) {
+      expect(comparison.missing_n).toHaveLength(2);
+      for (const row of comparison.rows) expect(row.n).toHaveLength(2);
+    }
+  });
+
+  it("rejects an unknown class, a wave outside 1–4, the old unit names and a partial weighting", () => {
     expect(() => attritionSchema.parse({ ...fixture, classes: ["gone"] })).toThrow();
     expect(() => attritionSchema.parse({ ...fixture, at: 5 })).toThrow();
     expect(() => attritionSchema.parse({ ...fixture, weighting: { kind: "cs" } })).toThrow();
+    const comparison = { ...fixture.comparisons[0], unit: "person" };
+    expect(() =>
+      attritionSchema.parse({ ...fixture, comparisons: [comparison] }),
+    ).toThrow();
   });
 
   it("loads from /attrition with the cohort and parameters", async () => {
@@ -45,8 +64,28 @@ describe("the /attrition payload", () => {
     await loadAttrition(new URLSearchParams("cohort=c1&wave=1&at=3&a=age"), {
       at: 3,
       a: ["age"],
+      weights: null,
     });
     expect(backend.mock.calls[0][0]).toBe("/attrition?cohort=c1&wave=1&at=3&a=age");
+  });
+});
+
+describe("a weighted attrition", () => {
+  const html = renderToStaticMarkup(<AttritionSummary data={weighted} selection={selection} />);
+  const drops = renderToStaticMarkup(<WhoDropsOut data={weighted} titles={titles} />);
+
+  it("says how many people carry the weight and shows each class's n", () => {
+    const { covered, uncovered } = weighted.weighting!;
+    expect(html).toContain(`${n(covered)} of ${n(covered + uncovered)} people carry this weight`);
+    expect(html).not.toContain("unweighted people");
+    const last = weighted.waves.find((wave) => wave.wave === weighted.at)!;
+    expect(html).toContain(`<th scope="col">n</th>`);
+    expect(html).toContain(n(last.n![0]));
+  });
+
+  it("shows the people behind each attrition rate", () => {
+    const row = weighted.comparisons[0].rows[0];
+    expect(drops).toContain(n(row.n![0] + row.n![1]));
   });
 });
 

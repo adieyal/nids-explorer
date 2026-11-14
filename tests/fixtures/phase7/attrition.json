@@ -79,7 +79,7 @@
           "retained": 940
         }
       ],
-      "unit": "person"
+      "unit": "people"
     },
     {
       "concept": "gender",
@@ -104,7 +104,7 @@
           "retained": 11892
         }
       ],
-      "unit": "person"
+      "unit": "people"
     },
     {
       "concept": "race",
@@ -143,7 +143,7 @@
           "retained": 581
         }
       ],
-      "unit": "person"
+      "unit": "people"
     },
     {
       "concept": "highest_education",
@@ -336,7 +336,7 @@
           "retained": 3896
         }
       ],
-      "unit": "person"
+      "unit": "people"
     },
     {
       "concept": "employment_status",
@@ -375,7 +375,7 @@
           "retained": 4308
         }
       ],
-      "unit": "person"
+      "unit": "people"
     },
     {
       "concept": "household_income",
@@ -424,7 +424,7 @@
           "retained": 158
         }
       ],
-      "unit": "household"
+      "unit": "households"
     }
   ],
   "filters": [],

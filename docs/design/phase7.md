@@ -360,6 +360,13 @@ The adapter joins the weight relation mechanically: `concepts.values.relation(we
 - `build_trajectory` gains `end: int = 4`, used only to pick the panel weight's wave (§2.2). The API passes `to` for the matrix view.
 - The weighted fixtures (`trajectories_*_weighted.json`, `distribution_weighted.json`, `crosstab_weighted.json`) are synthetic: scaled copies of real payloads with a constant weight per state, rounded per cell. Tests assert their `n` exactly and their weights within rounding, from fake paths built to match.
 
+**Decided when W3 started (2026-11-14).**
+- **An unweighted response is unchanged.** `weighting` (and every `n` field) is sent only when weighted, except `/attrition`, which has always sent `"weighting": null`. The Zod schemas read an absent `weighting` as null.
+- **`/`** puts `weighting` (the people's block) beside `data` in the response, as `compare` sits, and `weighted` in `data.summary`; with `vs`, `compare.b_side` holds side B's `summary.weighted` and `weighting`. The estimates are the weighted totals of the interview outcome and of the household weight, so a household counts when any person of the selection lives in it.
+- **`/trajectories` with `weights` and `vs`** is a 400 `weights_unavailable` ("Weights do not apply to a cohort comparison; choose one cohort or no weights."): `compare` takes no weight, and weighting one side only would mislead.
+- **Weighted attrition** keeps every estimate as a rounded weight sum plus its `Tally.n`; the rates use the rounded estimates, so each rate is off by no more than the half-person rounding of its two estimates. It adds `missing_n` (`[retained, attrited]`) to each comparison.
+- The domain card (`detail.card`) gains `n` and `weighting` when weighted.
+
 ### 2.5 API
 
 **Parameter:** `weights=cs|panel`; absent means unweighted. Any other value is a 400 `invalid_request` ("weights must be cs or panel"). `explorer/api/weights.py` has `weight_parameter(request) -> WeightKind | None` and maps `WeightsUnavailable` to 400 `{"error": {"status": 400, "code": "weights_unavailable", "message": "…"}}`. It applies to `/`, `/distribution`, `/trajectories`, `/attrition` and `/people/<pid>/timeline` (the `detail` card). Every other endpoint ignores `weights`, as it ignores any parameter it doesn't read.

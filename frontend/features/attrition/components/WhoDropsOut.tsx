@@ -4,8 +4,6 @@ import { formatDecimal } from "@/ui/format";
 import type { Attrition, BaselineComparison } from "../api";
 import styles from "./Attrition.module.css";
 
-const UNITS = { person: "people", household: "households" } as const;
-
 // The API sends rates as percent, 0–100.
 const percent = (rate: number) => formatPercent(rate / 100);
 const median = (value: number | null) => (value === null ? "none" : formatDecimal(value, 1));
@@ -46,7 +44,7 @@ function Comparison({
   overall: number | null;
   at: number;
 }) {
-  const unit = UNITS[comparison.unit],
+  const unit = comparison.unit,
     rates = comparison.rows.flatMap((row) => (row.rate === null ? [] : [row.rate])),
     // The bars share one scale, so the longest bar or the reference line fills
     // the track.
@@ -110,7 +108,9 @@ function Comparison({
                   <td data-numeric="">{formatNumber(row.retained)}</td>
                   <td data-numeric="">{formatNumber(row.attrited)}</td>
                   <td data-numeric="">{row.rate !== null ? percent(row.rate) : "no one"}</td>
-                  <td data-numeric="">{formatNumber(row.retained + row.attrited)}</td>
+                  <td data-numeric="">
+                    {formatNumber(row.n ? row.n[0] + row.n[1] : row.retained + row.attrited)}
+                  </td>
                 </tr>
               ))}
             </tbody>

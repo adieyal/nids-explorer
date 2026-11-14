@@ -65,7 +65,7 @@ def sample_position(
     n = total.n if weighting is not None else None
     unusable = round(group.unusable.weight)
     if plan.kind is Kind.CATEGORY:
-        if plan.derivation is not None:
+        if plan.derivation is not None or plan.relation is not None:  # no source codes: count by state
             state = usable.state if usable is not None else None
             shares, same = _shares(group.states, state, weighting)
         else:

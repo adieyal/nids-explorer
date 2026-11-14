@@ -11,26 +11,30 @@ from typing import Protocol
 from flask import Blueprint, Response, abort, jsonify, request
 
 from explorer.modules.cohorts import CohortRef
-from explorer.modules.concepts import ConceptNotFound, Tally
+from explorer.modules.concepts import ConceptNotFound, Entity, Tally
 from explorer.modules.rules import And, Issue, RulesFacade
 from explorer.modules.trajectories import (
     CLASS_ORDER,
     DEFAULT_BASELINE_CONCEPTS,
+    WAVES,
     Attrition,
     AttritionClass,
     BaselineComparison,
     Binning,
     Cohort,
+    Flow,
     InvalidTrajectory,
     StateKind,
     TrajectoriesFacade,
     Trajectory,
     TrajectoryState,
     TransitionMatrix,
+    WeightsUnavailable,
     class_filter,
 )
 
 from .scope import ref_json
+from .weights import unit_name, weight_parameter, weighting_json
 
 PAGE_SIZE = 40
 DEFAULT_CONCEPT = 'employment_status'
@@ -79,22 +83,27 @@ def trajectories_blueprint(
     reads side B for side A's cohort, None without `vs`; `rules` formats the attrition classes' filters."""
     blueprint = Blueprint('trajectories', __name__)
 
-    def built() -> tuple[Cohort, AppliedFilters, Trajectory]:
+    def built() -> tuple[Cohort, AppliedFilters, Trajectory]:  # unweighted: the people and the CSV ignore `weights`
         key, binning = concept_parameter()
         cohort, applied = resolve_cohort()
         return cohort, applied, trajectories.trajectory(key, cohort, binning)
 
     @blueprint.get('/trajectories')
     def trajectory() -> Response:
-        """With `vs`, side B follows on side A's states, bins and waves, in a `compare` block (§5.2)."""
+        """With `vs`, side B follows on side A's states, bins and waves, in a `compare` block (§5.2). With `weights`,
+        the wave counts, matrix and flows are estimates with their `n` (§2.5); the dots stay unweighted."""
         key, binning = concept_parameter()
         cohort, applied = resolve_cohort()
         versus = resolve_versus(cohort)
+        view = request.args.get('view', 'dots')
+        weight = weight_parameter(request)
         if versus is None:
-            followed, other = trajectories.trajectory(key, cohort, binning), None
+            end = matrix_end(cohort) if weight is not None and view == 'matrix' else WAVES[-1]
+            followed, other = trajectories.trajectory(key, cohort, binning, weight, end), None
+        elif weight is not None:
+            raise WeightsUnavailable('Weights do not apply to a cohort comparison; choose one cohort or no weights.')
         else:
             followed, other = trajectories.compare(key, cohort, versus.cohort, binning)
-        view = request.args.get('view', 'dots')
         if view not in VIEWS:
             abort(400, description=f'Choose a view: {", ".join(VIEWS)}.')
 
@@ -103,10 +112,10 @@ def trajectories_blueprint(
             if view == 'dots':
                 return {'dots': {'paths': [[*path, count] for path, count in built.paths.items()]}}
             if view == 'matrix':
-                first = number_parameter('from', built.baseline_wave if built.baseline_wave < 4 else 3)
-                return {'matrix': matrix_block(trajectories.matrix(built, first, number_parameter('to', first + 1)))}
+                first, last = matrix_range(built.baseline_wave)
+                return {'matrix': matrix_block(trajectories.matrix(built, first, last))}
             flows = trajectories.flows(built)
-            return {'flows': [[flow.from_wave, flow.source, flow.target, flow.count] for flow in flows]}
+            return {'flows': [flow_json(flow) for flow in flows]}
 
         payload = {**header(followed, applied), **sides(followed)}
         if versus is not None and other is not None:
@@ -162,7 +171,9 @@ def trajectories_blueprint(
         `a` concept (docs/design/phase7.md §3.3)."""
         cohort, applied = resolve_cohort()
         at = number_parameter('at', 4)
-        found = trajectories.attrition(cohort, at, request.args.getlist('a') or DEFAULT_BASELINE_CONCEPTS)
+        found = trajectories.attrition(
+            cohort, at, request.args.getlist('a') or DEFAULT_BASELINE_CONCEPTS, weight_parameter(request)
+        )
         return jsonify(
             {
                 **attrition_json(found, applied),
@@ -227,6 +238,17 @@ def number_parameter[Default: int | None](name: str, default: Default) -> int | 
     return int(text)
 
 
+def matrix_range(baseline_wave: int) -> tuple[int, int]:
+    """The matrix's `from` and `to` waves: from the baseline (wave 3 for a baseline of 4) to the next wave."""
+    first = number_parameter('from', baseline_wave if baseline_wave < 4 else 3)
+    return first, number_parameter('to', first + 1)
+
+
+def matrix_end(cohort: Cohort) -> int:
+    """The matrix's `to` wave, which picks a panel weight; a cohort without a baseline fails as the trajectory does."""
+    return matrix_range(1 if cohort.baseline_wave is None else cohort.baseline_wave)[1]
+
+
 def state_label(state: TrajectoryState) -> str:
     return state.label if state.label is not None else TRAJECTORY_STATE_LABELS[state.key]
 
@@ -247,11 +269,17 @@ def state_json(state: TrajectoryState) -> dict[str, object]:
 
 
 def header(followed: Trajectory, applied: AppliedFilters) -> dict[str, object]:
+    """Weighted, `size` is the population estimate, `n` the people behind it and `weighting` says how."""
+    found = followed.weighting
+    weighted: dict[str, object] = (
+        {} if found is None else {'n': found.covered, 'weighting': weighting_json(found, Entity.PERSON)}
+    )
     return {
         'concept': followed.concept,
         'binning': followed.binning.value if followed.binning else None,
         'baseline_wave': followed.baseline_wave,
-        'size': followed.size,
+        'size': followed.size if found is None else found.population,
+        **weighted,
         'filters': list(applied.filters),
         'warnings': list(applied.warnings),
         'states': [state_json(state) for state in followed.space.states],
@@ -260,11 +288,18 @@ def header(followed: Trajectory, applied: AppliedFilters) -> dict[str, object]:
 
 
 def waves_json(followed: Trajectory) -> list[dict[str, object]]:
+    """Each wave's counts; weighted, with the people behind each count and each missing reason."""
     return [
         {
             'wave': counts.wave,
             'counts': list(counts.counts),
+            **({} if counts.n is None else {'n': list(counts.n)}),
             'missing': {reason.value: count for reason, count in counts.missing.items()},
+            **(
+                {}
+                if counts.missing_n is None
+                else {'missing_n': {reason.value: count for reason, count in counts.missing_n.items()}}
+            ),
         }
         for counts in followed.waves
     ]
@@ -275,8 +310,15 @@ def matrix_block(found: TransitionMatrix) -> dict[str, object]:
         'from': found.from_wave,
         'to': found.to_wave,
         'counts': [list(row) for row in found.counts],
+        **({} if found.n is None else {'n': [list(row) for row in found.n]}),
         'row_percent': [list(row) for row in found.row_percent],
     }
+
+
+def flow_json(flow: Flow) -> list[int]:
+    """`[from_wave, source, target, count]`, and the people behind a weighted count."""
+    found = [flow.from_wave, flow.source, flow.target, flow.count]
+    return found if flow.n is None else [*found, flow.n]
 
 
 def estimate(tally: Tally) -> int:
@@ -290,33 +332,45 @@ def class_filter_text(rules: RulesFacade, wave: int, cls: AttritionClass) -> str
 
 
 def attrition_json(found: Attrition, applied: AppliedFilters) -> dict[str, object]:
+    """Weighted, counts are estimates and `n` fields hold the people behind them (§3.3)."""
+    weighted = found.weighting is not None
     return {
         'baseline_wave': found.baseline_wave,
         'at': found.at,
         'size': estimate(found.size),
+        **({'size_n': found.size.n} if weighted else {}),
         'filters': list(applied.filters),
-        'weighting': None,
+        'weighting': weighting_json(found.weighting, Entity.PERSON),
         'classes': [cls.value for cls in CLASS_ORDER],
-        'waves': [{'wave': wave.wave, 'counts': [estimate(count) for count in wave.counts]} for wave in found.waves],
+        'waves': [
+            {
+                'wave': wave.wave,
+                'counts': [estimate(count) for count in wave.counts],
+                **({'n': [count.n for count in wave.counts]} if weighted else {}),
+            }
+            for wave in found.waves
+        ],
         'rate': found.rate,
-        'comparisons': [comparison_json(comparison) for comparison in found.comparisons],
+        'comparisons': [comparison_json(comparison, weighted) for comparison in found.comparisons],
     }
 
 
-def comparison_json(comparison: BaselineComparison) -> dict[str, object]:
+def comparison_json(comparison: BaselineComparison, weighted: bool) -> dict[str, object]:
     return {
         'concept': comparison.concept,
-        'unit': comparison.unit.value,
+        'unit': unit_name(comparison.unit),
         'rows': [
             {
                 'key': row.key,
                 'label': row.label,
                 'retained': estimate(row.retained),
                 'attrited': estimate(row.attrited),
+                **({'n': [row.retained.n, row.attrited.n]} if weighted else {}),
                 'rate': row.rate,
             }
             for row in comparison.rows
         ],
         'missing': [estimate(tally) for tally in comparison.missing],
+        **({'missing_n': [tally.n for tally in comparison.missing]} if weighted else {}),
         'medians': None if comparison.medians is None else list(comparison.medians),
     }

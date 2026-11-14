@@ -132,7 +132,13 @@ class UnusedCompare:
     """Only attrition compares distributions (tests/test_trajectories_attrition.py)."""
 
     def compare_distribution(
-        self, key: str, wave: int, persons_a: frozenset[int] | None, persons_b: frozenset[int], current: And | None
+        self,
+        key: str,
+        wave: int,
+        persons_a: frozenset[int] | None,
+        persons_b: frozenset[int],
+        current: And | None,
+        weight: WeightKind | None = None,
     ) -> Comparison:
         raise AssertionError('a trajectory compares no distributions')
 

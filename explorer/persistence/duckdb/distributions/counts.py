@@ -46,7 +46,7 @@ class DuckDbValueCounts:
         self._weighted = lru_cache(maxsize=TALLY_CACHE)(self._count_weighted)
 
     def counts(self, plan: ValuePlan, persons: frozenset[int] | None, current: int | None) -> Counts:
-        by_state = plan.derivation is not None and plan.kind is Kind.CATEGORY  # no codes to count by
+        by_state = _by_state(plan)
         population = relation(plan, persons)
         with self._connection.cursor() as cursor:
             rows = cursor.execute(
@@ -77,7 +77,7 @@ class DuckDbValueCounts:
     def weighted_counts(
         self, plan: ValuePlan, persons: frozenset[int] | None, current: int | None, weight: WeightPlan
     ) -> WeightedCounts:
-        by_state = plan.derivation is not None and plan.kind is Kind.CATEGORY
+        by_state = _by_state(plan)
         population = relation(plan, persons)
         weights = _weights(weight, plan.entity, 'r')
         sql = f'SELECT r.*, {weights.weight} AS weight FROM ({population.sql}) r{weights.joins}'
@@ -188,6 +188,11 @@ class DuckDbValueCounts:
             readings = tuple(_reading(plan, row[2 * index], row[2 * index + 1]) for index, plan in enumerate(plans))
             tallies[readings] = _plus(tallies.get(readings), Tally(int(row[-2]), float(row[-1])))
         return WeightedTally(MappingProxyType(tallies), uncovered)  # shared by every hit of the cache
+
+
+def _by_state(plan: ValuePlan) -> bool:
+    """A derived or relation category has no source codes: its rows count by state key."""
+    return (plan.derivation is not None or plan.relation is not None) and plan.kind is Kind.CATEGORY
 
 
 @dataclass(frozen=True)
