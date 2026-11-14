@@ -253,3 +253,62 @@ Every page is faster with four workers in every run, by 20 to 35% at the median.
 - **One migration.** `python -m explorer` migrates the store in a spawned process before gunicorn forks the workers; each worker's `create_app` then finds the schema current and returns before taking any lock. The existing migration is not safe when run concurrently: in a stress test (8 processes migrating one legacy store, 15 rounds), 12 of 120 failed with `database is locked` or `disk I/O error` at COMMIT. With the store migrated first, 80 concurrent `create_app` starts and 120 concurrent `migrate_store` calls all succeeded.
 - **No forked DuckDB connections.** The master never opens DuckDB (the migration runs in a spawned process), and there is no `--preload`; each worker opens its own connections in `create_app`. Checked on the real file: the master holds no `nids.duckdb` descriptor, and each of the four workers holds one.
 - **Memory and startup.** Each worker holds about 240 MB when warm and 245 to 330 MB after a short browse, as its bounded caches fill; the master holds 57 MB, and multiprocessing's resource tracker 15 MB. Four workers use about 1 to 1.4 GB in all. The first answer comes about 8 s after start (median 7.8 s over 5 starts at load 5 to 8), against 4.2 s for a single process: the migration process starts first, then four workers warm in parallel.
+
+## Life events, cold (branch `perf-events-cold`)
+
+Isolated backends only: in-process `create_app(<temp store>, warm=True)` driven by Flask's test client, and gunicorn (4 × 2 gthread, `explorer.__main__.Server`) on 8797 over temp stores, the read-only `nids.duckdb` symlinked. `main` was measured from a `git archive` copy of `main` in `/tmp`. The machine was shared and loaded (load average 6 to 16, and 25 in one gunicorn run), so the figures are medians of interleaved runs.
+
+### Diagnosis (measured on `main` before any change)
+
+A life-events timeline reads 12 plans for one person (the 9 events, plus `interview_outcome`, `age` and `highest_education` for the flags), one statement per plan, 8 at a time.
+
+- **The cost is per person, not per process.** In process, the first life-events timeline took 214 to 557 ms (median 411) and a different person afterwards 200 to 397 ms (median 326). The same person again took 19 ms (the per-person cache). There is no large first-use cache: the cold request is simply the first person's cost. (The 3.5 to 4.4 s in the brief came from a loaded 4-worker server; under gunicorn at load 8 to 25, `main` took 0.65 to 1.23 s for a first timeline.)
+- **Each event statement recomputes its inputs for the whole wave.** A derived relation scopes only its `population` CTE to the person; each input (`_leaf`, relatives, `moved`'s household links) is read with `persons=None`. Run one by one, an event plan took 150 to 825 ms per person: `event_moved_household` 635 to 825 ms (it computes `LINKS_SQL` three times, about 6.5 M rows through its operators), the school events 450 to 805 ms, the others 150 to 620 ms. The 12 plans sum to 4 to 5 s per person; run 8 at a time, 0.3 to 1 s.
+- **Not SQL preparation.** Unlike the earlier timeline fix, `PREPARE` alone takes 4 to 11 ms per event relation, and the optimiser 3.6 ms; no single optimiser rule is worth more than 30% when disabled. A whole-wave relation spends 40 to 125 ms in execution (operator time 56 ms for `event_job_lost` wave 3, a two-input flag), so per-person scoping of the statement does not help: the cost is the inputs' whole-wave joins.
+- **Python is small.** Building the SQL took about 30 ms per timeline; the rest is DuckDB.
+- **State counts** (`/distribution/states`, nine events, `yes`): 1.3 to 1.7 s cold (median 1.44 s), 15 ms warm. They compute the 28 event relations (9 events × waves 2 to 4, and `event_death` in wave 1) one after another, then turn about 715,000 ids into Python sets.
+
+### Fix
+
+1. **Each derived or relation plan's relation is read once per process, for the whole wave** (`persistence/duckdb/concepts/materialised.py`, `MaterialisedRelations`), and later statements read it as a pandas frame registered on their cursor. The trajectory reader joins the frame instead of the compiled relation. Temporary tables and in-memory attached databases could not be used: a temporary table is visible only to the cursor that made it, and a read-only DuckDB refuses `ATTACH ':memory:'`. pyarrow would have been the natural frame format but is not a dependency. The frame is exact: strings are DuckDB ENUMs built from the values present, so `.df()` makes categoricals without a Python string per row, and they are read back as VARCHAR. A NaN value is carried in a flag column, because pandas turns NaN into NULL. `tests/test_duckdb_materialised.py` checks every wave of a household formula, a relation concept and two events against the compiled SQL, for everyone and for a set of people. Breaking the household scoping fails 8 of its subtests.
+2. **State counts read each state's people straight from the frame** (numpy codes, no SQL): 3.6 ms per plan against 21 to 29 ms through a registered frame.
+3. **The life events are warmed, once, before the fork.** Warming in each worker cost 2 to 3 s per worker when four start together (the work is CPU-bound and done four times), and overlapping it with the other warm steps did not help. Instead, the spawned process that already migrates the store (`composition.prepare_store`) also reads the 28 frames, 8 at a time, and returns them pickled; the master hands them to every worker (`create_app(seeds=…)`), which finds them all in its warm step (0.01 to 0.05 s). A single-process app (`--workers 1`, tests) warms its own frames, about 0.65 s.
+
+### Before and after
+
+In process, 5 interleaved runs each (load 7 to 8):
+
+| Request | `main` median (range) ms | Branch median (range) ms | Target |
+|---|---:|---:|---|
+| First life-events timeline in a process | 411 (214–557) | **251** (204–381) | < 300: met at the median, 2 of 5 runs over |
+| A different person afterwards | 326 (200–397) | **198** (153–266) | — |
+| The same person again | 19 | 19 | < 100: met |
+| State counts, nine events, cold | 1,437 (1,320–1,733) | **187** (142–348) | < 500: met |
+| State counts, warm | 15 | 20 | — |
+
+Gunicorn, 4 workers, a first request to a fresh server. Requests may land on different workers, so each is a cold worker:
+
+| Run | First timeline s | Second person s | State counts cold s | All workers ready s |
+|---|---|---|---|---|
+| Branch, seeded (load 9 to 15; 4 starts) | 0.31, 0.39, 0.40, 0.44 | — | — | 7.9, 9.5, 11.0 (interleaved below) |
+| Branch, no relation warm-up (same runs) | 0.99, 1.01, 1.21 | — | — | 9.3, 9.5, 9.7 |
+| Branch, warm-up in each worker (same runs) | 0.42, 0.46, 0.50, 0.58 | — | — | 11.3, 11.4, 13.3, 14.0 |
+| `main` (load 8 → 25; 4 starts) | 0.65, 0.75, 1.20, 1.23 | 0.64, 0.73, 0.88, 1.07 | 2.30, 2.72, 4.02, 6.40 | 17.0, 17.9, 18.3, 26.7 |
+| Branch, seeded (same runs) | 0.70, 0.93, 1.08, 1.27 | 0.56, 0.57, 0.80, 1.31 | 0.41, 0.45, 0.49, 0.70 | 16.8, 17.9, 18.7, 21.8 |
+
+The last two rows were taken while another process drove the load from 8 to 25; only the state counts separate clearly there. A first timeline in a fresh gunicorn worker costs a new person's 12 statements (about 200 ms in process) plus that worker's own first-request overhead, so at load 9 to 15 it was 0.31 to 0.44 s: the 300 ms target is missed under gunicorn on a loaded machine.
+
+### What is left in a new person's timeline
+
+About 200 ms in process: 12 statements, each 4 evidence joins and 8 wave readings, run 8 at a time. Materialising every plan, raw ones included, did not change it measurably: in alternating runs of 7 new people, events only gave medians of 527 and 219 ms, every plan 294 and 333 ms. Registering frames costs a fixed 1 to 1.5 ms each, about 50 ms per timeline in total, under the GIL. Going further would mean reading a person's whole timeline in fewer statements, or without SQL. That is a different design, not attempted here.
+
+### Caches added
+
+| Where | Key | Bound | Across workers |
+|---|---|---|---|
+| `MaterialisedRelations` (read here) | the `ValuePlan` | 128 frames, about 0.8 MB each (28 life-event frames: 23 MB) | correct: the plan holds the concept's whole definition (inputs, sources, codes, range), the survey is read-only, so an edited concept is a new key in every worker |
+| `MaterialisedRelations` (seeds from the preparing process) | the `ValuePlan` | the 28 life-event frames, outside the bound | as above; a seed no worker asks for (a life event redefined after start) is unused memory, never answered. `tests/test_server_workers.py::SeedTests` seeds an app from a spawned `prepare_store` and checks two timelines and a state count against an unseeded app; rotating the seeds between plans fails it |
+
+### Startup
+
+Median all-ready over interleaved 4-worker starts at load 8 to 15: no relation warm-up 9.5 s, seeded 9.5 s (7.9 to 11.0; the preparing process takes 1.7 to 2.3 s against 1.4 to 2.0 s for migrating alone), warm-up in each worker 11.4 to 14.0 s. In process, `create_app(warm=True)` grows by about 0.65 s.
