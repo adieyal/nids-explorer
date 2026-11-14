@@ -44,7 +44,7 @@ class CuratedConceptTests(unittest.TestCase):
 
     def test_each_source_treats_exactly_its_missing_labelled_codes_as_missing(self) -> None:
         concepts = self.facade.list_concepts()
-        self.assertEqual(len(concepts), 37)
+        self.assertEqual(len(concepts), 39)
         for concept in concepts:
             if concept.key == OUTCOME:
                 continue

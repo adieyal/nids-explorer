@@ -17,6 +17,7 @@ from .application.errors import (
     ConceptInvalid,
     ConceptNotFound,
     InvalidConceptRequest,
+    WeightUnavailable,
 )
 from .application.ports import ConceptRepository, ConceptValues, RawVariables, UserConceptStore, VariableCatalogue
 from .domain.automatic import RawVariable
@@ -35,11 +36,12 @@ from .domain.model import (
 )
 from .domain.plan import DERIVED_GROUP, ConceptValue, DerivedPlan, ValuePlan
 from .domain.validation import Issue, Severity
-from .domain.weights import Tally, WeightKind, WeightPlan
+from .domain.weights import WEIGHT_CONCEPTS, Tally, WeightKind, WeightPlan
 from .facade import ConceptsFacade
 
 __all__ = [
     'DERIVED_GROUP',
+    'WEIGHT_CONCEPTS',
     'Binding',
     'Concept',
     'ConceptConflict',
@@ -80,4 +82,5 @@ __all__ = [
     'VariableCatalogue',
     'WeightKind',
     'WeightPlan',
+    'WeightUnavailable',
 ]

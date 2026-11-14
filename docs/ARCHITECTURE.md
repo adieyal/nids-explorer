@@ -63,9 +63,9 @@ A module is created with its first real operation, never as empty scaffolding. N
 | Module | Owns | Writes | Created |
 |---|---|---|---|
 | `language` | The syntax tree of rules and derived concept definitions (predicates, wave references, values, definitions); the rule parser, both text styles (compact `f=` and readable) and the JSON documents; grounding, static checks against concept terms, definition inference and the reference evaluator (ADR 0012); the relational nodes: `Relative` and relative readings, `moved`, resident overlap and `@previous` (ADR 0016). Pure: imports only the standard library | — | Phase 5 |
-| `concepts` | Concept definitions, harmonisation, validation, value plans, automatic concepts; derived and user concepts (ADR 0014); relation concepts and `skip_null` sources (ADR 0018) | Curated file (read at startup); user concepts in sqlite | Phase 1 |
+| `concepts` | Concept definitions, harmonisation, validation, value plans, automatic concepts; derived and user concepts (ADR 0014); relation concepts and `skip_null` sources (ADR 0018); survey weight plans (ADR 0020) | Curated file (read at startup); user concepts in sqlite | Phase 1 |
 | `domains` | Domain definitions as lists of concept keys: built-in and user domains | User domains in sqlite from phase 2 | Phase 1 |
-| `distributions` | Distribution and sample position of a concept over a population; overview charts and crosstabs from phase 2 | — | Phase 1 |
+| `distributions` | Distribution and sample position of a concept over a population; overview charts and crosstabs from phase 2; weighted variants of both (ADR 0020) | — | Phase 1 |
 | `survey` | Variable dictionary, codebooks, coverage, source-field inspection, ID lookup | — | When `/variables`, lookup or source inspection is next touched |
 | `people` | Person history, listing and exports over a selection | — | Phase 2 |
 | `rules` | Selecting people for a predicate (`matching_people`, later `check` and `explain`); validation against concepts; caches. Re-exports the node types it exported before `language` existed | — | Phase 2 (domain created) |

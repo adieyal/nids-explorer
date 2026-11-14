@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from ..domain.weights import WeightKind
 from .dtos import Diagnostic
 
 
@@ -46,3 +47,12 @@ class InvalidConceptRequest(ValueError):
         super().__init__(message)
         self.message = message
         self.issues = issues
+
+
+class WeightUnavailable(LookupError):
+    """The kind of weight has no source in the wave (the panel weight in wave 1)."""
+
+    def __init__(self, kind: WeightKind, wave: int) -> None:
+        super().__init__(f'There is no {kind.value} weight in wave {wave}.')
+        self.kind = kind
+        self.wave = wave

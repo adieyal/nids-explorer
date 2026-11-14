@@ -176,6 +176,43 @@ column = "hhsizer"
 group = "household_derived"
 missing = [-9, -8, -5, -3, -2]
 
+# The survey weights (docs/adr/0020-survey-weights.md). Only a weight above 0 counts; the readers leave out the rest.
+[[concept]]
+key = "household_weight"
+title = "Household weight"
+entity = "household"
+kind = "number"
+unit = "weight"
+note = "Post-stratified household weight. People carry it when they are resident in the household."
+
+[[concept.binding]]
+waves = [1, 2, 3, 4]
+min = 0
+
+[[concept.binding.source]]
+module = "household_derived"
+column = "wgt"
+group = "household_derived"
+missing = [-9, -8, -5, -3]
+
+[[concept]]
+key = "panel_weight"
+title = "Panel weight"
+entity = "person"
+kind = "number"
+unit = "weight"
+note = "Panel weight wN: the wave-1 population followed to wave N, adjusted for attrition."
+
+[[concept.binding]]
+waves = [2, 3, 4]
+min = 0
+
+[[concept.binding.source]]
+module = "individual_derived"
+column = "pweight"
+group = "individual_derived"
+missing = [-9, -8, -5, -3]
+
 [[concept]]
 key = "marital_status"
 title = "Marital status"
