@@ -7,13 +7,15 @@
 // kind, or under `not`, is parenthesised; so is a quantifier that is an
 // operand of `and`, `or` or `not`; arithmetic is parenthesised only where
 // precedence requires it.
-import { STATE, formatBounds, formatFilter, formatNumber, waveSuffix } from "./compact";
+import { STATE, formatBounds, formatFilter, formatNumber, relativeKey, waveSuffix } from "./compact";
 import type {
   And,
   Definition,
   Every,
   Exists,
   Filter,
+  HouseholdAt,
+  HouseholdWave,
   Not,
   Operator,
   Or,
@@ -121,12 +123,11 @@ class Writer {
       case "in":
       case "range":
       case "missing":
-        if (predicate.of !== undefined) throw new Error("relative conditions are phase 6 (P6-5)");
         return this.compact ? formatFilter(predicate) : this.condition(predicate);
       case "compare":
         return this.compare(predicate.left, predicate.relation, predicate.right);
       case "moved":
-        throw new Error("moved is phase 6 (P6-5)");
+        return `moved(${householdTerm(predicate.first)}${this.comma}${householdTerm(predicate.second)})`;
       case "exists":
       case "every":
         return `${this.binder(predicate)}:${this.space}${this.predicate(predicate.body)}`;
@@ -146,24 +147,25 @@ class Writer {
   negation(predicate: Not): string {
     if (this.compact) return `!${this.operand(predicate.child, predicate)}`;
     const child = predicate.child;
-    if ("of" in child && child.of !== undefined) throw new Error("relative conditions are phase 6 (P6-5)");
     switch (child.kind) {
-      case "in":
+      case "in": {
+        const reading = `${relativeKey(child.concept, child.of)}${waveSuffix(child.at)}`;
         return child.states.length === 1
-          ? `${child.concept}${waveSuffix(child.at)} != ${child.states[0]}`
-          : `${child.concept}${waveSuffix(child.at)} not in {${child.states.join(", ")}}`;
+          ? `${reading} != ${child.states[0]}`
+          : `${reading} not in {${child.states.join(", ")}}`;
+      }
       case "range":
         if (child.minimum === null && child.maximum !== null && child.upperInclusive)
-          return `${child.concept}${waveSuffix(child.at)} > ${formatNumber(child.maximum)}`;
+          return `${relativeKey(child.concept, child.of)}${waveSuffix(child.at)} > ${formatNumber(child.maximum)}`;
         break;
       case "missing":
-        return `${child.concept}${waveSuffix(child.at)} is not missing${reasons(child.reasons)}`;
+        return `${relativeKey(child.concept, child.of)}${waveSuffix(child.at)} is not missing${reasons(child.reasons)}`;
     }
     return `not ${this.operand(child, predicate)}`;
   }
 
   condition(condition: Filter): string {
-    const reading = `${condition.concept}${waveSuffix(condition.at)}`;
+    const reading = `${relativeKey(condition.concept, condition.of)}${waveSuffix(condition.at)}`;
     switch (condition.kind) {
       case "in":
         return condition.states.length === 1
@@ -198,8 +200,7 @@ class Writer {
   value(value: Value): string {
     switch (value.kind) {
       case "reading":
-        if (value.of !== undefined) throw new Error("relative readings are phase 6 (P6-5)");
-        return `${value.concept}${waveSuffix(value.at)}`;
+        return `${relativeKey(value.concept, value.of)}${waveSuffix(value.at)}`;
       case "number":
         return formatNumber(value.value);
       case "arithmetic": {
@@ -220,7 +221,7 @@ class Writer {
           return `${value.aggregate}(members where ${this.predicate(value.where)})`;
         return `${value.aggregate}(members)`;
       case "overlap":
-        throw new Error("resident_overlap is phase 6 (P6-5)");
+        return `resident_overlap(${household(value.first)}${this.comma}${household(value.second)})`;
     }
   }
 
@@ -277,6 +278,16 @@ function chains(variables: string[], constraints: WaveOrder[]): [string, WaveTer
 
 function sameTerm(a: WaveTerm, b: WaveTerm): boolean {
   return typeof a === "object" && typeof b === "object" ? a.var === b.var : a === b;
+}
+
+function householdTerm(at: HouseholdWave): string {
+  return typeof at === "object" ? at.var : String(at);
+}
+
+// `household@wave`, or `household` for the view wave (docs/design/phase6.md
+// §2.2).
+function household({ at }: HouseholdAt): string {
+  return at === "view" ? "household" : `household@${householdTerm(at)}`;
 }
 
 function term(item: WaveTerm): string {

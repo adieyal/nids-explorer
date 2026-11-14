@@ -21,6 +21,7 @@ from .tree import (
     Every,
     Exists,
     Function,
+    HouseholdWave,
     InRange,
     InStates,
     IsMissing,
@@ -32,10 +33,12 @@ from .tree import (
     Or,
     Overlap,
     Predicate,
+    PreviousWave,
     Reading,
-    Relative,
     Value,
     ViewWave,
+    household_terms,
+    value_household_terms,
 )
 
 MAX_GROUPS = 24
@@ -74,15 +77,18 @@ def infer(
             if quantity is None or errors:
                 return None, ValidationReport((*report.errors, *errors), report.warnings)
             readings = list(_readings(expression, outside_members=True))
-            entity = _entity(readings, concepts)
-            return Inferred(quantity.kind, quantity.unit, entity, (), _waves(expression, concepts)), report
+            households = list(value_household_terms(expression))
+            entity = _entity(readings, households, concepts)
+            waves = _bound_waves(_readings(expression, outside_members=False), households, concepts)
+            return Inferred(quantity.kind, quantity.unit, entity, (), waves), report
         case Flag(predicate):
             report = check(predicate, concepts, missing_reasons, definition=True)
             if report.errors:
                 return None, report
             readings = list(_predicate_readings(predicate, outside_members=True))
-            entity = _entity(readings, concepts)
-            waves = _predicate_waves(predicate, concepts)
+            households = list(household_terms(predicate))
+            entity = _entity(readings, households, concepts)
+            waves = _bound_waves(_predicate_readings(predicate, outside_members=False), households, concepts)
             return Inferred(Kind.CATEGORY, '', entity, FLAG_STATES, waves), report
         case Recode(concept, groups, drop):
             return _recode(concept, groups, drop, concepts)
@@ -173,8 +179,6 @@ def _named(value: Value, quantity: _Quantity) -> str:
 def _quantity(value: Value, concepts: Mapping[str, ConceptTerms], errors: list[Issue]) -> _Quantity | None:
     """The kind and unit of a formula (docs/design/phase5.md §5.2's table); `None` after recording an error."""
     match value:
-        case Reading(of=Relative()):
-            raise NotImplementedError('relative readings are phase 6 (P6-5)')
         case Reading(concept):
             terms = concepts[concept]
             if terms.kind is Kind.CATEGORY:
@@ -216,7 +220,7 @@ def _quantity(value: Value, concepts: Mapping[str, ConceptTerms], errors: list[I
             inner = _quantity(of, concepts, errors)
             return None if inner is None else _Quantity(inner.kind, inner.unit, False)
         case Overlap():
-            raise NotImplementedError('resident_overlap is phase 6 (P6-5)')
+            return _Quantity(Kind.NUMBER, '', False)  # a share with no unit (docs/design/phase6.md §2.3)
         case _:
             assert_never(value)
 
@@ -244,38 +248,38 @@ def _quotient(first: str, second: str) -> str:
     return f'{first or "1"} / {second}'
 
 
-def _entity(readings: list[Reading], concepts: Mapping[str, ConceptTerms]) -> Entity:
-    """Person if any reading outside a member aggregate is a person concept; otherwise household."""
-    if any(concepts[reading.concept].entity is Entity.PERSON for reading in readings):
+def _entity(readings: list[Reading], households: list[HouseholdWave], concepts: Mapping[str, ConceptTerms]) -> Entity:
+    """Person if any reading outside a member aggregate is a person concept or a relative's, or the definition reads
+    the person's household (`moved`, `resident_overlap`); otherwise household."""
+    if households or any(
+        reading.of is not None or concepts[reading.concept].entity is Entity.PERSON for reading in readings
+    ):
         return Entity.PERSON
     return Entity.HOUSEHOLD
 
 
-def _waves(value: Value, concepts: Mapping[str, ConceptTerms]) -> frozenset[int]:
-    return _bound_waves(_readings(value, outside_members=False), concepts)
-
-
-def _predicate_waves(predicate: Predicate, concepts: Mapping[str, ConceptTerms]) -> frozenset[int]:
-    return _bound_waves(_predicate_readings(predicate, outside_members=False), concepts)
-
-
-def _bound_waves(readings: Iterator[Reading], concepts: Mapping[str, ConceptTerms]) -> frozenset[int]:
-    """The waves in which every view-wave reading's concept is bound; fixed, observed and variable readings don't
-    restrict them."""
+def _bound_waves(
+    readings: Iterator[Reading], households: list[HouseholdWave], concepts: Mapping[str, ConceptTerms]
+) -> frozenset[int]:
+    """The waves in which every view-wave reading's concept is bound, and the waves after those in which every
+    `@previous` reading's concept is bound; `moved` or `resident_overlap` at `previous` rules out wave 1 (docs/design/
+    phase6.md §2.6). Fixed, observed and variable readings don't restrict them."""
     waves = frozenset(WAVES)
     for reading in readings:
         if isinstance(reading.at, ViewWave):
             waves &= concepts[reading.concept].waves
+        elif isinstance(reading.at, PreviousWave):
+            waves &= {wave + 1 for wave in concepts[reading.concept].waves}
+    if any(isinstance(at, PreviousWave) for at in households):
+        waves -= {WAVES[0]}
     return waves
 
 
 def _readings(value: Value, *, outside_members: bool) -> Iterator[Reading]:
     match value:
-        case Reading(of=Relative()):
-            raise NotImplementedError('relative readings are phase 6 (P6-5)')
         case Reading():
             yield value
-        case Number():
+        case Number() | Overlap():
             return
         case Arithmetic(_, left, right):
             yield from _readings(left, outside_members=outside_members)
@@ -290,8 +294,6 @@ def _readings(value: Value, *, outside_members: bool) -> Iterator[Reading]:
                 yield from _predicate_readings(where, outside_members=False)
             if of is not None:
                 yield from _readings(of, outside_members=False)
-        case Overlap():
-            raise NotImplementedError('resident_overlap is phase 6 (P6-5)')
         case _:
             assert_never(value)
 
@@ -303,14 +305,12 @@ def _predicate_readings(predicate: Predicate, *, outside_members: bool) -> Itera
                 yield from _predicate_readings(child, outside_members=outside_members)
         case Not(child) | Exists(_, _, child) | Every(_, _, child):
             yield from _predicate_readings(child, outside_members=outside_members)
-        case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
-            raise NotImplementedError('relative conditions are phase 6 (P6-5)')
         case InStates(concept, _, at) | InRange(concept, _, _, _, at) | IsMissing(concept, _, at):
-            yield Reading(concept, at)
+            yield Reading(concept, at, of=predicate.of)
         case Compare(left, _, right):
             yield from _readings(left, outside_members=outside_members)
             yield from _readings(right, outside_members=outside_members)
         case Moved():
-            raise NotImplementedError('moved is phase 6 (P6-5)')
+            return
         case _:
             assert_never(predicate)

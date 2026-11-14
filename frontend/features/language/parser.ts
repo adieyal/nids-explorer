@@ -10,7 +10,7 @@
 // conditions, desugars `in every wave`, `in any wave` and `in N consecutive
 // waves`, and normalises: a one-term group is that term, and an AND directly
 // in an AND (or an OR in an OR) is spliced.
-import { CONCEPT, KEY, RESERVED, STATE, WAVE, parseAtom } from "./compact";
+import { CONCEPT, KEY, RELATIVES, RESERVED, STATE, WAVE, parseAtom, relativePrefix } from "./compact";
 import { FilterSyntaxError, RuleSyntaxError, quoted } from "./spans";
 import type {
   Aggregate,
@@ -20,6 +20,8 @@ import type {
   ExpectedOption,
   FunctionName,
   Group,
+  HouseholdAt,
+  HouseholdWave,
   InRange,
   Operator,
   Or,
@@ -27,6 +29,7 @@ import type {
   Predicate,
   Reading,
   Relation,
+  Relative,
   Span,
   Value,
   WaveOrder,
@@ -53,8 +56,10 @@ const RELATIONS = new Set<string>(["=", "!=", "<", "<=", ">", ">="]);
 export const FUNCTIONS: readonly FunctionName[] = ["min", "max", "abs", "round"];
 const AGGREGATES = new Set<string>(["count", "sum", "mean", "min", "max"]);
 const PREDICATE_KINDS = new Set<string>([
-  "and", "or", "not", "in", "range", "missing", "compare", "exists", "every",
+  "and", "or", "not", "in", "range", "missing", "compare", "moved", "exists", "every",
 ]);
+// Offered, like FUNCTIONS, only for a typed prefix of their name.
+const HOUSEHOLD_FUNCTIONS = ["moved", "resident_overlap"];
 const DIGIT = /^[0-9]$/;
 const WORD_START = /^[A-Za-z_]$/;
 const WORD = /^[A-Za-z0-9_]$/;
@@ -169,6 +174,11 @@ type Node = {
 
 function node(item: Predicate | Value, span: Span, spans: Spans, bare: string | null = null): Node {
   return { item, span, spans, bare };
+}
+
+// `of` is written only for a relative, so documents without it keep their shape.
+function relative(of: Relative | null | undefined): { of?: Relative } {
+  return of === null || of === undefined ? {} : { of };
 }
 
 // What completion collects while the parser reads text cut at the cursor;
@@ -357,8 +367,23 @@ export class Parser {
     return [
       { kind: "wave" },
       ...(names.length ? [{ kind: "variable" as const, names }] : []),
-      { kind: "keyword", words: ["first", "last"] },
+      { kind: "keyword", words: ["first", "last", ...this.previous()] },
     ];
+  }
+
+  // The waves of `moved` and `household@`: no observed waves.
+  householdWaveOptions(): ExpectedOption[] {
+    const names = this.bound();
+    return [
+      { kind: "wave" },
+      ...(names.length ? [{ kind: "variable" as const, names }] : []),
+      { kind: "keyword", words: ["view", ...this.previous()] },
+    ];
+  }
+
+  // `previous` is offered in definitions only (docs/design/phase6.md §2.6).
+  previous(): string[] {
+    return this.mode === "definition" ? ["previous"] : [];
   }
 
   // Kinds
@@ -584,8 +609,8 @@ export class Parser {
       if (right.item.kind === "reading" && left.item.kind !== "reading")
         throw this.error(right.span.start, right.span.end, `${quoted(state)} is a state; only a reading can equal it`);
       if (left.item.kind === "reading" && STATE.test(state)) {
-        const { concept, at } = left.item;
-        const condition: Predicate = { kind: "in", concept, states: [state], at };
+        const { concept, at, of } = left.item;
+        const condition: Predicate = { kind: "in", concept, states: [state], at, ...relative(of) };
         if (relation === "=") return node(condition, span, root());
         return node({ kind: "not", child: condition }, span, negated());
       }
@@ -593,7 +618,7 @@ export class Parser {
     const leftValue = this.value(left);
     const rightValue = this.value(right);
     if (leftValue.kind === "reading" && rightValue.kind === "number" && right.bare !== null) {
-      const { concept, at } = leftValue;
+      const { concept, at, of } = leftValue;
       const number = rightValue.value;
       const inRange = (minimum: number | null, maximum: number | null, upperInclusive: boolean): InRange => ({
         kind: "range",
@@ -602,6 +627,7 @@ export class Parser {
         maximum,
         upperInclusive,
         at,
+        ...relative(of),
       });
       switch (relation) {
         case ">=":
@@ -621,18 +647,18 @@ export class Parser {
   }
 
   membership(left: Node, operator: Token, negated: boolean): Node {
-    const { concept, at } = this.reading(left, operator);
+    const { concept, at, of } = this.reading(left, operator);
     const token = this.peek(true);
     let condition: Predicate;
     let end: number;
     if (token.kind === "symbol" && token.text === "{") {
       let states: string[];
       [states, end] = this.states(concept);
-      condition = { kind: "in", concept, states, at };
+      condition = { kind: "in", concept, states, at, ...relative(of) };
     } else {
       let minimum, maximum, upperInclusive;
       [minimum, maximum, upperInclusive, end] = this.range(operator, "a set {…} or a range a..b");
-      condition = { kind: "range", concept, minimum, maximum, upperInclusive, at };
+      condition = { kind: "range", concept, minimum, maximum, upperInclusive, at, ...relative(of) };
     }
     const span = { start: left.span.start, end };
     if (negated) return node({ kind: "not", child: condition }, span, new Map([["", span], ["0", span]]));
@@ -715,7 +741,7 @@ export class Parser {
   }
 
   missing(left: Node, operator: Token): Node {
-    const { concept, at } = this.reading(left, operator);
+    const { concept, at, of } = this.reading(left, operator);
     let negated = false;
     let token = this.peek();
     this.offerOnly(token, { kind: "keyword", words: ["not", "missing"] });
@@ -735,7 +761,7 @@ export class Parser {
     const opening = this.peek();
     if (opening.kind === "symbol" && opening.text === "(") [reasons, end] = this.reasons();
     const span = { start: left.span.start, end };
-    const condition: Predicate = { kind: "missing", concept, reasons, at };
+    const condition: Predicate = { kind: "missing", concept, reasons, at, ...relative(of) };
     if (negated) return node({ kind: "not", child: condition }, span, new Map([["", span], ["0", span]]));
     return node(condition, span, new Map([["", span]]));
   }
@@ -812,8 +838,14 @@ export class Parser {
     const token = this.peek(true);
     if (this.offers !== null && token.kind === "end") {
       const prefix = this.offers.prefix;
-      const names = prefix ? FUNCTIONS.filter((name) => name.startsWith(prefix)) : [];
-      this.offerOnly(token, { kind: "concept" }, ...(names.length ? [{ kind: "function" as const, names }] : []));
+      const names = prefix ? [...FUNCTIONS, ...HOUSEHOLD_FUNCTIONS].filter((name) => name.startsWith(prefix)) : [];
+      const relatives = prefix && RELATIVES.some((name) => name.startsWith(prefix));
+      this.offerOnly(
+        token,
+        { kind: "concept" },
+        ...(relatives ? [{ kind: "relative" as const }] : []),
+        ...(names.length ? [{ kind: "function" as const, names }] : []),
+      );
     }
     if (token.kind === "number") {
       this.take(true);
@@ -832,6 +864,13 @@ export class Parser {
       this.text[token.end] === "("
     )
       return this.call();
+    if (
+      token.kind === "ident" &&
+      HOUSEHOLD_FUNCTIONS.includes(token.text) &&
+      token.end < this.text.length &&
+      this.text[token.end] === "("
+    )
+      return token.text === "moved" ? this.moved() : this.overlap();
     if (token.kind === "symbol" && token.text === "(") return this.group();
     if (token.kind === "symbol" && token.text === "-") {
       const following = this.tokenAt(token.end, false);
@@ -882,8 +921,16 @@ export class Parser {
 
   readingNode(): Node {
     const token = this.take();
-    if (!CONCEPT.test(token.text))
-      throw this.error(token.start, token.end, `${quoted(token.text)} is not a concept key`);
+    let of: Relative | null, prefix: number;
+    try {
+      [of, prefix] = relativePrefix(this.text, token.start, token.text);
+    } catch (error) {
+      if (!(error instanceof RuleSyntaxError)) throw error;
+      throw this.error(error.start, error.end, error.reason);
+    }
+    const concept = token.text.slice(prefix);
+    if (!CONCEPT.test(concept))
+      throw this.error(token.start + prefix, token.end, `${quoted(concept)} is not a concept key`);
     let at: WaveRef = "view";
     let end = token.end;
     let bare: string | null = token.text;
@@ -894,7 +941,7 @@ export class Parser {
       bare = null;
     }
     const span = { start: token.start, end };
-    return node({ kind: "reading", concept: token.text, at }, span, new Map([["", span]]), bare);
+    return node({ kind: "reading", concept, at, ...relative(of) }, span, new Map([["", span]]), bare);
   }
 
   waveRef(sign: Token): [WaveRef, number] {
@@ -908,7 +955,8 @@ export class Parser {
       throw this.error(sign.start, sign.end, "a wave is missing after '@'");
     }
     if (WAVE.test(written)) return [Number(written), end];
-    if (written === "view" || written === "first" || written === "last") return [written, end];
+    if (written === "view" || written === "first" || written === "last" || written === "previous")
+      return [written, end];
     if (RESERVED.has(written))
       throw this.error(start, end, `${quoted(written)} is a reserved word, not a wave variable`);
     if (KEY.test(written)) return [{ var: written }, end];
@@ -1030,6 +1078,95 @@ export class Parser {
     const spans: Spans = new Map([["", span]]);
     if (child !== null) under(0, child.spans, spans);
     return node({ kind: "members", aggregate, where, of }, span, spans);
+  }
+
+  // Households (docs/design/phase6.md §2.2)
+
+  moved(): Node {
+    const name = this.take();
+    this.deeper(name);
+    const opening = this.take();
+    const waves: HouseholdWave[] = [];
+    const closing = this.peek();
+    if (!(closing.kind === "symbol" && closing.text === ")")) {
+      waves.push(this.householdWave(opening));
+      for (;;) {
+        const separator = this.peek();
+        if (!(separator.kind === "symbol" && separator.text === ",")) break;
+        waves.push(this.householdWave(this.take()));
+      }
+    }
+    const end = this.closeCall(name);
+    this.depth -= 1;
+    const span = { start: name.start, end };
+    if (waves.length !== 2) throw this.error(span.start, span.end, "moved needs two waves: moved(a, b)");
+    return node({ kind: "moved", first: waves[0], second: waves[1] }, span, new Map([["", span]]));
+  }
+
+  // `INT | VAR | view | previous`, an argument of `moved`.
+  householdWave(after: Token): HouseholdWave {
+    const token = this.peek();
+    this.offerOnly(token, ...this.householdWaveOptions());
+    if (token.kind === "number" && WAVE.test(token.text)) {
+      this.take();
+      return Number(token.text);
+    }
+    if (token.kind === "ident" && (token.text === "view" || token.text === "previous")) {
+      this.take();
+      return token.text;
+    }
+    if (token.kind === "ident" && RESERVED.has(token.text))
+      throw this.error(token.start, token.end, `${quoted(token.text)} is a reserved word, not a wave variable`);
+    if (token.kind === "ident" && KEY.test(token.text)) {
+      this.take();
+      return { var: token.text };
+    }
+    if (token.kind === "end") throw this.error(after.start, after.end, `a wave is missing after ${quoted(after.text)}`);
+    throw this.error(token.start, token.end, `expected a wave, found ${quoted(token.text)}`);
+  }
+
+  overlap(): Node {
+    const name = this.take();
+    this.deeper(name);
+    this.take(); // (
+    const households = [this.household(name)];
+    for (;;) {
+      const separator = this.peek();
+      if (!(separator.kind === "symbol" && separator.text === ",")) break;
+      this.take();
+      households.push(this.household(name));
+    }
+    const end = this.closeCall(name);
+    this.depth -= 1;
+    const span = { start: name.start, end };
+    if (households.length !== 2)
+      throw this.error(
+        span.start,
+        span.end,
+        "resident_overlap needs two households: resident_overlap(household@a, household@b)",
+      );
+    return node({ kind: "overlap", first: households[0], second: households[1] }, span, new Map([["", span]]));
+  }
+
+  // `household [@ wave]`, an argument of `resident_overlap`; `household` alone
+  // is the view wave.
+  household(name: Token): HouseholdAt {
+    const token = this.peek();
+    this.offerOnly(token, { kind: "keyword", words: ["household"] });
+    if (token.kind !== "ident" || token.text !== "household") {
+      if (token.kind === "end")
+        throw this.error(name.start, this.text.length, `${quoted(this.text.slice(name.start))} has no closing ')'`);
+      throw this.error(token.start, token.end, `expected household or household@wave, found ${quoted(token.text)}`);
+    }
+    this.take();
+    const sign = this.peek();
+    if (!(sign.kind === "symbol" && sign.text === "@")) return { at: "view" };
+    this.take();
+    if (sign.end === this.text.length) this.offerOnly(this.tokenAt(sign.end, false), ...this.householdWaveOptions());
+    const [at] = this.waveRef(sign);
+    if (at === "first" || at === "last")
+      throw this.error(sign.end, this.position, `${quoted(at)} is not a household wave`);
+    return { at };
   }
 
   // Quantifiers
@@ -1296,7 +1433,7 @@ function names(predicate: Predicate): string[] {
     case "compare":
       return [...valueNames(predicate.left), ...valueNames(predicate.right)];
     case "moved":
-      throw new Error("moved is phase 6 (P6-5)");
+      return [predicate.first, predicate.second].flatMap((at) => (typeof at === "object" ? [at.var] : []));
   }
 }
 
@@ -1316,7 +1453,7 @@ function valueNames(value: Value): string[] {
         ...(value.of === null ? [] : valueNames(value.of)),
       ];
     case "overlap":
-      throw new Error("resident_overlap is phase 6 (P6-5)");
+      return [value.first.at, value.second.at].flatMap((at) => (typeof at === "object" ? [at.var] : []));
   }
 }
 
@@ -1356,7 +1493,7 @@ function replaceView(predicate: Predicate, name: string): Predicate {
           of: item.of === null ? null : value(item.of),
         };
       case "overlap":
-        throw new Error("resident_overlap is phase 6 (P6-5)");
+        return { ...item, first: { at: at(item.first.at) }, second: { at: at(item.second.at) } };
     }
   };
   const walk = (item: Predicate): Predicate => {
@@ -1384,7 +1521,7 @@ function replaceView(predicate: Predicate, name: string): Predicate {
       case "compare":
         return { ...item, left: value(item.left), right: value(item.right) };
       case "moved":
-        throw new Error("moved is phase 6 (P6-5)");
+        return { ...item, first: at(item.first), second: at(item.second) };
     }
   };
   return walk(predicate);

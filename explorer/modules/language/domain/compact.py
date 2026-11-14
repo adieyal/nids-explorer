@@ -24,6 +24,7 @@ from .tree import (
     Observed,
     ObservedWave,
     PreviousWave,
+    Relative,
     ViewWave,
     WaveRef,
     WaveVar,
@@ -36,40 +37,62 @@ NUMBER = re.compile(r'-?\d+(\.\d+)?', re.ASCII)
 WAVE = re.compile(r'\d+', re.ASCII)
 RESERVED = frozenset(
     'and or not in is missing exists every wave waves any consecutive first last view members where count sum mean '
-    'min max abs round recode bins drop define true false'.split()
+    'min max abs round recode bins drop define true false mother father partner moved resident_overlap household '
+    'previous'.split()
 )
-"""Never concept keys, wave variables or state keys of curated or user concepts (docs/design/phase5.md §1.2)."""
+"""Never concept keys, wave variables or state keys of curated or user concepts (docs/design/phase5.md §1.2,
+docs/design/phase6.md §2.2)."""
+RELATIVES = {relative.value: relative for relative in Relative}
+
+
+def relative_prefix(text: str, start: int, written: str) -> tuple[Relative | None, int]:
+    """A `mother.`, `father.` or `partner.` prefix of the key `written` (at `start` in `text`): the relative and the
+    length of the prefix, or `(None, 0)`. A relative's relative is a `RuleSyntaxError` (docs/design/phase6.md §2.2)."""
+    word, dot, rest = written.partition('.')
+    if not dot or word not in RELATIVES:
+        return None, 0
+    second, second_dot, _ = rest.partition('.')
+    if second_dot and second in RELATIVES:
+        offset = start + len(word) + 1
+        message = f"a relative's relative can't be read; write {word}.{rest[len(second) + 1 :]}"
+        raise RuleSyntaxError(text, offset, offset + len(second), message)
+    return RELATIVES[word], len(word) + 1
 
 
 def parse_atom(text: str) -> InStates | InRange | IsMissing:
     """Parse one condition atom; a `RuleSyntaxError` gives offsets within `text`."""
-    concept, colon, rest = text.partition(':')
+    written, colon, rest = text.partition(':')
     if not colon:
         raise RuleSyntaxError(text, 0, len(text), "expected '<concept>:<condition>'")
+    of, prefix = relative_prefix(text, 0, written)
+    concept = written[prefix:]
     if not CONCEPT.fullmatch(concept):
-        raise RuleSyntaxError(text, 0, len(concept), f'{concept!r} is not a concept key')
+        raise RuleSyntaxError(text, prefix, len(written), f'{concept!r} is not a concept key')
     expr, at_sign, wave_text = rest.partition('@')
-    expr_start = len(concept) + 1
+    expr_start = len(written) + 1
     at: WaveRef = ViewWave()
     if at_sign:
         at = _wave(text, wave_text, expr_start + len(expr) + 1)
     if not expr:
         raise RuleSyntaxError(text, 0, len(text), 'the condition is empty')
     if expr == 'missing':
-        return IsMissing(concept, (), at)
+        return IsMissing(concept, (), at, of=of)
     if expr.startswith('missing('):
         if not expr.endswith(')'):
             raise RuleSyntaxError(text, expr_start, expr_start + len(expr), f"{expr!r} is missing its closing ')'")
         listed_start = expr_start + len('missing(')
-        return IsMissing(concept, _keys(text, expr[len('missing(') : -1], listed_start, 'missing reason', KEY), at)
+        reasons = _keys(text, expr[len('missing(') : -1], listed_start, 'missing reason', KEY)
+        return IsMissing(concept, reasons, at, of=of)
     if '..' in expr:
-        return _range(text, concept, expr, expr_start, at)
-    return InStates(concept, _keys(text, expr, expr_start, 'state', STATE), at)
+        return _range(text, concept, expr, expr_start, at, of)
+    return InStates(concept, _keys(text, expr, expr_start, 'state', STATE), at, of=of)
 
 
 def _wave(text: str, written: str, start: int) -> WaveRef:
     if WAVE.fullmatch(written):
         return FixedWave(int(written))
+    if written == 'previous':
+        return PreviousWave()
     for which in Observed:
         if written == which.value:
             return ObservedWave(which)
@@ -79,8 +102,6 @@ def _wave(text: str, written: str, start: int) -> WaveRef:
 
 
 def format_atom(predicate: InStates | InRange | IsMissing) -> str:
-    if predicate.of is not None:
-        raise NotImplementedError('relative conditions are phase 6 (P6-5)')
     match predicate:
         case InStates(concept, states, at):
             expr = ','.join(states)
@@ -90,7 +111,12 @@ def format_atom(predicate: InStates | InRange | IsMissing) -> str:
             expr = f'missing({",".join(reasons)})' if reasons else 'missing'
         case _:
             assert_never(predicate)
-    return f'{concept}:{expr}{wave_suffix(at)}'
+    return f'{relative_key(concept, predicate.of)}:{expr}{wave_suffix(at)}'
+
+
+def relative_key(concept: str, of: Relative | None) -> str:
+    """The concept key as written, with the relative's prefix: `mother.age`."""
+    return concept if of is None else f'{of.value}.{concept}'
 
 
 def format_bounds(minimum: float | None, maximum: float | None, upper_inclusive: bool) -> str:
@@ -111,7 +137,7 @@ def _keys(text: str, listed: str, start: int, what: str, pattern: re.Pattern[str
     return keys
 
 
-def _range(text: str, concept: str, expr: str, start: int, at: WaveRef) -> InRange:
+def _range(text: str, concept: str, expr: str, start: int, at: WaveRef, of: Relative | None) -> InRange:
     low, _, high = expr.partition('..')
     high_start = start + len(low) + 2
     upper_inclusive = not high.startswith('<')
@@ -122,7 +148,7 @@ def _range(text: str, concept: str, expr: str, start: int, at: WaveRef) -> InRan
             raise RuleSyntaxError(text, start, start + len(expr), f"{expr!r} needs an upper bound after '<'")
     if not low and not high:
         raise RuleSyntaxError(text, start, start + len(expr), f'{expr!r} needs at least one bound')
-    return InRange(concept, _bound(text, low, start), _bound(text, high, high_start), upper_inclusive, at)
+    return InRange(concept, _bound(text, low, start), _bound(text, high, high_start), upper_inclusive, at, of=of)
 
 
 def _bound(text: str, written: str, start: int) -> float | None:
@@ -151,6 +177,6 @@ def wave_suffix(at: WaveRef) -> str:
         case ObservedWave(which):
             return f'@{which.value}'
         case PreviousWave():
-            raise NotImplementedError('previous waves are phase 6 (P6-5)')
+            return '@previous'
         case _:
             assert_never(at)

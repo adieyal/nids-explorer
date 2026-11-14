@@ -124,7 +124,8 @@ def _wave(view_wave: int) -> None:
 
 
 def _plans(concepts: ConceptLookup, predicate: Predicate, view_wave: int) -> dict[tuple[str, int], ValuePlan]:
-    return {(key, wave): concepts.plan(key, wave) for key, wave in readings(predicate, view_wave)}
+    """A plan per `(concept, wave)`: a relative reading of a concept uses the same plan as the person's reading."""
+    return {(key, wave): concepts.plan(key, wave) for key, wave, *_ in readings(predicate, view_wave)}
 
 
 def _within(people: tuple[int, ...], within: frozenset[int] | None) -> int:
