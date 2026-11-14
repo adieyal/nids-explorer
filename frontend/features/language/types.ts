@@ -128,6 +128,9 @@ export type Span = { start: number; end: number };
 // one of the options.
 export type ExpectedOption =
   | { kind: "concept" }
+  // A relative prefix (`mother.`, `father.`, `partner.`) before a concept key
+  // (docs/design/phase6.md §12.4).
+  | { kind: "relative" }
   | { kind: "state"; concept: string }
   | { kind: "reason" }
   | { kind: "wave" }

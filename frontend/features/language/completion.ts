@@ -8,6 +8,7 @@ import type { ExpectedOption, Expectation } from "./types";
 
 const OPTION_ORDER: ExpectedOption["kind"][] = [
   "concept",
+  "relative",
   "state",
   "reason",
   "wave",
@@ -29,18 +30,22 @@ const KEYWORD_ORDER = [
   "waves",
   "first",
   "last",
+  "household",
+  "view",
+  "previous",
 ];
 const WORD = /^[A-Za-z0-9_]$/;
 const WORD_START = /^[A-Za-z_]$/;
 
 // The word at the cursor is replaced; the options are everything the grammar
-// accepts there, except that functions are offered only for a typed prefix of
-// their name. When the text before the word doesn't parse, the options are
-// those recorded before the error.
-export function expectedAt(text: string, cursor: number): Expectation {
+// accepts there, except that functions and relatives are offered only for a
+// typed prefix of their name. When the text before the word doesn't parse, the
+// options are those recorded before the error. In a definition `previous` is
+// also a wave (docs/design/phase6.md §2.6).
+export function expectedAt(text: string, cursor: number, mode: "rule" | "definition" = "rule"): Expectation {
   const start = wordStart(text, cursor);
   const offers: Offers = { prefix: text.slice(start, cursor), options: [] };
-  const parser = new Parser(text.slice(0, start), "rule", offers);
+  const parser = new Parser(text.slice(0, start), mode, offers);
   try {
     parser.expression();
   } catch (error) {

@@ -1,5 +1,5 @@
 {
- "description": "Rule language cases shared by explorer/modules/language (tests/test_language_syntax_shared.py and the other test_language_*.py) and, from phase 5 P5-2, frontend/features/language (syntax.test.ts); see docs/design/phase5.md §10.1. expressions: a rule text, its JSON document, its compact texts (one f= value per top-level conjunct) and its readable text. definitions: a definition text, its document and readable text. invalid: text the parser rejects, the span (code points, end exclusive) and the message; mode \"definition\" parses it as a definition. checks (run by Python only): validation errors and warnings with their paths, over the vocabulary. evaluation (Python only): the three-valued truth for one person, with values keyed \"concept@wave\" and {\"missing\": reason} for a missing value. completions (TypeScript only): what the editor offers at the cursor. Evaluation rows key a relative reading \"relative.concept@wave\" and may carry \"households\": {\"resident\": {wave: hhid}, \"links\": [{\"first\": [wave, hhid], \"second\": [wave, hhid], \"shared\", \"first_residents\", \"second_residents\", \"continues\"}]}, the evaluator's HouseholdFacts (§2.5) with the earlier wave first.",
+ "description": "Rule language cases shared by explorer/modules/language (tests/test_language_syntax_shared.py and the other test_language_*.py) and, from phase 5 P5-2, frontend/features/language (syntax.test.ts); see docs/design/phase5.md §10.1. expressions: a rule text, its JSON document, its compact texts (one f= value per top-level conjunct) and its readable text. definitions: a definition text, its document and readable text. invalid: text the parser rejects, the span (code points, end exclusive) and the message; mode \"definition\" parses it as a definition. checks (run by Python only): validation errors and warnings with their paths, over the vocabulary. evaluation (Python only): the three-valued truth for one person, with values keyed \"concept@wave\" and {\"missing\": reason} for a missing value. completions (TypeScript only): what the editor offers at the cursor; mode \"definition\" completes a definition. Evaluation rows key a relative reading \"relative.concept@wave\" and may carry \"households\": {\"resident\": {wave: hhid}, \"links\": [{\"first\": [wave, hhid], \"second\": [wave, hhid], \"shared\", \"first_residents\", \"second_residents\", \"continues\"}]}, the evaluator's HouseholdFacts (§2.5) with the earlier wave first.",
  "expressions": [
   {
    "text": "age in 13..19 and employment_status@2 = employed",
@@ -4710,6 +4710,152 @@
       "kind": "function",
       "names": [
        "round"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "text": "mo",
+   "cursor": 2,
+   "expect": {
+    "replace": {
+     "start": 0,
+     "end": 2
+    },
+    "options": [
+     {
+      "kind": "concept"
+     },
+     {
+      "kind": "relative"
+     },
+     {
+      "kind": "keyword",
+      "words": [
+       "not",
+       "exists",
+       "every"
+      ]
+     },
+     {
+      "kind": "function",
+      "names": [
+       "moved"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "text": "resident_overlap(",
+   "cursor": 17,
+   "expect": {
+    "replace": {
+     "start": 17,
+     "end": 17
+    },
+    "options": [
+     {
+      "kind": "keyword",
+      "words": [
+       "household"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "text": "exists waves a < b: resident_overlap(household@",
+   "cursor": 47,
+   "expect": {
+    "replace": {
+     "start": 47,
+     "end": 47
+    },
+    "options": [
+     {
+      "kind": "wave"
+     },
+     {
+      "kind": "variable",
+      "names": [
+       "a",
+       "b"
+      ]
+     },
+     {
+      "kind": "keyword",
+      "words": [
+       "view"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "text": "moved(1, ",
+   "cursor": 9,
+   "expect": {
+    "replace": {
+     "start": 9,
+     "end": 9
+    },
+    "options": [
+     {
+      "kind": "wave"
+     },
+     {
+      "kind": "keyword",
+      "words": [
+       "view"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "text": "marital_status@",
+   "cursor": 15,
+   "mode": "definition",
+   "expect": {
+    "replace": {
+     "start": 15,
+     "end": 15
+    },
+    "options": [
+     {
+      "kind": "wave"
+     },
+     {
+      "kind": "keyword",
+      "words": [
+       "first",
+       "last",
+       "previous"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "text": "moved(",
+   "cursor": 6,
+   "mode": "definition",
+   "expect": {
+    "replace": {
+     "start": 6,
+     "end": 6
+    },
+    "options": [
+     {
+      "kind": "wave"
+     },
+     {
+      "kind": "keyword",
+      "words": [
+       "view",
+       "previous"
       ]
      }
     ]

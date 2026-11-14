@@ -289,8 +289,58 @@ describe("invalid rules", () => {
 });
 
 describe("completions", () => {
-  it.each(ruleCases.completions)("expects at $cursor in '$text'", ({ text, cursor, expect: expected }) => {
-    expect(expectedAt(text, utf16Offset(text, cursor))).toEqual(expected);
+  it.each(ruleCases.completions as { text: string; cursor: number; mode?: "rule" | "definition"; expect: unknown }[])(
+    "expects at $cursor in '$text'",
+    ({ text, cursor, mode, expect: expected }) => {
+      expect(expectedAt(text, utf16Offset(text, cursor), mode)).toEqual(expected);
+    },
+  );
+});
+
+describe("relational syntax (docs/design/phase6.md §2.2)", () => {
+  it("splits a relative prefix from the concept key", () => {
+    const expected: Predicate = { kind: "in", concept: "adult.a_marstt", states: ["1"], at: 2, of: "mother" };
+    expect(parseRule("mother.adult.a_marstt:1@2").predicate).toEqual(expected);
+    expect(parseRule("mother.adult.a_marstt@2 = 1").predicate).toEqual(expected);
+    expect(formatReadable(expected)).toBe("mother.adult.a_marstt@2 = 1");
+    expect(formatCompact(expected)).toBe("mother.adult.a_marstt:1@2");
+  });
+
+  it("reserves the new words", () => {
+    for (const word of ["mother", "father", "partner", "moved", "resident_overlap", "household", "previous"]) {
+      const error = syntaxError(() => parseRule(`age > 3 and ${word} = 3`), RuleSyntaxError);
+      expect(error.reason).toBe(`'${word}' is a reserved word`);
+      expect(() => parseRule(`exists wave ${word}: age@${word} > 3`)).toThrow(RuleSyntaxError);
+    }
+  });
+
+  it("parses previous and household waves", () => {
+    expect(parseRule("marital_status:married@previous").predicate).toEqual({
+      kind: "in",
+      concept: "marital_status",
+      states: ["married"],
+      at: "previous",
+    });
+    const { definition } = parseDefinition("resident_overlap(household@previous, household) < 0.5");
+    expect(definition.kind === "flag" && formatCompact(definition.predicate)).toBe(
+      "resident_overlap(household@previous,household)<0.5",
+    );
+    expect(parseRule("moved(1, view) in every wave").predicate).toEqual({
+      kind: "every",
+      variables: ["w"],
+      constraints: [],
+      body: { kind: "moved", first: 1, second: { var: "w" } },
+    });
+  });
+
+  it.each([
+    ["moved(1, first)", 9, 14, "'first' is a reserved word, not a wave variable"],
+    ["moved(1, 2.5)", 9, 12, "expected a wave, found '2.5'"],
+    ["resident_overlap(household)", 0, 27, "resident_overlap needs two households: resident_overlap(household@a, household@b)"],
+    ["resident_overlap(household@last, household)", 27, 31, "'last' is not a household wave"],
+  ] as const)("rejects %s as Python does", (text, start, end, message) => {
+    const error = syntaxError(() => parseRule(text), RuleSyntaxError);
+    expect([error.start, error.end, error.reason]).toEqual([start, end, message]);
   });
 });
 
