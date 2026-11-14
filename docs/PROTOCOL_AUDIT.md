@@ -26,8 +26,6 @@ Mutable saved-cohort information is separate at `GET /session`, with `no-store`.
 | `GET /variables` | Search results contain definition IDs and pagination, not repeated definitions/codebooks. |
 | `GET /saved-cohorts` | Page data no longer repeats the complete saved list and shared definitions; mutable summaries come from `/session`. |
 | `GET /search/suggestions` | JSON returns version plus definition IDs. Client resolves display names/labels. Legacy callers without JSON Accept keep their original response shape. |
-| `GET /lookup/suggestions` | Removed derived `Person N`/`Household N` label from JSON; client constructs it from ID/kind. Actual age/gender/coverage details remain data. Legacy shape preserved. |
-| `GET /lookup` | Minimal redirect target for JSON; existing redirect behavior for HTML. No definition payload. |
 | `POST /saved-cohorts` | Minimal redirect target and existing cookie behavior; immutable PID membership still stored in Python. |
 | `POST /saved-cohorts/activate` | Minimal redirect target and cookie update; client checks the next server session revision/scope. |
 | `GET /export.csv`, `GET /cohort.csv` | Intentionally self-contained portable exports. No per-answer question-definition objects. Both compared byte-for-byte with the original service and are unchanged. |

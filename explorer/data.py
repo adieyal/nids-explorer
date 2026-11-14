@@ -69,16 +69,6 @@ class Sort(StrEnum):
     AGE = 'age'
     INCOME = 'income'
 
-class LookupKind(StrEnum):
-    PERSON = 'person'
-    HOUSEHOLD = 'household'
-
-@dataclass(frozen=True)
-class Suggestion:
-    identifier: int
-    label: str
-    detail: str
-
 MODULE_LABELS = {
     Module.INDIVIDUAL: 'Individual derived', Module.ADULT: 'Adult questionnaire',
     Module.CHILD: 'Child questionnaire', Module.PROXY: 'Proxy questionnaire',
@@ -320,32 +310,6 @@ class Dataset:
 
     def close(self) -> None:
         self.db.close()
-
-    def suggestions(self, kind: LookupKind, prefix: str, wave: int) -> list[Suggestion]:
-        if kind==LookupKind.PERSON:
-            rows = self.db.execute('''SELECT i.pid,i.waves_with_evidence,p.pid,p.best_age_yrs,p.best_gen_label
-                FROM persons i LEFT JOIN person_profile p ON p.pid=i.pid AND p.wave=?
-                WHERE starts_with(i.pid::VARCHAR,?)
-                ORDER BY CASE WHEN i.pid::VARCHAR=? THEN 0 ELSE 1 END,i.pid LIMIT 8''',[wave,prefix,prefix]).fetchall()
-            suggestions: list[Suggestion] = []
-            for pid,waves,record_pid,age,gender in rows:
-                details = [f'Wave {wave}']
-                if record_pid is None:
-                    details.append('no wave evidence')
-                else:
-                    if usable_integer(age,130) is not None:
-                        details.append(f'age {int(age)}')
-                    if gender:
-                        details.append(str(gender))
-                details.append(f'{waves} wave'+('s' if waves!=1 else '')+' observed')
-                suggestions.append(Suggestion(int(pid),f'Person {pid}',' · '.join(details)))
-            return suggestions
-        rows = self.db.execute('''SELECT hhid,hhsizer FROM household_wave
-            WHERE wave=? AND starts_with(hhid::VARCHAR,?)
-            ORDER BY CASE WHEN hhid::VARCHAR=? THEN 0 ELSE 1 END,hhid LIMIT 8''',[wave,prefix,prefix]).fetchall()
-        return [Suggestion(int(hhid),f'Household {hhid}',f'Wave {wave} · '+
-                (f'{int(size)} derived resident'+('s' if size!=1 else '') if usable_integer(size) is not None else 'resident count not recorded'))
-                for hhid,size in rows]
 
     def labels(self, wave: int, module: str, variable: str, source_name: bool = False) -> dict[str,str]:
         cache_key = (self._path,wave,module,variable,source_name)

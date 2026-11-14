@@ -6,7 +6,6 @@ import hashlib
 import gzip
 from dataclasses import asdict, astuple, dataclass, fields as dataclass_fields
 import io
-import re
 from pathlib import Path
 from typing import Iterable, Iterator
 from weakref import finalize
@@ -14,7 +13,7 @@ from weakref import finalize
 from flask import Flask, Response, abort, request, url_for, g
 from werkzeug.exceptions import BadRequest, HTTPException
 
-from .data import Dataset, Filters, Module, Person, Sort, LookupKind, PERSON_MODULES, HOUSEHOLD_MODULES
+from .data import Dataset, Filters, Module, Person, Sort, PERSON_MODULES, HOUSEHOLD_MODULES
 from .modules.households import HouseholdNotFound
 from .modules.domains import DomainConflict, DomainNotFound, InvalidDomain
 from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, StoryData, HouseholdData,
@@ -191,9 +190,6 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         extra={} if compare is None else {'compare':compare}
         return app.json.response(page=page,data=wire,metadata_version=metadata_version,**extra)
 
-    def redirect_page(target: str) -> Response:
-        return app.json.response(redirect=target)
-
     @app.after_request
     def no_store(response: Response) -> Response:
         if request.endpoint in METADATA_ENDPOINTS and response.status_code<400:
@@ -274,12 +270,6 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
                 abort(400,description='Choose a valid source household residency view.')
             context.update(from_household=str(household),from_wave=str(wave),from_residents=residents)
         return context
-
-    def person_url(pid: int, current: Filters, from_household: int | None = None, from_wave: int | None = None, from_residents: str | None = None) -> str:
-        return url_for('person',pid=pid,**current.query(from_household=from_household,from_wave=from_wave,from_residents=from_residents))
-
-    def household_url(wave: int, hhid: int, current: Filters, residents: str | None = None) -> str:
-        return url_for('household',wave=wave,hhid=hhid,**current.query(wave=None,residents=residents))
 
     @app.get('/')
     def overview() -> Response:
@@ -384,26 +374,6 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         return selected&active.members if active else selected
 
     app.register_blueprint(quality_routes(quality,quality_scope))
-
-    @app.get('/lookup')
-    def lookup() -> Response:
-        current = filters()
-        try:
-            kind = LookupKind(request.args.get('kind','person'))
-        except ValueError:
-            abort(400,description='Choose person or household lookup.')
-        text = request.args.get('identifier','').strip()
-        if re.fullmatch(r'[0-9]{1,16}',text) is None:
-            abort(400,description=f'Enter a {kind.value} ID using digits only.')
-        identifier = int(text)
-        with dataset() as data:
-            if kind==LookupKind.PERSON:
-                if not data.has_person(identifier):
-                    abort(404,description=f'Person {identifier} is not in this dataset.')
-                return redirect_page(person_url(identifier,current))
-            if data.household(current.wave,identifier) is None:
-                abort(404,description=f'Household {identifier} was not found in wave {current.wave}.')
-            return redirect_page(household_url(current.wave,identifier,current))
 
     def domain_body(allowed: frozenset[str]) -> dict[str, object]:
         body=request.get_json(silent=True)
@@ -528,22 +498,6 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         cells={row.concept: row.cells for row in trajectory_facade.timeline(pid,tuple(flag.concept for flag in raised)).rows}
         return [{'key':flag.key,'concept':flag.concept,'pairs':[list(pair) for pair in flag.pairs],
                  'cells':[timeline_cell(cell) for cell in cells[flag.concept]]} for flag in raised]
-
-    @app.get('/lookup/suggestions')
-    def lookup_suggestions() -> Response:
-        current = filters()
-        prefix = request.args.get('q','').strip()
-        try:
-            kind = LookupKind(request.args.get('kind','person'))
-        except ValueError:
-            abort(400,description='Choose person or household lookup.')
-        if prefix and re.fullmatch(r'[0-9]{1,16}',prefix) is None:
-            abort(400,description='Search IDs with up to 16 digits.')
-        with dataset() as data:
-            matches = data.suggestions(kind,prefix,current.wave) if len(prefix)>=2 else []
-        response = app.json.response([dict(identifier=match.identifier,detail=match.detail) for match in matches])
-        response.headers['Cache-Control'] = 'no-store'
-        return response
 
     @app.get('/search/suggestions')
     def text_suggestions() -> Response:

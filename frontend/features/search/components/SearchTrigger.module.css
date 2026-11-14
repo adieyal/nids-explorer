@@ -1,0 +1,56 @@
+/* The global button rule is element-level; each state is restated here. */
+.trigger,
+.trigger:hover {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  min-height: 32px;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-regular);
+  text-align: left;
+}
+.trigger:hover {
+  border-color: var(--ink-2);
+  color: var(--ink-2);
+}
+.label {
+  flex: 1;
+}
+.hint {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: var(--text-xs);
+  line-height: var(--leading-xs);
+}
+/* The compact top bar shows the icon alone; the label stays for screen readers. */
+@media (max-width: 900px) {
+  .trigger,
+  .trigger:hover {
+    width: auto;
+    min-width: 36px;
+    min-height: 36px;
+    justify-content: center;
+    border: 0;
+    background: transparent;
+    color: var(--ink-2);
+  }
+  .label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .hint {
+    display: none;
+  }
+}

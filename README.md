@@ -19,7 +19,7 @@ Start the backend with `uv run python -m explorer --port 8767`, then run `npm --
 
 See the Next.js section below for architecture and verification details.
 
-Start with **Explore an example**, or enter a person/household ID in the lookup bar. Person timelines cover all four waves. Household pages show residents, everyone roster-listed, and continuity links supported by shared residents. The overview has filterable descriptive charts, a sortable person list and matching CSV exports. The variable guide and source-field inspector show original definitions and raw values.
+Start with **Explore an example**, or press Ctrl/Cmd+K (or `/`) to search people, households, cohorts, views, concepts and variables. Person timelines cover all four waves. Household pages show residents, everyone roster-listed, and continuity links supported by shared residents. The overview has filterable descriptive charts, a sortable person list and matching CSV exports. The variable guide and source-field inspector show original definitions and raw values.
 
 Person profiles group indicators into six domains: education, family/household, work, finances, health and housing. Numeric indicators show graphical same-wave percentile context; categories show response frequencies. Original source lists are available in a collapsed advanced section. ID lookup autocompletes after two digits.
 

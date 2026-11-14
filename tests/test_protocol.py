@@ -136,8 +136,3 @@ class ProtocolTests(unittest.TestCase):
         result = self.client.get('/search/suggestions?q=income&catalog_wave=2', headers=JSON).get_json()
         self.assertEqual(result['metadata_version'], self.manifest['version'])
         self.assertEqual(result, self.client.get('/search/suggestions?q=income&catalog_wave=2').get_json())
-        current_lookup = self.client.get('/lookup/suggestions?kind=person&q=72056&wave=2', headers=JSON).get_json()
-        self.assertTrue(current_lookup)
-        self.assertEqual(current_lookup, self.client.get('/lookup/suggestions?kind=person&q=72056&wave=2').get_json())
-        for current in current_lookup:
-            self.assertEqual(set(current), {'identifier', 'detail'})

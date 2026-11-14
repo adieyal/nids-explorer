@@ -9,7 +9,7 @@ import unittest
 from flask.testing import FlaskClient
 
 from explorer.app import create_app
-from tests.test_quality_api import Json, conforms, items, mapping
+from tests.test_quality_api import Json, items, mapping
 
 FIXTURES = Path(__file__).parent / 'fixtures' / 'phase7'
 
@@ -33,7 +33,6 @@ class SearchApiTests(unittest.TestCase):
         for name, kind, wave in (('Low income households', 'dynamic', 2), ('Income top decile, wave 1', 'snapshot', 1)):
             body = {'name': name, 'kind': kind, 'wave': wave, 'filters': ['gender:female']}
             assert cls.client.post('/cohorts', json=body).status_code == 201
-        # The fixture's view names its chart parameter `chart`; the overview's view key is `c`.
         view = {'name': 'Income by wave', 'page': 'overview', 'params': [['c', 'household_income'], ['wave', '2']]}
         assert cls.client.post('/views', json=view).status_code == 201
 
@@ -50,21 +49,22 @@ class SearchApiTests(unittest.TestCase):
     def test_a_digits_query_reproduces_the_ids_fixture(self) -> None:
         self.assertEqual(self.get('q=4018'), fixture('search_ids'))
 
-    def test_a_text_query_has_the_text_fixture_shape_and_its_survey_items(self) -> None:
-        payload, expected = self.get('q=inc'), fixture('search_text')
-        self.assertEqual(conforms(payload, expected), [])
-        found, wanted = groups(payload), groups(expected)
-        self.assertEqual(list(found), ['cohort', 'view', 'concept', 'variable'])
-        self.assertEqual(found['variable'], wanted['variable'])
-        self.assertIn(items(wanted['concept']['items'])[0], items(found['concept']['items']))
-        self.assertEqual(
-            sorted(mapping(item)['name'] for item in items(found['cohort']['items'])),
-            sorted(mapping(item)['name'] for item in items(wanted['cohort']['items'])),
-        )
-        (view,) = items(found['view']['items'])
-        view_params = [['c', 'household_income'], ['wave', '2']]
-        (fixture_view,) = items(wanted['view']['items'])
-        self.assertEqual({**mapping(view), 'id': ''}, {**mapping(fixture_view), 'id': '', 'params': view_params})
+    def test_a_text_query_reproduces_the_text_fixture(self) -> None:
+        # Cohort and view ids are made by the store; the fixture holds stable stand-ins, matched by name.
+        expected = fixture('search_text')
+        stand_ins = {
+            str(mapping(item)['name']): mapping(item)['id']
+            for group in items(expected['groups'])
+            for item in items(mapping(group)['items'])
+            if mapping(group)['kind'] in ('cohort', 'view')
+        }
+        payload = self.get('q=inc')
+        for group in items(payload['groups']):
+            if mapping(group)['kind'] in ('cohort', 'view'):
+                for item in items(mapping(group)['items']):
+                    self.assertRegex(str(mapping(item)['id']), r'^[0-9a-f]{32}$')
+                    mapping(item)['id'] = stand_ins[str(mapping(item)['name'])]
+        self.assertEqual(payload, expected)
 
     def test_cohorts_rank_by_match_class(self) -> None:
         names = [mapping(item)['name'] for item in items(groups(self.get('q=inc'))['cohort']['items'])]

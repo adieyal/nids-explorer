@@ -139,12 +139,7 @@ class ApiTests(unittest.TestCase):
             with self.subTest(path=path, method=method):
                 self.assertIn(getattr(self.client, method)(path, headers=JSON).status_code, (404, 405))
 
-    def test_lookup_redirect_suggestions_and_csv_remain_available(self) -> None:
-        lookup = self.client.get('/lookup?kind=person&identifier=720561&wave=2', headers=JSON)
-        self.assertTrue(lookup.get_json()['redirect'].startswith('/people/720561?'))
-        suggestions = self.client.get('/lookup/suggestions?kind=person&q=72056&wave=2', headers=JSON)
-        self.assertEqual(suggestions.status_code, 200)
-        self.assertTrue(any(item['identifier'] == 720561 for item in suggestions.get_json()))
+    def test_csv_export_remains_available(self) -> None:
         exported = self.client.get('/export.csv?wave=2&age_min=20&age_max=20', headers=JSON)
         self.assertEqual(exported.status_code, 200)
         self.assertIn('text/csv', exported.content_type)
@@ -238,23 +233,6 @@ class ConceptEndpointTests(unittest.TestCase):
         response = self.client.get('/concepts/no_such_concept/coverage')
         self.assertEqual(response.status_code, 404)
         self.assertEqual(response.get_json(), {'error': {'status': 404, 'message': "No concept is called 'no_such_concept'."}})
-
-    def test_lookup_rejects_absent_records_and_non_numeric_ids_readably(self) -> None:
-        cases = {
-            '/lookup?kind=person&identifier=999999999&wave=2': (404, 'Person 999999999 is not in this dataset.'),
-            '/lookup?kind=household&identifier=1&wave=2': (404, 'Household 1 was not found in wave 2.'),
-            '/lookup?kind=person&identifier=abc': (400, 'Enter a person ID using digits only.'),
-            '/lookup?kind=household&identifier=12a': (400, 'Enter a household ID using digits only.'),
-            '/lookup?kind=person&identifier=': (400, 'Enter a person ID using digits only.'),
-            '/lookup?kind=family&identifier=1': (400, 'Choose person or household lookup.'),
-        }
-        for url, (status, message) in cases.items():
-            with self.subTest(url):
-                response = self.client.get(url, headers=JSON)
-                self.assertEqual(response.status_code, status)
-                self.assertEqual(response.get_json(), {'error': {'status': status, 'message': message}})
-        found = self.client.get('/lookup?kind=household&identifier=101028&wave=1', headers=JSON)
-        self.assertIn('/households/1/101028', found.get_json()['redirect'])
 
     def test_text_suggestions_have_real_field_and_variable_matches(self) -> None:
         for scope in ('variables','fields'):
