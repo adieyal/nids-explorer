@@ -26,7 +26,8 @@ from explorer.modules.trajectories import (
     WaveCondition,
     WavePlan,
 )
-from explorer.persistence.duckdb.concepts.values import Parameter, relation
+from explorer.persistence.duckdb.concepts.materialised import Frames, MaterialisedRelations, register
+from explorer.persistence.duckdb.concepts.values import Parameter
 
 # Per wave, the columns each plan's observation is read from: evidence, deceased, missing reason, state, bin, value.
 FIELDS = ('e', 'd', 'm', 's', 'b', 'x')
@@ -45,8 +46,9 @@ _PERSON_READS = ThreadPoolExecutor(max_workers=8, thread_name_prefix='trajectory
 
 
 class DuckDbTrajectoryReader:
-    def __init__(self, connection: duckdb.DuckDBPyConnection) -> None:
+    def __init__(self, connection: duckdb.DuckDBPyConnection, relations: MaterialisedRelations | None = None) -> None:
         self._connection = connection
+        self._relations = relations if relations is not None else MaterialisedRelations(connection)
         self._paths = lru_cache(maxsize=PATHS_CACHE)(self._read_paths)
         self._person = lru_cache(maxsize=PERSON_CACHE)(self._read_person)
 
@@ -57,7 +59,8 @@ class DuckDbTrajectoryReader:
             plan.death_states,
         )
         parameters: dict[str, Parameter] = {}
-        observed = _observations(raw, cohort, parameters)
+        frames: Frames = {}
+        observed = _observations(raw, cohort, self._relations, parameters, frames)
         found: dict[int, dict[float, int]] = {wave: {} for wave in waves}
         if not waves:
             return found
@@ -67,6 +70,7 @@ class DuckDbTrajectoryReader:
             for wave in waves
         )
         with self._connection.cursor() as cursor:
+            register(cursor, frames)
             rows = cursor.execute(f'WITH observed AS ({observed}) {counts}', parameters).fetchall()
         for wave, value, count in rows:
             found[int(wave)][float(value)] = int(count)
@@ -80,9 +84,11 @@ class DuckDbTrajectoryReader:
             if wave.value.kind is not Kind.CATEGORY and wave.edges is None:
                 raise ValueError(f'{plan.concept} is a number and needs bin edges in wave {wave.wave}')
         parameters: dict[str, Parameter] = {}
-        observed = _observations(plan, cohort, parameters)
+        frames: Frames = {}
+        observed = _observations(plan, cohort, self._relations, parameters, frames)
         columns = ', '.join(_columns(plan))
         with self._connection.cursor() as cursor:
+            register(cursor, frames)
             rows = cursor.execute(f'SELECT {columns}, count(*) FROM ({observed}) GROUP BY ALL', parameters).fetchall()
         paths: dict[tuple[Observation, ...], int] = {}
         known: dict[tuple[object, ...], Observation] = {}
@@ -95,7 +101,8 @@ class DuckDbTrajectoryReader:
         self, plan: TrajectoryPlan, cohort: Cohort, selection: Selection, limit: int | None, offset: int
     ) -> MemberPage:
         parameters: dict[str, Parameter] = {}
-        observed = _observations(plan, cohort, parameters)
+        frames: Frames = {}
+        observed = _observations(plan, cohort, self._relations, parameters, frames)
         terms = [_condition(condition, index, parameters) for index, condition in enumerate(selection.conditions)]
         if selection.pid is not None:
             parameters['pid'] = selection.pid
@@ -108,6 +115,7 @@ class DuckDbTrajectoryReader:
         parameters['offset'] = offset
         columns = ', '.join(_columns(plan))
         with self._connection.cursor() as cursor:
+            register(cursor, frames)
             total = cursor.execute(
                 f'SELECT count(*) FROM ({observed}) WHERE {where}',
                 {key: value for key, value in parameters.items() if key not in ('limit', 'offset')},
@@ -134,9 +142,11 @@ class DuckDbTrajectoryReader:
 
     def _read_person(self, plans: tuple[TrajectoryPlan, ...], pid: int) -> PersonMarks:
         parameters: dict[str, Parameter] = {}
+        frames: Frames = {}
         cohort = Cohort(None, frozenset({pid}))
-        sql = _observations_of(plans, cohort, parameters)
+        sql = _observations_of(plans, cohort, self._relations, parameters, frames)
         with self._connection.cursor() as cursor:
+            register(cursor, frames)
             row = cursor.execute(sql, parameters).fetchone()
         if row is None:
             raise ValueError(f'no row for person {pid}')
@@ -153,22 +163,35 @@ class DuckDbTrajectoryReader:
         return PersonMarks(evidence, households, tuple(observations))
 
 
-def _observations(plan: TrajectoryPlan, cohort: Cohort, parameters: dict[str, Parameter]) -> str:
-    """SQL selecting `pid` and, per wave w, `e<w>, d<w>, m<w>, s<w>, b<w>, x<w>` for every cohort member."""
-    joins, columns = _plan_reading(plan, cohort, '', parameters)
+def _observations(
+    plan: TrajectoryPlan,
+    cohort: Cohort,
+    relations: MaterialisedRelations,
+    parameters: dict[str, Parameter],
+    frames: Frames,
+) -> str:
+    """SQL selecting `pid` and, per wave w, `e<w>, d<w>, m<w>, s<w>, b<w>, x<w>` for every cohort member; the frames
+    it reads are added to `frames`."""
+    joins, columns = _plan_reading(plan, cohort, '', relations, parameters, frames)
     return (
         f'SELECT c.pid, {", ".join(columns)} FROM ({_cohort(cohort, parameters)}) c '
         f'{" ".join(_evidence_joins())} {" ".join(joins)}'
     )
 
 
-def _observations_of(plans: tuple[TrajectoryPlan, ...], cohort: Cohort, parameters: dict[str, Parameter]) -> str:
+def _observations_of(
+    plans: tuple[TrajectoryPlan, ...],
+    cohort: Cohort,
+    relations: MaterialisedRelations,
+    parameters: dict[str, Parameter],
+    frames: Frames,
+) -> str:
     """SQL selecting `pid`, then each wave's evidence and `person_wave` household, then each plan's columns as in
     `_observations`, for every cohort member."""
     joins: list[str] = []
     columns = [f'pw{wave}.pid IS NOT NULL, pw{wave}.hhid' for wave in WAVES]
     for index, plan in enumerate(plans):
-        plan_joins, plan_columns = _plan_reading(plan, cohort, f'p{index}', parameters)
+        plan_joins, plan_columns = _plan_reading(plan, cohort, f'p{index}', relations, parameters, frames)
         joins.extend(plan_joins)
         columns.extend(plan_columns)
     return (
@@ -194,7 +217,12 @@ def _evidence_joins() -> list[str]:
 
 
 def _plan_reading(
-    plan: TrajectoryPlan, cohort: Cohort, prefix: str, parameters: dict[str, Parameter]
+    plan: TrajectoryPlan,
+    cohort: Cohort,
+    prefix: str,
+    relations: MaterialisedRelations,
+    parameters: dict[str, Parameter],
+    frames: Frames,
 ) -> tuple[list[str], list[str]]:
     """The joins and the per-wave columns (aliased `<prefix><field><wave>`) of one plan."""
     deaths = sorted(plan.death_states)
@@ -205,9 +233,9 @@ def _plan_reading(
     columns: list[str] = []
     for wave in plan.waves:
         w = wave.wave
-        death = _join(wave.death, cohort, f'{prefix}dr{w}', f'{prefix}d{w}_', w, parameters, joins)
+        death = _join(wave.death, cohort, f'{prefix}dr{w}', f'{prefix}d{w}_', w, relations, parameters, frames, joins)
         deceased = f'coalesce({death}.state IN ({death_list}), FALSE)' if death else 'FALSE'
-        value = _join(wave.value, cohort, f'{prefix}vr{w}', f'{prefix}v{w}_', w, parameters, joins)
+        value = _join(wave.value, cohort, f'{prefix}vr{w}', f'{prefix}v{w}_', w, relations, parameters, frames, joins)
         columns.append(f'pw{w}.pid IS NOT NULL AS {prefix}e{w}')
         columns.append(f'{deceased} AS {prefix}d{w}')
         if value is None:
@@ -240,14 +268,16 @@ def _join(
     alias: str,
     prefix: str,
     wave: int,
+    relations: MaterialisedRelations,
     parameters: dict[str, Parameter],
+    frames: Frames,
     joins: list[str],
 ) -> str | None:
     """Joins the plan's concept relation for the cohort, on the person or their `person_wave` household in `wave`;
     None when the plan is not collected."""
     if not plan.collected:
         return None
-    compiled = relation(plan, cohort.persons, prefix)
+    compiled = relations.relation(plan, cohort.persons, prefix, frames)
     parameters.update(compiled.parameters)
     key = 'c.pid' if plan.entity is Entity.PERSON else f'pw{wave}.hhid'
     joins.append(f'LEFT JOIN ({compiled.sql}) {alias} ON {alias}.id = {key}')

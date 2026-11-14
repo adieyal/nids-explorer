@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from contextlib import closing
 import logging
 from pathlib import Path
@@ -20,6 +20,7 @@ from explorer.modules.quality import QualityFacade
 from explorer.modules.rules import RulesFacade
 from explorer.modules.trajectories import TrajectoriesFacade
 from explorer.modules.views import ViewsFacade
+from explorer.persistence.duckdb.concepts.materialised import MaterialisedRelations
 from explorer.persistence.duckdb.concepts.raw_variables import DuckDbRawVariables
 from explorer.persistence.duckdb.concepts.values import DuckDbConceptValues
 from explorer.persistence.duckdb.concepts.variable_catalogue import DuckDbVariableCatalogue
@@ -60,8 +61,20 @@ def build_concepts(
     )
 
 
-def build_distributions(connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade) -> DistributionsFacade:
-    return DistributionsFacade.from_ports(counts=DuckDbValueCounts(connection), concepts=concepts)
+def build_relations(connection: duckdb.DuckDBPyConnection) -> MaterialisedRelations:
+    """The cache of whole-wave derived and relation concepts that distributions and trajectories share."""
+    return MaterialisedRelations(connection)
+
+
+def warm_relations(relations: MaterialisedRelations, concepts: ConceptsFacade, keys: Sequence[str]) -> None:
+    """Computes the whole-wave relations of the derived and relation concepts among `keys`, in every wave."""
+    relations.warm(concepts.plan(key, wave) for key in keys for wave in concepts.bound_waves(key))
+
+
+def build_distributions(
+    connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade, relations: MaterialisedRelations | None = None
+) -> DistributionsFacade:
+    return DistributionsFacade.from_ports(counts=DuckDbValueCounts(connection, relations), concepts=concepts)
 
 
 def build_cohorts(rules: RulesFacade, store_path: Path) -> CohortsFacade:
@@ -109,10 +122,13 @@ def build_rules(connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade)
 
 
 def build_trajectories(
-    connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade, distributions: DistributionsFacade
+    connection: duckdb.DuckDBPyConnection,
+    concepts: ConceptsFacade,
+    distributions: DistributionsFacade,
+    relations: MaterialisedRelations | None = None,
 ) -> TrajectoriesFacade:
     return TrajectoriesFacade.from_ports(
-        reader=DuckDbTrajectoryReader(connection), concepts=concepts, compare=distributions
+        reader=DuckDbTrajectoryReader(connection, relations), concepts=concepts, compare=distributions
     )
 
 

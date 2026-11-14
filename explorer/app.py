@@ -23,7 +23,7 @@ from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, Stor
                        story_snapshots, variable_id)
 from .api import VERSUS, Versus, cohort_routes, concept_routes, flag_json, kinship_routes, quality_routes, ref_json, rule_routes, scope, scope_errors, trajectories_blueprint, view_routes
 from .api.scope import error_response
-from .composition import STORE_PATH, build_cohorts, build_concepts, build_distributions, build_domains, build_households, build_kinship, build_quality, build_rules, build_trajectories, build_views, check_concepts, connect
+from .composition import STORE_PATH, build_cohorts, build_concepts, build_distributions, build_domains, build_households, build_kinship, build_quality, build_relations, build_rules, build_trajectories, build_views, check_concepts, connect
 from .modules.cohorts import ResolvedCohort
 from .modules.concepts import ConceptNotFound, Entity, Kind, Provenance
 from .modules.distributions import Category, Comparison, Crosstab, CrosstabSide, Distribution, InvalidStateRequest
@@ -115,7 +115,8 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     check_concepts(concepts)
     rules = build_rules(survey,concepts)
     cohorts = build_cohorts(rules,store_path)  # migrates the user store once, at startup, before other stores open it
-    distributions = build_distributions(survey,concepts)
+    relations = build_relations(survey)  # shared, so that a timeline and a state count read each relation once
+    distributions = build_distributions(survey,concepts,relations)
     domains = build_domains(concepts,distributions,store_path)
     households = build_households(survey)
     kinship = build_kinship(survey)
@@ -125,7 +126,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     app.register_blueprint(rule_routes(rules,cohorts))
     app.register_blueprint(concept_routes(concepts,distributions,lambda concept,waves: asdict(concept_detail(concept,waves))))
     app.register_blueprint(scope_errors())
-    trajectory_facade = build_trajectories(survey,concepts,distributions)
+    trajectory_facade = build_trajectories(survey,concepts,distributions,relations)
     quality = build_quality(concepts)
     catalog=MetadataCatalog(database,concepts,domains,tuple(flag_json(flag) for flag in quality.flags()))
     catalog_json=app.json.dumps(catalog.data,separators=(',', ':'),sort_keys=True)
