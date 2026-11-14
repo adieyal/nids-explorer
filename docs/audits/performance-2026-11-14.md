@@ -194,3 +194,62 @@ No cache keys on a cohort id or the store revision: the adapters see only the re
 - **HTTP `Cache-Control`.** The pages are server-first; the browser fetches none of these endpoints.
 - **The timeline's 4 ms per concept relation** is spent compiling the relation SQL in `persistence/duckdb/concepts/values.py`; inlining the person id saves only 30%, and that file is being changed for user concepts.
 - **Flask concurrency.** The single development-server process serialises the page's concurrent requests on the GIL. A multi-process server (for example gunicorn with several workers) would let `/` and the household page use their parallelism; it changes how the app is run, so it is left to the user.
+
+## Backend concurrency (branch `perf-backend-concurrency`)
+
+Isolated backends on 8796–8799 over temp stores, the read-only `nids.duckdb` symlinked; Next production build in the worktree on 3106. The machine was shared and loaded (load average 5 to 19 on 14 cores), so every comparison below interleaves configurations and reports medians over the repetitions.
+
+### Diagnosis
+
+The overview fires ten requests at once: `/cohorts`, `/views?page=overview`, `/metadata`, `/?wave=1` and six `/distribution?wave=1&concept=…` (`DEFAULT_CHARTS`).
+
+- **Not the server's threading.** `app.run()` uses Werkzeug's threaded server, one thread per request.
+- **Not DuckDB.** Every adapter opens its own cursor per call (`connection.cursor()`), and the legacy `Dataset` opens a connection per request; DuckDB releases the GIL while it executes. No lock wraps it.
+- **Not sqlite.** Requests only read the store; each read is one short connection.
+- **The GIL.** py-spy under load on the request threads: about 30% of samples are inside DuckDB calls, and the rest is Python holding the GIL: the distribution statistics (`quantile`, `median`, `_observed` in `distributions/domain`), the overview `summary`, chart building and sqlite reads. In one process these run one at a time, so the requests queue: `/cohorts` takes 2 ms alone but 53 ms inside the batch, and the batch takes 63 to 129 ms against 74 to 196 ms for the same ten requests one after another.
+- Alone, in process, the slowest two requests are `/?wave=1` (39 ms wall, 26 ms CPU) and `household_income` (45 ms, nearly all Python quartiles). They set the floor for the batch whatever the concurrency.
+
+### Choice
+
+Processes, as gunicorn workers: threads cannot parallelise Python work, and per-thread DuckDB cursors are already in place. Ten concurrent overview requests, batch wall time (median of each run's 30 rounds; 5 interleaved repetitions):
+
+| Configuration | Batch median ms per repetition | Median |
+|---|---|---:|
+| Single process (Flask threaded, today) | 55.5, 39.2, 44.3, 43.6, 39.9 | 43.6 |
+| 4 workers × 2 threads (gthread) | 32.4, 15.2, 25.3, 23.1, 31.0 | **25.3** |
+| 4 workers × 4 threads | 37.7, 21.3, 26.9, 34.1, 33.1 | 33.1 |
+
+An earlier run under heavier load (load 6 to 15) also tried 4 × 1 and 6 × 2; all beat the single process in every repetition (single 131, 106, 39 ms; 4 × 1 88, 39, 32; 6 × 2 95, 23, 24). 8 sync workers were slower than 4 at load 14. Four workers cover the page's parallelism (the batch is near the cost of its slowest request) without adding contention on a shared machine. Two threads per worker keep a slow request (a rule check may run 30 s) from blocking that worker's other requests, and with gthread workers gunicorn's timeout does not kill such a request.
+
+### Before and after (ten concurrent overview requests)
+
+| Request | Before ms (in batch, single process) | After ms (in batch, 4 × 2) |
+|---|---:|---:|
+| `/cohorts` | 53 | 7 |
+| `/views?page=overview` | 53 | 7 |
+| `/metadata` | 19 | 6 |
+| `/?wave=1` | 82 | 30 |
+| 5 charts | 13–53 | 5–7 |
+| `household_income` chart | 49 | 31 |
+| **Batch** | **43.6** (median of 5 runs) | **25.3** |
+
+The per-request columns come from one run each, at load 10 before and load 6 after; the batch row is the interleaved median from the table above.
+
+### Pages (production `next start`, warm; median of 7 per run, 3 interleaved runs)
+
+| Page | 1 worker ms | 4 workers ms |
+|---|---|---|
+| `/` | 157, 110, 93 | 94, 87, 72 |
+| `/?wave=1` | 131, 109, 119 | 79, 86, 60 |
+| `/cohort?wave=1` | 135, 109, 97 | 82, 88, 76 |
+| `/people/301016?wave=1` | 107, 89, 69 | 61, 59, 53 |
+| `/households/1/103046` | 110, 110, 94 | 80, 87, 64 |
+
+Every page is faster with four workers in every run, by 20 to 35% at the median. The household page, which had the most concurrent requests after the overview, gains as much as the overview.
+
+### Guarantees
+
+- **No stale answers across workers.** No cache keys on a per-process memo of the store. The cohort member cache keys on the cohort's version (read from sqlite in each request) and the concept revision (read from sqlite on each call); the rules matcher cache keys on the concept revision; views, domains and cohort lists read sqlite every time; the survey caches key on content (plans and member sets). `tests/test_server_workers.py` builds two apps over one temp store and checks that a cohort edit in one changes the other's cohort count, members total, trajectory size and chart total; that a user-concept edit written by another process changes a cohort over it; and that domains and views saved in one are listed by the other. Replacing the revision in the cache keys with a constant makes the user-concept test fail.
+- **One migration.** `python -m explorer` migrates the store in a spawned process before gunicorn forks the workers; each worker's `create_app` then finds the schema current and returns before taking any lock. The existing migration is not safe when run concurrently: in a stress test (8 processes migrating one legacy store, 15 rounds), 12 of 120 failed with `database is locked` or `disk I/O error` at COMMIT. With the store migrated first, 80 concurrent `create_app` starts and 120 concurrent `migrate_store` calls all succeeded.
+- **No forked DuckDB connections.** The master never opens DuckDB (the migration runs in a spawned process), and there is no `--preload`; each worker opens its own connections in `create_app`. Checked on the real file: the master holds no `nids.duckdb` descriptor, and each of the four workers holds one.
+- **Memory and startup.** Each worker holds about 240 MB when warm and 245 to 330 MB after a short browse, as its bounded caches fill; the master holds 57 MB, and multiprocessing's resource tracker 15 MB. Four workers use about 1 to 1.4 GB in all. The first answer comes about 8 s after start (median 7.8 s over 5 starts at load 5 to 8), against 4.2 s for a single process: the migration process starts first, then four workers warm in parallel.

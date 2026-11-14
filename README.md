@@ -150,6 +150,8 @@ Run the backend in one terminal:
 uv run python -m explorer --port 8767
 ```
 
+This starts four worker processes, so a page's concurrent requests are answered in parallel. Use `--workers N` to change the number, or `--workers 1` for a single process.
+
 Run the frontend in another:
 
 ```bash

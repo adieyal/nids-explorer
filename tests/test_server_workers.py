@@ -112,12 +112,15 @@ class MigrationTests(unittest.TestCase):
             client = create_app(store).test_client()
             self.assertEqual(body(client.get(f'/cohorts/{"a" * 32}'))['count'], 2)
 
-    def test_workers_migrating_the_same_store_at_once_migrate_it_once(self) -> None:
+    def test_workers_starting_at_once_after_the_migration_all_start(self) -> None:
+        """The server's order: one migration, then every worker builds its app at the same time. (Concurrent first
+        migrations of a legacy store are not safe: their COMMITs can fail with `database is locked`.)"""
         with tempfile.TemporaryDirectory() as root:
             store = Path(root) / 'cohorts.sqlite'
             legacy_store(store, 'a' * 32, 'Old', {'wave': '1', 'gender': '1'}, [760135, 314585])
+            migrate_store(store)
             context = get_context('spawn')
-            processes = [context.Process(target=migrate_store, args=(store,)) for _ in range(4)]
+            processes = [context.Process(target=create_app, args=(store,)) for _ in range(4)]
             for process in processes:
                 process.start()
             for process in processes:
