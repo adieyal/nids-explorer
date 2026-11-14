@@ -354,12 +354,14 @@ Measured state counts per wave (waves 1 / 2 / 3 / 4):
 
 | `mother_coresidence` | | `partner_coresidence` | |
 |---|---|---|---|
-| co_resident | 12,261 / 15,052 / 16,109 / 17,537 | co_resident | 6,010 / 5,440 / 5,730 / 6,405 |
-| in_other_household | 9 / 1,116 / 2,044 / 3,271 | in_other_household | 3 / 118 / 125 / 123 |
-| absent | 7,904 / 8,686 / 7,852 / 8,008 | absent | 2,823 / 1,462 / 2,543 / 3,522 |
-| deceased | 7,898 / 6,268 / 8,739 / 10,799 | deceased | 1,512 / 1,026 / 1,369 / 2,069 |
-| missing (`missing_code`) | 154 / 2,963 / 2,653 / 2,722 | no_partner | 17,819 / 361 / 0 / 12,540 |
-| missing (`no_record`) | 2,915 / 1,131 / 5,339 / 10,427 | missing (`missing_code`) | 59 / 25,678 / 27,630 / 17,678 |
+| co_resident | 12,261 / 15,052 / 16,109 / 17,537 | co_resident | 6,010 / 5,440 / 5,730 / 6,407 |
+| in_other_household | 9 / 1,116 / 2,044 / 3,271 | in_other_household | 3 / 118 / 125 / 207 |
+| absent | 7,904 / 8,686 / 7,852 / 8,008 | absent | 2,823 / 1,462 / 2,543 / 3,471 |
+| deceased | 7,898 / 6,268 / 8,739 / 10,799 | deceased | 1,512 / 1,026 / 1,369 / 2,068 |
+| missing (`missing_code`) | 154 / 2,963 / 2,653 / 2,722 | no_partner | 17,819 / 361 / 0 / 12,524 |
+| missing (`no_record`) | 2,915 / 1,131 / 5,339 / 10,427 | missing (`missing_code`) | 59 / 25,678 / 27,630 / 17,660 |
+
+**Partner counts follow §2.3's rule** (decided 2026-11-14, after P6-1): a resident row without a partner ID takes it from the person's other roster rows in that wave. The first draft of this table read the resident row only; P6-1 re-measured wave 4 under the rule (90 residents change). Waves 1–3 of the partner column are still the first draft's: P6-6 re-measures them under the rule and updates this table before the counts test asserts them. The mother column is unaffected (P6-1 matched wave 4 exactly).
 
 Waves 2 and 3 barely use the roster's "no spouse" code, which is why partner co-residence is mostly missing there (§2.4's warning; §15).
 
