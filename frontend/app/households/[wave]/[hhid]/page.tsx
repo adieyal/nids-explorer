@@ -12,6 +12,7 @@ import {
   loadFilmstrip,
   loadHouseholdCards,
   loadNetwork,
+  type Network,
 } from "@/features/households";
 import { BackendError } from "@/lib/backend";
 import { loadPage, searchOf, viewError } from "@/lib/page";
@@ -31,10 +32,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `Household ${hhid} · wave ${wave} · NIDS explorer` };
 }
 
-// The household's linked households across the waves; it loads on its own, so
-// the rest of the page does not wait for it.
-async function NetworkPanel({ wave, hhid, scope }: { wave: number; hhid: number; scope: URLSearchParams }) {
-  const network = await loadNetwork(wave, hhid).catch(viewError);
+// The household's linked households across the waves; it streams in on its
+// own, so the rest of the page does not wait for it.
+async function NetworkPanel({
+  loading,
+  scope,
+}: {
+  loading: Promise<Network | ReturnType<typeof viewError>>;
+  scope: URLSearchParams;
+}) {
+  const network = await loading;
   if ("message" in network)
     return (
       <Panel title="Household over time">
@@ -66,6 +73,10 @@ export default async function HouseholdPage({ params, searchParams }: Props) {
         <CohortProblem problem={scope.problem} path={`/households/${wave}/${hhid}`} search={search} />
       </>
     );
+  // Started with the page's own fetches; rendered only with a view, so a
+  // failure is otherwise not awaited.
+  const network = loadNetwork(wave, hhid).catch(viewError);
+  network.catch(() => undefined);
   const [catalog, concepts] = await Promise.all([readCatalogue(), listConcepts()]);
   const householdConcepts = new Set(
     concepts.filter((c) => c.entity === "household").map((c) => c.key),
@@ -134,7 +145,7 @@ export default async function HouseholdPage({ params, searchParams }: Props) {
                 </Panel>
               }
             >
-              <NetworkPanel wave={wave} hhid={hhid} scope={scopeQuery(search)} />
+              <NetworkPanel loading={network} scope={scopeQuery(search)} />
             </Suspense>
             <Filmstrip frames={frames} wave={wave} scope={scopeQuery(search)} />
           </>

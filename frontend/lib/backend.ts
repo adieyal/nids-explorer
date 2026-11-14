@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { z } from "zod";
 import { cohortRefSchema, issueSchema, type CohortRef, type Issue } from "./api";
 
@@ -96,6 +97,10 @@ export async function backendSend<T extends z.ZodType>(
 
 const manifestSchema = z.object({ version: z.string(), url: z.string() });
 
+// The catalogue's current version, asked once per server request however many
+// readers a page calls.
+const readManifest = cache(() => backendJson("/metadata", manifestSchema));
+
 // A reader of the versioned metadata catalogue, parsed with `schema`. The
 // catalogue is larger than Next's 2 MB data-cache limit, so each reader keeps
 // its parsed result in memory until the catalogue version changes.
@@ -104,7 +109,7 @@ export function catalogueReader<T extends z.ZodType>(
 ): () => Promise<z.output<T>> {
   let cached: { version: string; value: Promise<z.output<T>> } | undefined;
   return async () => {
-    const manifest = await backendJson("/metadata", manifestSchema);
+    const manifest = await readManifest();
     if (cached?.version !== manifest.version) {
       const value = backendJson(manifest.url, schema);
       cached = { version: manifest.version, value };

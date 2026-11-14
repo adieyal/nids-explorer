@@ -4,7 +4,7 @@ import { PersonProfile } from "@/components/person";
 import { CohortProblem, loadScope } from "@/features/cohorts";
 import { listConcepts } from "@/features/concepts";
 import { filterConcepts } from "@/features/filters";
-import { FamilyElsewhere, loadRelatives } from "@/features/kinship";
+import { FamilyElsewhere, loadRelatives, type Relatives } from "@/features/kinship";
 import { loadTimeline } from "@/features/people";
 import { loadPage, searchOf, viewError } from "@/lib/page";
 import { href } from "@/lib/api";
@@ -20,10 +20,16 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return { title: `Person ${(await params).pid} · NIDS explorer` };
 }
 
-// The person's mother, father and partner by wave; it loads on its own, so the
-// rest of the page does not wait for it.
-async function Family({ pid, scope }: { pid: string; scope: URLSearchParams }) {
-  const relatives = await loadRelatives(pid).catch(viewError);
+// The person's mother, father and partner by wave; it streams in on its own,
+// so the rest of the page does not wait for it.
+async function Family({
+  loading,
+  scope,
+}: {
+  loading: Promise<Relatives | ReturnType<typeof viewError>>;
+  scope: URLSearchParams;
+}) {
+  const relatives = await loading;
   if ("message" in relatives)
     return (
       <Panel title="Parents and partner">
@@ -47,6 +53,10 @@ export default async function PersonPage({ params, searchParams }: Props) {
         <CohortProblem problem={scope.problem} path={`/people/${pid}`} search={search} />
       </>
     );
+  // Started with the page's own fetches; rendered only with a view, so a
+  // failure is otherwise not awaited.
+  const relatives = loadRelatives(pid).catch(viewError);
+  relatives.catch(() => undefined);
   const [view, timeline, concepts] = await Promise.all([
     loadPage("person", `/people/${encodeURIComponent(pid)}`, search).catch(viewError),
     loadTimeline(pid, search).catch(viewError),
@@ -76,7 +86,7 @@ export default async function PersonPage({ params, searchParams }: Props) {
             </Panel>
           }
         >
-          <Family pid={pid} scope={scopeQuery(search)} />
+          <Family loading={relatives} scope={scopeQuery(search)} />
         </Suspense>
       }
     />
