@@ -126,6 +126,15 @@ describe("HouseholdNetwork", () => {
     expect(html).toContain("<td>No</td>");
   });
 
+  it("renders the nodes in layout order, so Tab follows the visual order", () => {
+    // Listed out of order: wave 2 first, then wave 1's higher hhid.
+    const unordered = renderToStaticMarkup(
+      <HouseholdNetwork network={network([[2, 5], [1, 9], [1, 3]])} scope={new URLSearchParams()} />,
+    );
+    const rendered = [...unordered.matchAll(/>Household (\d+)</g)].map((m) => m[1]);
+    expect(rendered).toEqual(["3", "9", "5"]);
+  });
+
   it("shows no diagram for a household with no linked households", () => {
     const single = renderToStaticMarkup(
       <HouseholdNetwork network={network([[2, 5]])} scope={new URLSearchParams()} />,
