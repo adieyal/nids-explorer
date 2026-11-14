@@ -299,6 +299,20 @@ class CohortRouteTests(unittest.TestCase):
         self.assertEqual(len(people), women['count'])
         self.assertEqual({row['gender'] for row in people}, {'Female'})
 
+    def test_a_cohort_edit_is_not_answered_from_a_cached_trajectory(self) -> None:
+        cohort = self.create('Women', filters=('gender:female',))
+        path = f'/trajectories?view=sankey&cohort={cohort["id"]}'
+        women = body(self.client.get(path))
+        self.assertEqual(women, body(self.client.get(path)))  # the second answer is the cached one
+        self.assertEqual(women['size'], cohort['count'])
+        edited = body(
+            self.client.patch(f'/cohorts/{cohort["id"]}', json={'expected_version': 1, 'filters': ['gender:male']})
+        )
+        men = body(self.client.get(path))
+        self.assertEqual(men['size'], edited['count'])
+        self.assertNotEqual(men['size'], women['size'])
+        self.assertEqual(men['flows'], body(self.client.get('/trajectories?view=sankey&wave=2&f=gender:male'))['flows'])
+
     def test_members_pages_are_compact_and_count_people_without_a_record(self) -> None:
         frozen = self.create('Wave 4 women', kind='snapshot', wave=4, filters=('gender:female',))
         first = self.client.get(f'/members?cohort={frozen["id"]}&size=50')

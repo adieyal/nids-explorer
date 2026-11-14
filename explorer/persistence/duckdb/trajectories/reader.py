@@ -8,6 +8,9 @@ a value.
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
+from concurrent.futures import ThreadPoolExecutor
+from functools import lru_cache
+from types import MappingProxyType
 
 import duckdb
 
@@ -31,10 +34,21 @@ READING_FIELDS = {'state': 's', 'bin': 'b', 'missing': 'm'}
 
 type Row = Sequence[object]
 
+# Cached reads, keyed on the plan and the people. The survey is read-only and a plan carries its concept's whole
+# reading (sources, codes, range, bins), so the same key always reads the same rows; an edited concept compiles to a
+# different plan, hence a different key.
+PATHS_CACHE = 32  # a key holds the cohort's members: up to about 1 MB for a whole wave
+PERSON_CACHE = 4096  # one plan for one person: four observations
+# Every concept relation in a statement costs a few milliseconds to plan, so one person's plans are read as separate
+# statements, concurrently, each on its own cursor.
+_PERSON_READS = ThreadPoolExecutor(max_workers=8, thread_name_prefix='trajectory-person')
+
 
 class DuckDbTrajectoryReader:
     def __init__(self, connection: duckdb.DuckDBPyConnection) -> None:
         self._connection = connection
+        self._paths = lru_cache(maxsize=PATHS_CACHE)(self._read_paths)
+        self._person = lru_cache(maxsize=PERSON_CACHE)(self._read_person)
 
     def values(self, plan: TrajectoryPlan, cohort: Cohort, waves: tuple[int, ...]) -> Mapping[int, Mapping[float, int]]:
         raw = TrajectoryPlan(
@@ -59,6 +73,9 @@ class DuckDbTrajectoryReader:
         return found
 
     def paths(self, plan: TrajectoryPlan, cohort: Cohort) -> Mapping[tuple[Observation, ...], int]:
+        return self._paths(plan, cohort)
+
+    def _read_paths(self, plan: TrajectoryPlan, cohort: Cohort) -> Mapping[tuple[Observation, ...], int]:
         for wave in plan.waves:
             if wave.value.kind is not Kind.CATEGORY and wave.edges is None:
                 raise ValueError(f'{plan.concept} is a number and needs bin edges in wave {wave.wave}')
@@ -72,7 +89,7 @@ class DuckDbTrajectoryReader:
         for row in rows:
             key = tuple(_observation(row, position * len(FIELDS), known) for position in range(len(plan.waves)))
             paths[key] = paths.get(key, 0) + int(row[-1])
-        return paths
+        return MappingProxyType(paths)  # shared by every hit of the cache
 
     def members(
         self, plan: TrajectoryPlan, cohort: Cohort, selection: Selection, limit: int | None, offset: int
@@ -110,6 +127,12 @@ class DuckDbTrajectoryReader:
         return MemberPage(int(_identifier(total[0])) if total is not None else 0, members)
 
     def person(self, plans: tuple[TrajectoryPlan, ...], pid: int) -> PersonMarks:
+        if len(plans) <= 1:
+            return self._person(plans, pid)
+        read = list(_PERSON_READS.map(lambda plan: self._person((plan,), pid), plans))
+        return PersonMarks(read[0].evidence, read[0].households, tuple(marks.observations[0] for marks in read))
+
+    def _read_person(self, plans: tuple[TrajectoryPlan, ...], pid: int) -> PersonMarks:
         parameters: dict[str, Parameter] = {}
         cohort = Cohort(None, frozenset({pid}))
         sql = _observations_of(plans, cohort, parameters)
