@@ -4,12 +4,11 @@ import { CohortProblem, loadScope } from "@/features/cohorts";
 import { listConcepts } from "@/features/concepts";
 import {
   FilterSummary,
-  FilterSyntaxError,
   filterConcepts,
   filterLabel,
-  parseFilter,
   selectionQuery,
 } from "@/features/filters";
+import { FilterSyntaxError, parseFilter } from "@/features/language";
 import { RailSummary, ShellSidebar } from "@/features/shell";
 import {
   DEFAULT_CONCEPT,

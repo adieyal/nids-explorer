@@ -2,7 +2,7 @@ import type { Concept } from "@/features/concepts";
 import { MISSING_REASON_LABELS, missingReasonSchema } from "@/lib/api";
 import { formatDecimal } from "@/ui/format";
 import { predicateLabel } from "./compound";
-import type { Filter, Predicate } from "./syntax";
+import type { Filter, Predicate } from "@/features/language";
 
 // What the filter controls need from a catalogue concept.
 export type FilterConcept = Pick<

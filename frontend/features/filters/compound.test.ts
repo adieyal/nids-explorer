@@ -9,7 +9,7 @@ import {
   textsFromExpression,
 } from "./compound";
 import { filterTexts, withFilters } from "./params";
-import { formatFilter, parseExpression } from "./syntax";
+import { formatFilter, parseExpression } from "@/features/language";
 
 // What a chip holds after its texts go through the URL and back.
 const throughUrl = (texts: string[]) =>

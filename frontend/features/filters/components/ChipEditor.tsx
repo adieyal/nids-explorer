@@ -1,7 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import type { FilterConcept } from "../labels";
 import { textsFromExpression, type Literal } from "../compound";
-import { FilterSyntaxError, type Condition } from "../syntax";
+import { FilterSyntaxError, type Filter as Condition } from "@/features/language";
 import { ConceptPicker } from "./ConceptPicker";
 import styles from "./Filters.module.css";
 
