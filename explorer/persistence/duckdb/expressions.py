@@ -8,9 +8,11 @@ is missing.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
 from typing import assert_never
 
+from explorer.modules.concepts import Entity, MissingReason, ValuePlan
 from explorer.modules.language import (
     And,
     Arithmetic,
@@ -20,6 +22,7 @@ from explorer.modules.language import (
     Exists,
     FixedWave,
     Function,
+    HouseholdWave,
     InRange,
     InStates,
     IsMissing,
@@ -42,10 +45,21 @@ from explorer.modules.language import (
     WaveRef,
     WaveVar,
 )
-from explorer.persistence.duckdb.concepts.values import Parameter
+from explorer.persistence.duckdb.concepts.values import Parameter, relation
+from explorer.persistence.duckdb.households.graph import KIN_SQL, LINKS_SQL, RESIDENT_SQL
 
-type LeafKey = tuple[str, int | Observed]
-"""A reading CTE: a concept in a wave, or its first or last observed value."""
+
+@dataclass(frozen=True)
+class HouseholdPair:
+    """The household CTE for two ground waves: `moved` and `overlap` of the person's households there."""
+
+    first: int
+    second: int
+
+
+type LeafKey = tuple[str, int | Observed] | tuple[str, int | Observed, Relative] | HouseholdPair
+"""A CTE a ground predicate reads: a concept in a wave or its first or last observed value, the same for a relative, or
+the households of a pair of waves."""
 
 RELATIONS = {
     Relation.EQUAL: '=',
@@ -58,21 +72,126 @@ RELATIONS = {
 OPERATORS = {Operator.ADD: '+', Operator.SUBTRACT: '-', Operator.MULTIPLY: '*'}
 
 
-def leaf_key(concept: str, at: WaveRef, view_wave: int) -> LeafKey:
+def leaf_key(concept: str, at: WaveRef, view_wave: int, of: Relative | None = None) -> LeafKey:
     """The CTE a ground reading reads; raises `ValueError` for a wave variable (ground the predicate first)."""
     match at:
         case ViewWave():
-            return concept, view_wave
+            wave = view_wave
         case FixedWave(number):
-            return concept, number
+            wave = number
         case ObservedWave(which):
-            return concept, which
+            return (concept, which) if of is None else (concept, which, of)
         case WaveVar(name):
             raise ValueError(f'wave variable {name!r} is not ground')
         case PreviousWave():
-            raise NotImplementedError('previous waves are phase 6 (P6-6)')
+            wave = view_wave - 1
+            if wave < 1:
+                raise ValueError(f'{concept}@previous reads before wave 1; the wave has no previous wave')
         case _:
             assert_never(at)
+    return (concept, wave) if of is None else (concept, wave, of)
+
+
+def household_wave(at: HouseholdWave, view_wave: int) -> int:
+    """The wave a ground household is taken at; `previous` of wave 1 is wave 0, which holds no household."""
+    match at:
+        case ViewWave():
+            return view_wave
+        case FixedWave(number):
+            return number
+        case PreviousWave():
+            return view_wave - 1
+        case WaveVar(name):
+            raise ValueError(f'wave variable {name!r} is not ground')
+        case _:
+            assert_never(at)
+
+
+def relative_reading(
+    plan: ValuePlan, population: str, key: str, stem: str, relative: Relative, parameters: dict[str, Parameter]
+) -> str:
+    """SQL selecting `{key}, reason, state, value` for each row of `population`: the person's mother's, father's or
+    partner's reading of the plan's concept in the plan's wave (§2.3, §9.1).
+
+    The reason is `no_record` when the person has no `person_wave` row in the wave, `no_relative` when none is linked,
+    else the relative's own: `no_record` when they have no value, `not_collected` for a plan that is not collected. A
+    household concept is read for the relative's resident household. Parameter names start with `stem`.
+    """
+    parameters[f'{stem}wave'] = plan.wave
+    parameters[f'{stem}no_record'] = MissingReason.NO_RECORD.value
+    parameters[f'{stem}no_relative'] = MissingReason.NO_RELATIVE.value
+    joins = (
+        f'LEFT JOIN person_wave own ON own.pid = p.{key} AND own.wave = ${stem}wave '
+        f'LEFT JOIN ({KIN_SQL}) kin ON kin.pid = p.{key} AND kin.wave = ${stem}wave '
+        f"AND kin.relative = '{relative.value}'"
+    )
+    unlinked = f'WHEN own.pid IS NULL THEN ${stem}no_record WHEN kin.kin_pid IS NULL THEN ${stem}no_relative'
+    if not plan.collected:
+        parameters[f'{stem}not_collected'] = MissingReason.NOT_COLLECTED.value
+        return (
+            f'SELECT p.{key}, CASE {unlinked} ELSE ${stem}not_collected END AS reason, NULL AS state, '
+            f'NULL::DOUBLE AS value FROM {population} p {joins}'
+        )
+    values = relation(plan, None, prefix=stem)
+    parameters.update(values.parameters)
+    if plan.entity is Entity.PERSON:
+        who = 'kin.kin_pid'
+    else:
+        joins += f' LEFT JOIN person_wave kin_row ON kin_row.pid = kin.kin_pid AND kin_row.wave = ${stem}wave'
+        who = 'kin_row.hhid'
+    return (
+        f'SELECT p.{key}, CASE {unlinked} WHEN v.id IS NULL THEN ${stem}no_record ELSE v.missing_reason END AS reason, '
+        'CASE WHEN v.missing_reason IS NULL THEN v.state END AS state, '
+        f'CASE WHEN v.missing_reason IS NULL THEN v.value END AS value '
+        f'FROM {population} p {joins} LEFT JOIN ({values.sql}) v ON v.id = {who}'
+    )
+
+
+def household_tables(
+    pairs: Iterable[HouseholdPair], key: str, parameters: dict[str, Parameter], prefix: str = ''
+) -> tuple[list[str], dict[LeafKey, str]]:
+    """The CTEs for `pairs` over a `population` CTE of `key`: `resident` and `links` (once), then one `h{n}` per pair
+    with `key, moved, overlap`, and the name of each pair's CTE. Parameter names start with `prefix`.
+
+    `moved` is FALSE for equal waves, else NULL when a household is missing, else not a continuation (§2.3);
+    `overlap` is NULL when a household is missing, `1` for equal waves, else the share of the first argument's
+    household found in the second, `0` when they share nobody.
+    """
+    ordered = sorted(set(pairs), key=lambda pair: (pair.first, pair.second))
+    if not ordered:
+        return [], {}
+    tables = [f'resident AS ({RESIDENT_SQL})', f'links AS ({LINKS_SQL})']
+    names: dict[LeafKey, str] = {}
+    for index, pair in enumerate(ordered):
+        name = f'h{index}'
+        stem = f'{prefix}{name}_'
+        parameters[f'{stem}first'] = pair.first
+        parameters[f'{stem}second'] = pair.second
+        present = 'x.hhid IS NOT NULL AND y.hhid IS NOT NULL'
+        if pair.first == pair.second:
+            moved, overlap = 'FALSE', f'CASE WHEN {present} THEN 1.0 END'
+            link = 'FALSE'
+        else:
+            parameters[f'{stem}earlier'] = min(pair.first, pair.second)
+            parameters[f'{stem}later'] = max(pair.first, pair.second)
+            earlier, later, residents = ('x', 'y', 'first') if pair.first < pair.second else ('y', 'x', 'second')
+            link = (
+                f'l.first_wave = ${stem}earlier AND l.second_wave = ${stem}later '
+                f'AND l.first_hhid = {earlier}.hhid AND l.second_hhid = {later}.hhid'
+            )
+            moved = f'CASE WHEN {present} THEN NOT coalesce(l.continues, FALSE) END'
+            overlap = (
+                f'CASE WHEN {present} THEN CASE WHEN l.shared IS NULL THEN 0.0 '
+                f'ELSE l.shared::DOUBLE / l.{residents}_residents END END'
+            )
+        tables.append(
+            f'{name} AS (SELECT p.{key} AS {key}, {moved} AS moved, {overlap} AS overlap FROM population p '
+            f'LEFT JOIN resident x ON x.pid = p.{key} AND x.wave = ${stem}first '
+            f'LEFT JOIN resident y ON y.pid = p.{key} AND y.wave = ${stem}second '
+            f'LEFT JOIN links l ON {link})'
+        )
+        names[pair] = name
+    return tables, names
 
 
 def condition(
@@ -97,22 +216,20 @@ def condition(
             return ' OR '.join(f'({condition(child, view_wave, leaves, categories, parameters)})' for child in children)
         case Not(child):
             return f'NOT ({condition(child, view_wave, leaves, categories, parameters)})'
-        case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
-            raise NotImplementedError('relative conditions are phase 6 (P6-6)')
-        case InStates(concept, states, at):
-            leaf = leaves[leaf_key(concept, at, view_wave)]
+        case InStates(concept, states, at, of=relative):
+            leaf = leaves[leaf_key(concept, at, view_wave, relative)]
             listed = ', '.join(parameter(parameters, state) for state in states)
             return f'CASE WHEN {leaf}.reason IS NULL THEN {leaf}.state IN ({listed}) END'
-        case InRange(concept, minimum, maximum, upper_inclusive, at):
-            leaf = leaves[leaf_key(concept, at, view_wave)]
+        case InRange(concept, minimum, maximum, upper_inclusive, at, of=relative):
+            leaf = leaves[leaf_key(concept, at, view_wave, relative)]
             bounds = ['TRUE']
             if minimum is not None:
                 bounds.append(f'{leaf}.value >= {parameter(parameters, minimum)}')
             if maximum is not None:
                 bounds.append(f'{leaf}.value {"<=" if upper_inclusive else "<"} {parameter(parameters, maximum)}')
             return f'CASE WHEN {leaf}.reason IS NULL THEN {" AND ".join(bounds)} END'
-        case IsMissing(concept, reasons, at):
-            leaf = leaves[leaf_key(concept, at, view_wave)]
+        case IsMissing(concept, reasons, at, of=relative):
+            leaf = leaves[leaf_key(concept, at, view_wave, relative)]
             if not reasons:
                 return f'{leaf}.reason IS NOT NULL'
             listed = ', '.join(parameter(parameters, reason) for reason in reasons)
@@ -121,8 +238,8 @@ def condition(
             first = value(left, view_wave, leaves, categories, parameters)
             second = value(right, view_wave, leaves, categories, parameters)
             return f'({first}) {RELATIONS[relation]} ({second})'
-        case Moved():
-            raise NotImplementedError('moved is phase 6 (P6-6)')
+        case Moved(first, second):
+            return f'{leaves[HouseholdPair(household_wave(first, view_wave), household_wave(second, view_wave))]}.moved'
         case Exists() | Every():
             raise ValueError('a quantifier is not ground; ground the predicate first')
         case _:
@@ -138,10 +255,8 @@ def value(
 ) -> str:
     """A SQL value that is NULL wherever the evaluator's value is missing; division by zero is NULL."""
     match expression:
-        case Reading(of=Relative()):
-            raise NotImplementedError('relative readings are phase 6 (P6-6)')
-        case Reading(concept, at):
-            leaf = leaves[leaf_key(concept, at, view_wave)]
+        case Reading(concept, at, of=relative):
+            leaf = leaves[leaf_key(concept, at, view_wave, relative)]
             column = 'state' if concept in categories else 'value'
             return f'CASE WHEN {leaf}.reason IS NULL THEN {leaf}.{column} END'
         case Number(number):
@@ -172,8 +287,9 @@ def value(
                     assert_never(function)
         case Members():
             raise ValueError('member aggregates are read through a derived concept, not compiled into a rule')
-        case Overlap():
-            raise NotImplementedError('resident_overlap is phase 6 (P6-6)')
+        case Overlap(first, second):
+            pair = HouseholdPair(household_wave(first.at, view_wave), household_wave(second.at, view_wave))
+            return f'{leaves[pair]}.overlap'
         case _:
             assert_never(expression)
 

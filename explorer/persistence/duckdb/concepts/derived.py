@@ -38,21 +38,35 @@ from explorer.modules.language import (
     Or,
     Overlap,
     Predicate,
-    PreviousWave,
     Reading,
     Recode,
     Relative,
     Value,
     ViewWave,
     WaveRef,
-    WaveVar,
 )
 from explorer.persistence.duckdb.concepts.values import Parameter, Relation
 from explorer.persistence.duckdb.concepts.values import relation as input_relation
-from explorer.persistence.duckdb.expressions import LeafKey, condition, leaf_key, parameter, value
+from explorer.persistence.duckdb.expressions import (
+    HouseholdPair,
+    LeafKey,
+    condition,
+    household_tables,
+    household_wave,
+    leaf_key,
+    parameter,
+    relative_reading,
+    value,
+)
 
-type Reads = tuple[set[tuple[str, int]], set[tuple[str, Observed]]]
-"""The `(concept, wave)` readings of a definition, and its first or last observed readings."""
+type Reads = tuple[
+    set[tuple[str, int]],
+    set[tuple[str, Observed, Relative | None]],
+    set[tuple[str, int, Relative]],
+    set[HouseholdPair],
+]
+"""The `(concept, wave)` readings of a definition, its first or last observed readings, the `(concept, wave, relative)`
+readings of relatives, and the household pairs of `moved` and `resident_overlap`."""
 
 YES = 'yes'
 NO = 'no'
@@ -97,8 +111,8 @@ def relation(plan: ValuePlan, persons: frozenset[int] | None, prefix: str = '') 
 
     match derivation.definition:
         case Formula(expression):
-            lifted, aggregates, (direct, observed) = _lift_value(expression, wave)
-            _readings(plan, tables, parameters, prefix, leaves, categories, direct, observed, aggregates, households)
+            lifted, aggregates, reads = _lift_value(expression, wave)
+            _readings(plan, tables, parameters, prefix, leaves, categories, reads, aggregates, households)
             joins = ''.join(f' JOIN {name} USING (id)' for name in leaves.values())
 
             def formula(found: dict[str, Parameter]) -> str:
@@ -113,8 +127,8 @@ def relation(plan: ValuePlan, persons: frozenset[int] | None, prefix: str = '') 
                 f'NULL::INTEGER AS source, NULL::BIGINT AS record FROM ({inner})'
             )
         case Flag(predicate):
-            lifted_predicate, aggregates, (direct, observed) = _lift_predicate(predicate, wave)
-            _readings(plan, tables, parameters, prefix, leaves, categories, direct, observed, aggregates, households)
+            lifted_predicate, aggregates, reads = _lift_predicate(predicate, wave)
+            _readings(plan, tables, parameters, prefix, leaves, categories, reads, aggregates, households)
             joins = ''.join(f' JOIN {name} USING (id)' for name in leaves.values())
             inner = compiled(
                 lambda found: (
@@ -184,27 +198,42 @@ def _readings(
     prefix: str,
     leaves: dict[LeafKey, str],
     categories: frozenset[str],
-    direct: set[tuple[str, int]],
-    observed: set[tuple[str, Observed]],
+    reads: Reads,
     aggregates: list[Members],
     households: str,
 ) -> None:
-    """Adds the CTEs a formula or flag reads: one per reading, one per first or last observed reading, and one per
-    member aggregate, to `tables`, and names them in `leaves`."""
+    """Adds the CTEs a formula or flag reads: one per reading, one per first or last observed reading, one per
+    relative's reading, the household CTEs of its `moved` and `resident_overlap`, and one per member aggregate, to
+    `tables`, and names them in `leaves`."""
+    direct, observed, relatives, pairs = reads
     derivation = plan.derivation
     if derivation is None:
         raise ValueError(f'{plan.concept} has no derivation')
     wave = plan.wave
+    if plan.entity is Entity.HOUSEHOLD and (relatives or pairs):
+        raise ValueError(f'{plan.concept} is a household concept, which reads no relative and no moved household')
     for index, reading in enumerate(sorted(direct)):
         name = f'r{index}'
         body = _leaf(derivation.inputs[reading], plan.entity, 'population', name, prefix, parameters)
         tables.append(f'{name} AS ({body})')
         leaves[reading] = name
-    for index, (concept, which) in enumerate(sorted(observed)):
+    for index, (concept, number, relative) in enumerate(sorted(relatives)):
+        name = f'k{index}'
+        stem = f'{prefix}{name}_'
+        body = relative_reading(derivation.inputs[(concept, number)], 'population', 'id', stem, relative, parameters)
+        tables.append(f'{name} AS ({body})')
+        leaves[(concept, number, relative)] = name
+    for index, (concept, which, whose) in enumerate(
+        sorted(observed, key=lambda item: (item[0], item[1], item[2] or ''))
+    ):
         name = f'o{index}'
         order = WAVES if which is Observed.FIRST else tuple(reversed(WAVES))
-        tables.append(f'{name} AS ({_observed([leaves[(concept, at)] for at in order])})')
-        leaves[(concept, which)] = name
+        waves = [leaves[leaf_key(concept, FixedWave(at), 0, whose)] for at in order]
+        tables.append(f'{name} AS ({_observed(waves)})')
+        leaves[leaf_key(concept, ObservedWave(which), 0, whose)] = name
+    household, names = household_tables(pairs, 'id', parameters, prefix)
+    tables.extend(household)
+    leaves.update(names)
     if not aggregates:
         return
     tables.append(f'households AS ({households})')
@@ -326,10 +355,8 @@ def _reason(
     """SQL for why a formula's value is missing: NULL when it is not, else the first missing operand's reason from left
     to right, and `out_of_range` for a division by zero."""
     match expression:
-        case Reading(of=Relative()):
-            raise NotImplementedError('relative readings are phase 6 (P6-6)')
-        case Reading(concept, at):
-            return f'{leaves[leaf_key(concept, at, view_wave)]}.reason'
+        case Reading(concept, at, of=relative):
+            return f'{leaves[leaf_key(concept, at, view_wave, relative)]}.reason'
         case Number():
             return 'NULL::VARCHAR'
         case Arithmetic(operator, left, right):
@@ -349,8 +376,10 @@ def _reason(
             return f'coalesce({", ".join(reasons)})'
         case Members():
             raise ValueError('a member aggregate is read through its own CTE')
-        case Overlap():
-            raise NotImplementedError('resident_overlap is phase 6 (P6-6)')
+        case Overlap(first, second):
+            pair = HouseholdPair(household_wave(first.at, view_wave), household_wave(second.at, view_wave))
+            absent = parameter(parameters, MissingReason.INCOMPLETE.value)
+            return f'CASE WHEN {leaves[pair]}.overlap IS NULL THEN {absent} END'
         case _:
             assert_never(expression)
 
@@ -364,22 +393,20 @@ def _lift_value(expression: Value, wave: int) -> tuple[Value, list[Members], Rea
     """The value with each member aggregate replaced by a reading of its own CTE, the aggregates in order, and the
     readings outside them."""
     aggregates: list[Members] = []
-    reads: Reads = (set(), set())
+    reads: Reads = (set(), set(), set(), set())
     return _lift(expression, wave, aggregates, reads), aggregates, reads
 
 
 def _lift_predicate(predicate: Predicate, wave: int) -> tuple[Predicate, list[Members], Reads]:
     aggregates: list[Members] = []
-    reads: Reads = (set(), set())
+    reads: Reads = (set(), set(), set(), set())
     return _lift_condition(predicate, wave, aggregates, reads), aggregates, reads
 
 
 def _lift(expression: Value, wave: int, aggregates: list[Members], reads: Reads) -> Value:
     match expression:
-        case Reading(of=Relative()):
-            raise NotImplementedError('relative readings are phase 6 (P6-6)')
-        case Reading(concept, at):
-            _read(concept, at, wave, reads)
+        case Reading(concept, at, of=relative):
+            _read(concept, at, relative, wave, reads)
             return expression
         case Number():
             return expression
@@ -390,8 +417,9 @@ def _lift(expression: Value, wave: int, aggregates: list[Members], reads: Reads)
         case Members():
             aggregates.append(expression)
             return Reading(_member_key(len(aggregates) - 1), ViewWave())
-        case Overlap():
-            raise NotImplementedError('resident_overlap is phase 6 (P6-6)')
+        case Overlap(first, second):
+            reads[3].add(HouseholdPair(household_wave(first.at, wave), household_wave(second.at, wave)))
+            return expression
         case _:
             assert_never(expression)
 
@@ -404,35 +432,35 @@ def _lift_condition(predicate: Predicate, wave: int, aggregates: list[Members], 
             return Or(tuple(_lift_condition(child, wave, aggregates, reads) for child in children))
         case Not(child):
             return Not(_lift_condition(child, wave, aggregates, reads))
-        case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
-            raise NotImplementedError('relative conditions are phase 6 (P6-6)')
-        case InStates(concept, _, at) | InRange(concept, _, _, _, at) | IsMissing(concept, _, at):
-            _read(concept, at, wave, reads)
+        case (
+            InStates(concept, _, at, of=relative)
+            | InRange(concept, _, _, _, at, of=relative)
+            | IsMissing(concept, _, at, of=relative)
+        ):
+            _read(concept, at, relative, wave, reads)
             return predicate
         case Compare(left, relation_, right):
             return Compare(_lift(left, wave, aggregates, reads), relation_, _lift(right, wave, aggregates, reads))
-        case Moved():
-            raise NotImplementedError('moved is phase 6 (P6-6)')
+        case Moved(first, second):
+            reads[3].add(HouseholdPair(household_wave(first, wave), household_wave(second, wave)))
+            return predicate
         case _:
             raise ValueError('a quantifier is not ground; ground the predicate first')
 
 
-def _read(concept: str, at: WaveRef, wave: int, reads: Reads) -> None:
-    direct, observed = reads
-    match at:
-        case ViewWave():
-            direct.add((concept, wave))
-        case FixedWave(number):
+def _read(concept: str, at: WaveRef, relative: Relative | None, wave: int, reads: Reads) -> None:
+    direct, observed, relatives, _ = reads
+    match leaf_key(concept, at, wave, relative):
+        case (str(), Observed() as which, *_):
+            observed.add((concept, which, relative))
+            if relative is None:
+                direct.update((concept, number) for number in WAVES)
+            else:
+                relatives.update((concept, number, relative) for number in WAVES)
+        case (str(), int() as number, Relative() as whose):
+            relatives.add((concept, number, whose))
+        case (str(), int() as number):
             direct.add((concept, number))
-        case ObservedWave(which):
-            observed.add((concept, which))
-            direct.update((concept, number) for number in WAVES)
-        case WaveVar(name):
-            raise ValueError(f'wave variable {name!r} is not ground')
-        case PreviousWave():
-            raise NotImplementedError('previous waves are phase 6 (P6-6)')
-        case _:
-            assert_never(at)
 
 
 def _member_reads(aggregate: Members, wave: int) -> set[tuple[str, int]]:
@@ -445,8 +473,10 @@ def _member_reads(aggregate: Members, wave: int) -> set[tuple[str, int]]:
     if aggregate.of is not None:
         _, nested, reads = _lift_value(aggregate.of, wave)
         inside.append((nested, reads))
-    for nested, (direct, observed) in inside:
-        if nested or observed:
-            raise ValueError('a member aggregate holds no aggregate and no first or last observed reading')
+    for nested, (direct, observed, relatives, pairs) in inside:
+        if nested or observed or relatives or pairs:
+            raise ValueError(
+                'a member aggregate holds no aggregate, no first or last observed reading, no relative and no household'
+            )
         found |= direct
     return found
