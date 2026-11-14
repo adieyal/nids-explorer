@@ -95,6 +95,21 @@ class TwoAppsOneStoreTests(unittest.TestCase):
         listed = body(self.b.get('/views?page=overview'))['views']
         self.assertIn('Shared view', [saved['name'] for saved in listed])  # type: ignore[union-attr]
 
+    def test_cohorts_and_views_saved_in_one_app_are_found_by_the_others_search(self) -> None:
+        def names(query: str) -> list[object]:
+            found = body(self.b.get(f'/search?q={query}'))['groups']
+            assert isinstance(found, list)
+            return [item['name'] for group in found for item in group['items']]
+
+        self.assertNotIn('Searchable cohort', names('searchable'))  # read once, so a cache would now be stale
+        body(
+            self.a.post(
+                '/cohorts', json={'name': 'Searchable cohort', 'kind': 'dynamic', 'wave': 2, 'filters': ['gender:male']}
+            )
+        )
+        body(self.a.post('/views', json={'name': 'Searchable view', 'page': 'overview', 'params': [['wave', '3']]}))
+        self.assertEqual(names('searchable'), ['Searchable cohort', 'Searchable view'])
+
     def test_the_metadata_version_is_the_same_in_every_app(self) -> None:
         """Next may read the manifest from one worker and the versioned catalogue from another."""
         version = body(self.a.get('/metadata'))['version']

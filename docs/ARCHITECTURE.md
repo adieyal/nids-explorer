@@ -75,6 +75,7 @@ A module is created with its first real operation, never as empty scaffolding. N
 | `households` | Snapshots, membership, continuity (the main line and the continuity network), a person's households across waves | — | Phase 3 (continuity) |
 | `kinship` | A person's mother, father and partner per wave with co-residence; the household family graph, its DOT, SVG annotation and layout (ADR 0019) | — | Phase 6 (moved from legacy `family.py` and `layout.py`) |
 | `quality` | Data-quality flag catalogue and its built-in evaluator, until phase 5's engine replaces the evaluator (ADR 0022) | — | Phase 7 |
+| `search` | Federated search and ranking over IDs, variables, curated concepts, cohorts and views; writes nothing (ADR 0023) | — | Phase 7 |
 
 `cohorts` and `trajectories` are separate because a definition and its evaluation change independently. `kinship` is apart from `households` because relatives, evidence and family diagrams are a different vocabulary from a household's identity across waves (ADR 0019).
 

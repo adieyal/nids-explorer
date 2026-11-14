@@ -18,6 +18,7 @@ from explorer.modules.households import HouseholdsFacade
 from explorer.modules.kinship import KinshipFacade
 from explorer.modules.quality import QualityFacade
 from explorer.modules.rules import RulesFacade
+from explorer.modules.search import SearchFacade
 from explorer.modules.trajectories import TrajectoriesFacade
 from explorer.modules.views import ViewsFacade
 from explorer.persistence.duckdb.concepts.raw_variables import DuckDbRawVariables
@@ -28,6 +29,8 @@ from explorer.persistence.duckdb.households.links import DuckDbHouseholdLinks
 from explorer.persistence.duckdb.kinship.relatives import DuckDbRelatives
 from explorer.persistence.duckdb.kinship.roster import DuckDbRoster
 from explorer.persistence.duckdb.rules.matching import DuckDbPeopleMatcher
+from explorer.persistence.duckdb.search.ids import DuckDbIdIndex
+from explorer.persistence.duckdb.search.variables import DuckDbVariableIndex
 from explorer.persistence.duckdb.trajectories.reader import DuckDbTrajectoryReader
 from explorer.persistence.files.concepts import TomlConceptRepository
 from explorer.persistence.graphviz.renderer import GraphvizRenderer
@@ -106,6 +109,18 @@ def build_quality(concepts: ConceptsFacade) -> QualityFacade:
 
 def build_rules(connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade) -> RulesFacade:
     return RulesFacade.from_ports(concepts=concepts, people=DuckDbPeopleMatcher(connection))
+
+
+def build_search(
+    connection: duckdb.DuckDBPyConnection, concepts: ConceptsFacade, cohorts: CohortsFacade, views: ViewsFacade
+) -> SearchFacade:
+    return SearchFacade.from_ports(
+        ids=DuckDbIdIndex(connection),
+        variables=DuckDbVariableIndex(connection),
+        concepts=concepts,
+        cohorts=cohorts,
+        views=views,
+    )
 
 
 def build_trajectories(

@@ -21,9 +21,9 @@ from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, Stor
                        VariablesData, FamilyTableBuilder,
                        PredicateData, WireIndicatorCard, FamilySnapshot, RESIDENCY_VIEWS, concept_detail, domain_indicators, field_values, indicator_metadata,
                        story_snapshots, variable_id)
-from .api import VERSUS, Versus, cohort_routes, concept_routes, flag_json, kinship_routes, quality_routes, ref_json, rule_routes, scope, scope_errors, trajectories_blueprint, view_routes
+from .api import VERSUS, Versus, cohort_routes, concept_routes, flag_json, kinship_routes, quality_routes, ref_json, rule_routes, scope, scope_errors, search_routes, trajectories_blueprint, view_routes
 from .api.scope import error_response
-from .composition import STORE_PATH, build_cohorts, build_concepts, build_distributions, build_domains, build_households, build_kinship, build_quality, build_rules, build_trajectories, build_views, check_concepts, connect
+from .composition import STORE_PATH, build_cohorts, build_concepts, build_distributions, build_domains, build_households, build_kinship, build_quality, build_rules, build_search, build_trajectories, build_views, check_concepts, connect
 from .modules.cohorts import ResolvedCohort
 from .modules.concepts import ConceptNotFound, Entity, Kind, Provenance
 from .modules.distributions import Category, Comparison, Crosstab, CrosstabSide, Distribution, InvalidStateRequest
@@ -120,7 +120,10 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     households = build_households(survey)
     kinship = build_kinship(survey)
     app.register_blueprint(kinship_routes(kinship))
-    app.register_blueprint(view_routes(build_views(concepts,store_path)))
+    views = build_views(concepts,store_path)
+    app.register_blueprint(view_routes(views))
+    search = build_search(survey,concepts,cohorts,views)
+    app.register_blueprint(search_routes(search))
     app.register_blueprint(cohort_routes(cohorts,rules))
     app.register_blueprint(rule_routes(rules,cohorts))
     app.register_blueprint(concept_routes(concepts,distributions,lambda concept,waves: asdict(concept_detail(concept,waves))))
@@ -770,4 +773,5 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         concepts.search('',100)  # the automatic concepts of the largest search page
         quality.counts(None)  # the data-quality flag index
         households.warm()  # the household component index
+        search.warm()  # the variable columns and curated concepts that search ranks
     return app
