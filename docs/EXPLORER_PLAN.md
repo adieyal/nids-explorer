@@ -8,7 +8,7 @@ The explorer has about 3,500 source variables. Today it exposes six fixed overvi
 
 The spine is one idea: **a concept** (a named, wave-harmonised variable) and **a predicate** (a condition over concepts). Filters, domains, transitions, cohorts, rules and life events are all built from these two.
 
-Each phase is split into PRs of at most 20 production files. Sizes: S ≈ 1 PR, M ≈ 2–3 PRs, L ≈ 4+ PRs. Every phase starts with a design agreement; the open questions listed here are the agenda.
+Each phase is split into PRs of at most 20 production files. Sizes: S ≈ 1 PR, M ≈ 2–3 PRs, L ≈ 4+ PRs. Every phase starts with a design agreement; the open questions listed here are the agenda. Approved exceptions (2026-11-14): P6-1 (24 files counting empty `__init__.py` and deletions), P6-4 (21; every exhaustive match over rule nodes had to handle the new kinds) and P6-8 (21).
 
 ## Priority order
 
