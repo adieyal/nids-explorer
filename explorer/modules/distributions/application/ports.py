@@ -23,6 +23,14 @@ class GroupCounts:
 
 
 @dataclass(frozen=True)
+class StatePeople:
+    """Who holds each state of a person concept in one wave, over everyone; `observed` is everyone holding any state."""
+
+    states: Mapping[str, frozenset[int]]
+    observed: frozenset[int]
+
+
+@dataclass(frozen=True)
 class Counts:
     groups: tuple[GroupCounts, ...]
     current: ConceptValue | None
@@ -37,6 +45,11 @@ class ValueCounts(Protocol):
     def outcomes(self, plan: ValuePlan) -> Mapping[Outcome, int]:
         """How many rows of the concept relation for everyone have each `(state, missing_reason)`; `plan` must have a
         source."""
+        ...
+
+    def state_people(self, plan: ValuePlan) -> StatePeople:
+        """The people of the concept relation for everyone, by state; `plan` must be collected, a category and a
+        person plan."""
         ...
 
     def tally(
@@ -64,3 +77,7 @@ class ConceptPlans(Protocol):
         ...
 
     def plan(self, key: str, wave: int) -> ValuePlan: ...
+
+    def revision(self) -> int:
+        """Changes whenever a concept's meaning may change."""
+        ...
