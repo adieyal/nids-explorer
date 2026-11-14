@@ -15,6 +15,8 @@ from explorer.modules.concepts import (
     State,
     Tally,
     ValuePlan,
+    WeightKind,
+    WeightPlan,
 )
 from explorer.modules.distributions import Bar, Category, Comparison, Distribution, SideCounts
 from explorer.modules.rules import And, FixedWave, InStates, ViewWave
@@ -33,6 +35,7 @@ from explorer.modules.trajectories import (
     TrajectoriesFacade,
     TrajectoryPlan,
     WaveCondition,
+    WeightedPaths,
     class_filter,
 )
 from explorer.modules.trajectories.domain.attrition import (
@@ -204,6 +207,9 @@ class FakePlans:
         found = self.get_concept(key)
         return ValuePlan(key, wave, found.entity, found.kind, (), None, None)
 
+    def weight_plan(self, kind: WeightKind, wave: int) -> WeightPlan:
+        raise AssertionError('attrition reads no weight')
+
 
 class FakeReader:
     def __init__(
@@ -220,6 +226,9 @@ class FakeReader:
     def paths(self, plan: TrajectoryPlan, cohort: Cohort) -> Mapping[tuple[Observation, ...], int]:
         self.path_calls.append((plan, cohort))
         return self._paths
+
+    def weighted_paths(self, plan: TrajectoryPlan, cohort: Cohort, weight: WeightPlan) -> WeightedPaths:
+        raise AssertionError('attrition reads no weight')
 
     def members(
         self, plan: TrajectoryPlan, cohort: Cohort, selection: Selection, limit: int | None, offset: int

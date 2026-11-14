@@ -1,9 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from dataclasses import dataclass
 from typing import Protocol
 
-from explorer.modules.concepts import Concept, ValuePlan
+from explorer.modules.concepts import Concept, Tally, ValuePlan, WeightKind, WeightPlan
 from explorer.modules.distributions import Comparison
 from explorer.modules.rules import And
 
@@ -16,6 +17,14 @@ class ConceptPlans(Protocol):  # satisfied by ConceptsFacade, as in distribution
 
     def plan(self, key: str, wave: int) -> ValuePlan: ...
 
+    def weight_plan(self, kind: WeightKind, wave: int) -> WeightPlan: ...
+
+
+@dataclass(frozen=True)
+class WeightedPaths:
+    paths: Mapping[tuple[Observation, ...], Tally]  # the cohort members who carry the weight, per observation path
+    uncovered: int  # cohort members without it
+
 
 class TrajectoryReader(Protocol):
     def values(self, plan: TrajectoryPlan, cohort: Cohort, waves: tuple[int, ...]) -> Mapping[int, Mapping[float, int]]:
@@ -26,6 +35,12 @@ class TrajectoryReader(Protocol):
     def paths(self, plan: TrajectoryPlan, cohort: Cohort) -> Mapping[tuple[Observation, ...], int]:
         """How many cohort members share each four-wave tuple of observations. A number's plan must have edges in
         every wave (raise ValueError otherwise)."""
+        ...
+
+    def weighted_paths(self, plan: TrajectoryPlan, cohort: Cohort, weight: WeightPlan) -> WeightedPaths:
+        """`paths` for the members who carry the weight: per tuple, how many and their weight sum. A member has no
+        weight when they have no row in the weight's relation, when it is null or not above zero, or, for a
+        resident-only weight, when they are not resident in the weight's wave; they are counted in `uncovered`."""
         ...
 
     def members(

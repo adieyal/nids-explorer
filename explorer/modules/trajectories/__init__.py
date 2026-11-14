@@ -1,8 +1,8 @@
 """Trajectories: a cohort followed across the four waves for any concept, and one person's timeline."""
 
 from .application.dtos import MemberPage, PersonMarks
-from .application.errors import PersonNotFound
-from .application.ports import BaselineCompare, ConceptPlans, TrajectoryReader
+from .application.errors import PersonNotFound, WeightsUnavailable
+from .application.ports import BaselineCompare, ConceptPlans, TrajectoryReader, WeightedPaths
 from .domain.attrition import (
     CLASS_ORDER,
     DEFAULT_BASELINE_CONCEPTS,
@@ -30,6 +30,7 @@ from .domain.observations import (
 from .domain.states import StateKind, StateSpace, TrajectoryState
 from .domain.timeline import TIMELINE_HEADER, PersonTimeline, TimelineRow, WaveStatus
 from .domain.trajectory import Flow, Trajectory, TransitionMatrix, WaveCounts
+from .domain.weighting import Weighting
 from .facade import TrajectoriesFacade
 
 __all__ = [
@@ -70,5 +71,8 @@ __all__ = [
     'WaveCounts',
     'WavePlan',
     'WaveStatus',
+    'WeightedPaths',
+    'Weighting',
+    'WeightsUnavailable',
     'class_filter',
 ]
