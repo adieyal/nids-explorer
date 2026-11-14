@@ -6,9 +6,12 @@ import type { Concept, WaveCoverage } from "../api";
 import { WAVES } from "../labels";
 import styles from "./ConceptCoverage.module.css";
 
+// What coverage reads of a concept; a user concept has no sources.
+type Covered = Pick<Concept, "kind" | "entity" | "states" | "waves">;
+
 // A category concept's states with their categorical slots, in state order;
 // past eight states the rest fold into the eighth, "Other".
-function stackedStates(concept: Concept): {
+function stackedStates(concept: Covered): {
   states: StackedState[];
   slotKey: (state: string) => string;
 } {
@@ -33,7 +36,7 @@ export function ConceptCoverage({
   concept,
   coverage,
 }: {
-  concept: Concept;
+  concept: Covered;
   coverage: WaveCoverage[];
 }) {
   const byWave = new Map(coverage.map((entry) => [entry.wave, entry])),

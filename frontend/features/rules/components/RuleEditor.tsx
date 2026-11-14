@@ -43,7 +43,13 @@ export const CHECK_DELAY_MS = 300;
 
 type Mode =
   | { mode: "rule"; onCheck: (result: RuleCheck | null) => void }
-  | { mode: "definition"; onCheck: (result: DefinitionCheck | null) => void };
+  | {
+      mode: "definition";
+      // The user concept being edited, sent with the check so that cycles
+      // through it are found.
+      conceptKey?: string;
+      onCheck: (result: DefinitionCheck | null) => void;
+    };
 
 export type RuleEditorProps = {
   value: string;
@@ -62,6 +68,7 @@ export type RuleEditorProps = {
 // failed (the editor shows why).
 export function RuleEditor(props: RuleEditorProps) {
   const { value, mode, wave, cohort } = props,
+    conceptKey = props.mode === "definition" ? props.conceptKey : undefined,
     host = useRef<HTMLDivElement>(null),
     view = useRef<EditorView | null>(null),
     latest = useRef(props),
@@ -117,7 +124,7 @@ export function RuleEditor(props: RuleEditorProps) {
       const request =
         mode === "rule"
           ? checkRule({ text: value, wave, cohort, count: true, sql: false }, controller.signal)
-          : checkDefinition(value, null, controller.signal);
+          : checkDefinition(value, conceptKey ?? null, controller.signal);
       request.then(
         (result) => {
           if (controller.signal.aborted) return;
@@ -135,7 +142,7 @@ export function RuleEditor(props: RuleEditorProps) {
       clearTimeout(timer);
       controller.abort();
     };
-  }, [value, mode, wave, cohort]);
+  }, [value, mode, wave, cohort, conceptKey]);
 
   return (
     <div className={styles.field}>
