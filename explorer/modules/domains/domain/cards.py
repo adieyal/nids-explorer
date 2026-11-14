@@ -6,7 +6,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 
 from explorer.modules.concepts import Concept, Entity, Kind, Source, SurveyModule
-from explorer.modules.distributions import NumericPosition, SamplePosition
+from explorer.modules.distributions import NumericPosition, SamplePosition, Weighting
 
 POPULATIONS = {
     SurveyModule.HOUSEHOLD_DERIVED: 'households',
@@ -48,6 +48,9 @@ class ConceptCard:
     categories: tuple[CategoryBar, ...]
     same_percent: float | None
     explanation: str
+    # Weighted only: the units behind `total`, and how the group was weighted (docs/design/phase7.md §2.5).
+    n: int | None = None
+    weighting: Weighting | None = None
 
 
 def not_collected_card(concept: Concept, wave: int) -> ConceptCard:
@@ -132,6 +135,8 @@ def concept_card(
         bars,
         position.same_percent,
         explanation,
+        position.n,
+        position.weighting,
     )
 
 

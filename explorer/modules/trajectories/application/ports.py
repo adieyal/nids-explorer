@@ -56,7 +56,14 @@ class TrajectoryReader(Protocol):
 
 class BaselineCompare(Protocol):  # satisfied by DistributionsFacade
     def compare_distribution(
-        self, key: str, wave: int, persons_a: frozenset[int] | None, persons_b: frozenset[int], current: And | None
+        self,
+        key: str,
+        wave: int,
+        persons_a: frozenset[int] | None,
+        persons_b: frozenset[int],
+        current: And | None,
+        weight: WeightKind | None = None,
     ) -> Comparison:
-        """The concept's distribution in `wave` for both groups of people on one shared axis."""
+        """The concept's distribution in `wave` for both groups of people on one shared axis; with a `weight`, the
+        cross-sectional estimate of each group."""
         ...

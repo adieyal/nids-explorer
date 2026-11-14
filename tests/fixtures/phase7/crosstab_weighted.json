@@ -161,11 +161,12 @@
   "total": 27245392,
   "n": 16025,
   "missing": 21258873,
+  "missing_n": 14261,
   "weighting": {
     "kind": "cs",
     "concept": "household_weight",
     "wave": 2,
-    "unit": "person",
+    "unit": "people",
     "covered": 30286,
     "uncovered": 4930,
     "population": 48504265

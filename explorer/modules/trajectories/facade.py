@@ -87,9 +87,10 @@ class TrajectoriesFacade:
         """Raises `PersonNotFound` when the person has no person_wave row in any wave."""
         return timeline(self._concepts, self._reader, pid, domain_keys)
 
-    def attrition(self, cohort: Cohort, at: int, keys: Sequence[str]) -> Attrition:
+    def attrition(self, cohort: Cohort, at: int, keys: Sequence[str], weight: WeightKind | None = None) -> Attrition:
         """Who of the cohort is retained, attrited, not followed, deceased, without evidence or unrecorded in each later
         wave, and how the retained and attrited at `at` differed at the baseline on each of `keys`. Raises
         `InvalidTrajectory` for a cohort without a later wave, `at` not after the baseline, more than 12 keys or an
-        unknown key."""
-        return attrition(self._concepts, self._reader, self._compare, cohort, at, keys)
+        unknown key. With `weight` (`WeightKind.CROSS_SECTIONAL`), the counts are estimates with their `n` and the
+        result carries a `weighting`; `WeightsUnavailable` for a panel weight."""
+        return attrition(self._concepts, self._reader, self._compare, cohort, at, keys, weight)

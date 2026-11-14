@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Sequence
 
-from explorer.modules.concepts import ConceptNotFound, ConceptsFacade, Entity
+from explorer.modules.concepts import ConceptNotFound, ConceptsFacade, Entity, WeightKind
 from explorer.modules.distributions import DistributionsFacade
 
 from ..domain.cards import ConceptCard, concept_card, not_collected_card
@@ -22,9 +22,12 @@ def domain_cards(
     hhid: int | None,
     persons: frozenset[int] | None,
     cohort_name: str | None,
+    weight: WeightKind | None = None,
 ) -> tuple[ConceptCard, ...]:
     """One card per key for person `pid` (None: no person, for household concepts only), reading household concepts
-    for household `hhid`. Raises `ConceptNotFound` for a key that names no concept."""
+    for household `hhid`. With `weight`, each card ranks the record among the units that carry the wave's
+    cross-sectional weight. Raises `ConceptNotFound` for a key that names no concept, and `WeightsUnavailable` for a
+    panel weight."""
     cards: list[ConceptCard] = []
     for key in keys:
         concept = concepts.get_concept(key)
@@ -33,7 +36,7 @@ def domain_cards(
             cards.append(not_collected_card(concept, wave))
             continue
         current = pid if concept.entity is Entity.PERSON else hhid
-        position = distributions.position(plan, current=current, persons=persons)
+        position = distributions.position(plan, current=current, persons=persons, weight=weight)
         variable = concepts.source_variable(wave, position.source) if position.source is not None else None
         labels = variable.codes if variable is not None else {}
         cards.append(concept_card(concept, wave, position, labels, hhid is not None, cohort_name))

@@ -8,7 +8,7 @@
     "kind": "cs",
     "concept": "household_weight",
     "wave": 1,
-    "unit": "person",
+    "unit": "people",
     "covered": 15846,
     "uncovered": 1359,
     "population": 26829793
@@ -172,6 +172,10 @@
       "missing": {
         "no_record": 121038,
         "missing_code": 30642
+      },
+      "missing_n": {
+        "no_record": 77,
+        "missing_code": 19
       }
     },
     {
@@ -199,6 +203,10 @@
       "missing": {
         "no_record": 674901,
         "missing_code": 169132
+      },
+      "missing_n": {
+        "no_record": 398,
+        "missing_code": 100
       }
     },
     {
@@ -226,6 +234,10 @@
       "missing": {
         "no_record": 576903,
         "missing_code": 143420
+      },
+      "missing_n": {
+        "no_record": 342,
+        "missing_code": 85
       }
     },
     {
@@ -253,6 +265,10 @@
       "missing": {
         "no_record": 590332,
         "missing_code": 147183
+      },
+      "missing_n": {
+        "no_record": 348,
+        "missing_code": 87
       }
     }
   ],

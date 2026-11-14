@@ -8,27 +8,27 @@ from dataclasses import asdict, astuple, dataclass, fields as dataclass_fields
 import io
 from pathlib import Path
 from types import MappingProxyType
-from typing import Iterable, Iterator
+from typing import Iterable, Iterator, Mapping
 from weakref import finalize
 
 from flask import Flask, Response, abort, request, url_for, g
 from werkzeug.exceptions import BadRequest, HTTPException
 
-from .data import Dataset, Filters, Module, Person, Sort, PERSON_MODULES, HOUSEHOLD_MODULES
+from .data import Dataset, Filters, Module, Person, Sort, Summary, PERSON_MODULES, HOUSEHOLD_MODULES
 from .modules.households import HouseholdNotFound
 from .modules.domains import DomainConflict, DomainNotFound, InvalidDomain
 from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, StoryData, HouseholdData,
                        VariablesData, FamilyTableBuilder,
                        PredicateData, WireIndicatorCard, FamilySnapshot, RESIDENCY_VIEWS, concept_detail, domain_indicators, field_values, indicator_metadata,
                        story_snapshots, variable_id)
-from .api import VERSUS, Versus, cohort_routes, concept_routes, flag_json, kinship_routes, quality_routes, ref_json, rule_routes, scope, scope_errors, search_routes, trajectories_blueprint, view_routes
+from .api import VERSUS, Versus, cohort_routes, concept_routes, flag_json, kinship_routes, quality_routes, ref_json, rule_routes, scope, scope_errors, search_routes, trajectories_blueprint, unit_name, view_routes, weight_parameter, weighting_json, weights_errors
 from .api.scope import error_response
 from .composition import STORE_PATH, Seeds, build_cohorts, build_concepts, build_distributions, build_domains, build_households, build_kinship, build_quality, build_relations, build_rules, build_search, build_trajectories, build_views, check_concepts, connect, warm_life_events
 from .modules.cohorts import ResolvedCohort
-from .modules.concepts import ConceptNotFound, Entity, Kind, Provenance
+from .modules.concepts import ConceptNotFound, Entity, Kind, MissingReason, Provenance, WeightKind
 from .modules.distributions import Category, Comparison, Crosstab, CrosstabSide, Distribution, InvalidStateRequest
 from .modules.rules import And, FilterSyntaxError, InRange, Issue, RulesFacade
-from .modules.trajectories import Cohort, Observation, PersonNotFound, TimelineRow
+from .modules.trajectories import DEATH_CONCEPT, Cohort, Observation, PersonNotFound, TimelineRow
 
 PAGE_SIZE = 40
 MEMBER_COLUMNS = [field.name for field in dataclass_fields(Person)]
@@ -58,17 +58,26 @@ class Selection:
         legacy=self.filters.predicate_filters()
         return tuple(text for text in self.texts if text not in legacy)
 
-def unit_name(unit: Entity) -> str:
-    return 'households' if unit is Entity.HOUSEHOLD else 'people'
+@dataclass(frozen=True)
+class WeightedSummary(Summary):
+    """A summary with the population estimates of its covered people and their households (docs/design/phase7.md §2.5)."""
+    weighted: dict[str, int]
 
 def chart_heading(category: Category) -> dict[str, object]:
     return {'key':category.key,'label':category.label}
 
+def counted_by_reason(found: Mapping[MissingReason, int]) -> dict[str, int]:
+    return {reason.value:count for reason,count in found.items()}
+
 def distribution_json(chart: Distribution, rules: RulesFacade) -> dict[str, object]:
-    """The `/distribution` payload for one concept: bars for a category, buckets for a number or money concept."""
-    payload: dict[str, object] = {'concept':chart.concept.key,'kind':chart.concept.kind.value,'unit':unit_name(chart.unit),'total':chart.total,'missing':{reason.value:count for reason,count in chart.missing.items()}}
+    """The `/distribution` payload for one concept: bars for a category, buckets for a number or money concept. Weighted,
+    counts are estimates and `n` fields hold the units behind them (docs/design/phase7.md §2.5)."""
+    payload: dict[str, object] = {'concept':chart.concept.key,'kind':chart.concept.kind.value,'unit':unit_name(chart.unit),'total':chart.total,'missing':counted_by_reason(chart.missing)}
+    if chart.weighting is not None:
+        payload.update(n=chart.n,weighting=weighting_json(chart.weighting,chart.unit),missing_n=counted_by_reason(chart.missing_n or {}))
+    counted = lambda bar: {} if bar.n is None else {'n':bar.n}
     if chart.concept.kind is Kind.CATEGORY:
-        payload['bars']=[{**chart_heading(bar.category),'count':bar.count,'percent':bar.percent,
+        payload['bars']=[{**chart_heading(bar.category),'count':bar.count,**counted(bar),'percent':bar.percent,
                           'filters':rules.format_filters(bar.drill)} for bar in chart.bars]
         return payload
     buckets=[]
@@ -76,7 +85,7 @@ def distribution_json(chart: Distribution, rules: RulesFacade) -> dict[str, obje
         bounds=bar.category.condition
         assert isinstance(bounds,InRange)
         buckets.append({'label':bar.category.label,'minimum':bounds.minimum,'maximum':bounds.maximum,
-                        'upper_inclusive':bounds.upper_inclusive,'count':bar.count,'percent':bar.percent,
+                        'upper_inclusive':bounds.upper_inclusive,'count':bar.count,**counted(bar),'percent':bar.percent,
                         'filters':rules.format_filters(bar.drill)})
     return {**payload,'buckets':buckets,'median':chart.median,'quartiles':list(chart.quartiles) if chart.quartiles else None}
 
@@ -84,22 +93,33 @@ def side_json(found: Comparison) -> dict[str, object]:
     """Side B of a compared `/distribution` chart (docs/design/phase4.md §5.3), on side A's bars."""
     side=found.b
     payload: dict[str, object] = {'total':side.total,'counts':list(side.counts),'percents':list(side.percents),
-                                  'missing':{reason.value:count for reason,count in side.missing.items()}}
+                                  'missing':counted_by_reason(side.missing)}
     if found.a.concept.kind is not Kind.CATEGORY:
         payload['median']=side.median
+    if side.weighting is not None:
+        payload.update(n=side.n,counts_n=list(side.counts_n or ()),missing_n=counted_by_reason(side.missing_n or {}),
+                       weighting=weighting_json(side.weighting,found.a.unit))
     return payload
 
-def crosstab_side_json(side: CrosstabSide) -> dict[str, object]:
-    return {'total':side.total,'cells':[[{'count':cell.count,'row_percent':cell.row_percent} for cell in line] for line in side.cells],
+def crosstab_side_json(side: CrosstabSide, unit: Entity) -> dict[str, object]:
+    payload: dict[str, object] = {'total':side.total,'cells':[[{'count':cell.count,'row_percent':cell.row_percent,**({} if cell.n is None else {'n':cell.n})} for cell in line] for line in side.cells],
             'row_totals':list(side.row_totals),'column_totals':list(side.column_totals),'missing':side.missing}
+    if side.weighting is not None:
+        payload.update(row_n=list(side.row_n or ()),column_n=list(side.column_n or ()),n=side.n,missing_n=side.missing_n,
+                       weighting=weighting_json(side.weighting,unit))
+    return payload
 
 def crosstab_json(chart: Crosstab, rules: RulesFacade) -> dict[str, object]:
     """The `/distribution` payload for a concept split by another; `missing` counts units missing either value."""
-    return {'concept':chart.concept.key,'by':chart.by.key,'unit':unit_name(chart.unit),
+    payload: dict[str, object] = {'concept':chart.concept.key,'by':chart.by.key,'unit':unit_name(chart.unit),
             'rows':[chart_heading(row) for row in chart.rows],'columns':[chart_heading(column) for column in chart.columns],
-            'cells':[[{'count':cell.count,'row_percent':cell.row_percent,'filters':rules.format_filters(cell.drill)}
+            'cells':[[{'count':cell.count,**({} if cell.n is None else {'n':cell.n}),'row_percent':cell.row_percent,'filters':rules.format_filters(cell.drill)}
                       for cell in line] for line in chart.cells],
             'row_totals':chart.row_totals,'column_totals':chart.column_totals,'total':chart.total,'missing':chart.missing}
+    if chart.weighting is not None:
+        payload.update(row_n=list(chart.row_n or ()),column_n=list(chart.column_n or ()),n=chart.n,missing_n=chart.missing_n,
+                       weighting=weighting_json(chart.weighting,chart.unit))
+    return payload
 
 def create_app(store_path: Path = STORE_PATH, warm: bool = False, seeds: Seeds = MappingProxyType({})) -> Flask:
     """`warm` does the lazy per-process work now (about 3 s) so the first request after a restart is not the slow one.
@@ -130,6 +150,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False, seeds: Seeds =
     app.register_blueprint(rule_routes(rules,cohorts))
     app.register_blueprint(concept_routes(concepts,distributions,lambda concept,waves: asdict(concept_detail(concept,waves))))
     app.register_blueprint(scope_errors())
+    app.register_blueprint(weights_errors())
     trajectory_facade = build_trajectories(survey,concepts,distributions,relations)
     quality = build_quality(concepts)
     catalog=MetadataCatalog(database,concepts,domains,tuple(flag_json(flag) for flag in quality.flags()))
@@ -189,9 +210,9 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False, seeds: Seeds =
         current=filters()
         return requested(current if active is None else current.at_wave(active.wave)),active
 
-    def render_page(page: str, wire: PageData, compare: dict[str, object] | None = None) -> Response:
+    def render_page(page: str, wire: PageData, compare: dict[str, object] | None = None, weighted: dict[str, object] | None = None) -> Response:
         extra={} if compare is None else {'compare':compare}
-        return app.json.response(page=page,data=wire,metadata_version=metadata_version,**extra)
+        return app.json.response(page=page,data=wire,metadata_version=metadata_version,**extra,**(weighted or {}))
 
     @app.after_request
     def no_store(response: Response) -> Response:
@@ -274,22 +295,38 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False, seeds: Seeds =
             context.update(from_household=str(household),from_wave=str(wave),from_residents=residents)
         return context
 
+    def weighted_summary(summary: Summary, wave: int, persons: frozenset[int] | None, predicate: And | None,
+                         weight: WeightKind | None) -> tuple[Summary, dict[str, object] | None]:
+        """`summary`, and how it was weighted, with the population estimates of the selection's people and of their
+        households at `wave` (docs/design/phase7.md §2.5). The estimates are the weighted totals of the interview outcome
+        (every person with a record) and of the household weight (every household), which carry no other filter."""
+        if weight is None:
+            return summary,None
+        people=distributions.distribution(DEATH_CONCEPT,wave,persons,predicate,weight)
+        households=distributions.distribution('household_weight',wave,persons,predicate,weight)
+        assert people.weighting is not None and households.weighting is not None
+        return (WeightedSummary(**asdict(summary),weighted={'people':people.weighting.population,'households':households.weighting.population}),
+                weighting_json(people.weighting,people.unit))
+
     @app.get('/')
     def overview() -> Response:
         current = filters()
         chosen = requested(current)
         sort = selected_sort()
+        weight = weight_parameter(request)
         other = versus()
         compare = None
         if other is not None:  # the summary cards only; the people list is not compared
             with Dataset(scope_ids=members_of(other),selected=matching(chosen)) as data:
-                compare = compare_json(other,{'summary':data.summary(current.wave)})
+                side,weighting = weighted_summary(data.summary(current.wave),current.wave,narrowed(other.members,chosen),chosen.predicate,weight)
+                compare = compare_json(other,{'summary':side,**({} if weight is None else {'weighting':weighting})})
         with dataset(chosen) as data:
-            summary = data.summary(current.wave)
+            summary,weighting = weighted_summary(data.summary(current.wave),current.wave,population(chosen),chosen.predicate,weight)
             pages = max(1,(summary.total+PAGE_SIZE-1)//PAGE_SIZE)
             page = min(positive_parameter('page'),pages)
             people=data.people(current.wave,PAGE_SIZE,(page-1)*PAGE_SIZE,sort)
-            return render_page('overview',OverviewData(current,sort,summary,people,page,pages,chosen.data),compare)
+            return render_page('overview',OverviewData(current,sort,summary,people,page,pages,chosen.data),compare,
+                               None if weight is None else {'weighting':weighting})
 
     def narrowed(members: frozenset[int] | None, chosen: Selection) -> frozenset[int] | None:
         """The people the filters select, within `members`; None means everyone."""
@@ -312,18 +349,19 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False, seeds: Seeds =
         if not key:
             abort(400,description='Choose a concept to chart.')
         persons=population(chosen)
+        weight=weight_parameter(request)
         other=versus()
         try:
             if other is not None:  # both sides on one axis; the filters narrow both
                 persons_b=narrowed(other.members,chosen)
                 if by:
-                    found=distributions.compare_crosstab(key,by,current.wave,persons,persons_b,chosen.predicate)
-                    return app.json.response({**crosstab_json(found.a,rules),'compare':compare_json(other,crosstab_side_json(found.b))})
-                compared=distributions.compare_distribution(key,current.wave,persons,persons_b,chosen.predicate)
+                    found=distributions.compare_crosstab(key,by,current.wave,persons,persons_b,chosen.predicate,weight)
+                    return app.json.response({**crosstab_json(found.a,rules),'compare':compare_json(other,crosstab_side_json(found.b,found.a.unit))})
+                compared=distributions.compare_distribution(key,current.wave,persons,persons_b,chosen.predicate,weight)
                 return app.json.response({**distribution_json(compared.a,rules),'compare':compare_json(other,side_json(compared))})
             if by:
-                return app.json.response(crosstab_json(distributions.crosstab(key,by,current.wave,persons,chosen.predicate),rules))
-            return app.json.response(distribution_json(distributions.distribution(key,current.wave,persons,chosen.predicate),rules))
+                return app.json.response(crosstab_json(distributions.crosstab(key,by,current.wave,persons,chosen.predicate,weight),rules))
+            return app.json.response(distribution_json(distributions.distribution(key,current.wave,persons,chosen.predicate,weight),rules))
         except ConceptNotFound as error:
             abort(400,description=f'No concept is called {error.args[0]!r}.')
 
@@ -468,6 +506,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False, seeds: Seeds =
     def person_timeline(pid: int) -> Response:
         selected_domain=domains.get_domain(request.args.get('domain','finances'))
         wave=filters().wave
+        weight=weight_parameter(request)
         try:
             found=trajectory_facade.timeline(pid,selected_domain.concepts)
         except PersonNotFound as error:
@@ -485,10 +524,13 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False, seeds: Seeds =
         if cell in shown:
             active=active_cohort()
             card=domains.card(cell,wave,pid=pid,hhid=found.waves[wave-1].hhid,
-                persons=active.members if active else None,cohort_name=active.ref.name if active else None)
-            detail={'card':WireIndicatorCard(card.concept,catalog.by_field[(wave,card.source.module.value,card.source.column)] if card.source else None,
+                persons=active.members if active else None,cohort_name=active.ref.name if active else None,weight=weight)
+            wire=WireIndicatorCard(card.concept,catalog.by_field[(wave,card.source.module.value,card.source.column)] if card.source else None,
                 card.value,card.raw,card.available,card.population,card.total,card.excluded,card.numeric,card.categories,
-                card.same_percent,card.explanation),'indicator':indicator_metadata(concepts.get_concept(cell))}
+                card.same_percent,card.explanation)
+            if weight is not None:  # the estimate's units, and how the comparison group was weighted
+                wire={**asdict(wire),'n':card.n,'weighting':weighting_json(card.weighting,concepts.get_concept(cell).entity)}
+            detail={'card':wire,'indicator':indicator_metadata(concepts.get_concept(cell))}
         return app.json.response(pid=pid,domain=selected_domain.id,
             waves=[{'wave':status.wave,'status':status.status,'hhid':status.hhid} for status in found.waves],
             rows=rows,concepts=described,detail=detail,flags=person_flags(pid))

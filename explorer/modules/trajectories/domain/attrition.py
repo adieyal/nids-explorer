@@ -16,6 +16,7 @@ from explorer.modules.distributions import Comparison
 from explorer.modules.rules import FixedWave, InStates
 
 from .observations import DEATH_CONCEPT, Observation, WaveCondition
+from .weighting import Weighting
 
 
 class AttritionClass(StrEnum):
@@ -84,6 +85,9 @@ class Attrition:
     waves: tuple[AttritionWave, ...]  # every wave after the baseline
     rate: float | None  # overall, at `at`
     comparisons: tuple[BaselineComparison, ...]
+    # Weighted only (None otherwise): how the cohort was weighted. Every tally then holds the people behind each
+    # estimate (`n`) and their weight sum (`weight`).
+    weighting: Weighting | None = None
 
 
 def attrition_class(observation: Observation) -> AttritionClass:
@@ -127,40 +131,54 @@ def attrition_rate(retained: Tally, attrited: Tally) -> float | None:
 
 
 def attrition_waves(
-    paths: Mapping[tuple[Observation, ...], int], waves: tuple[int, ...], baseline_wave: int
+    paths: Mapping[tuple[Observation, ...], int | Tally], waves: tuple[int, ...], baseline_wave: int
 ) -> tuple[AttritionWave, ...]:
     """Each wave after the baseline, with how many members are in each class; `paths` holds one observation per wave
-    of `waves`, with how many members share it."""
+    of `waves`, with how many members share it (a count, or a `Tally` of their number and weight)."""
     later = [position for position, wave in enumerate(waves) if wave > baseline_wave]
-    counts = {position: dict.fromkeys(CLASS_ORDER, 0) for position in later}
-    for observations, count in paths.items():
+    counts = {position: dict.fromkeys(CLASS_ORDER, Tally(0, 0.0)) for position in later}
+    for observations, shared in paths.items():
+        found = _tally(shared) if isinstance(shared, int) else shared
         for position in later:
-            counts[position][attrition_class(observations[position])] += count
+            cls = attrition_class(observations[position])
+            held = counts[position][cls]
+            counts[position][cls] = Tally(held.n + found.n, held.weight + found.weight)
     return tuple(
-        AttritionWave(waves[position], tuple(_tally(counts[position][cls]) for cls in CLASS_ORDER))
-        for position in later
+        AttritionWave(waves[position], tuple(counts[position][cls] for cls in CLASS_ORDER)) for position in later
     )
 
 
 def baseline_comparison(comparison: Comparison) -> BaselineComparison:
-    """The retained (side A) and attrited (side B) members' baseline distribution as rates per state or bucket."""
+    """The retained (side A) and attrited (side B) members' baseline distribution as rates per state or bucket. A
+    weighted comparison's counts are estimates with the units behind them in `n`; its tallies hold both."""
     retained, attrited = comparison.a, comparison.b
+    weighted = retained.weighting is not None
+    attrited_n = attrited.counts_n if attrited.counts_n is not None else attrited.counts
     return BaselineComparison(
         retained.concept.key,
         retained.unit,
         tuple(
-            _row(bar.category.key, bar.category.label, _tally(bar.count), _tally(count))
-            for bar, count in zip(retained.bars, attrited.counts, strict=True)
+            _row(
+                bar.category.key,
+                bar.category.label,
+                _tally(bar.count, bar.n if weighted else None),
+                _tally(count, n if weighted else None),
+            )
+            for bar, count, n in zip(retained.bars, attrited.counts, attrited_n, strict=True)
         ),
-        (_tally(sum(retained.missing.values())), _tally(sum(attrited.missing.values()))),
+        (_missing(retained.missing, retained.missing_n), _missing(attrited.missing, attrited.missing_n)),
         None if retained.concept.kind is Kind.CATEGORY else (retained.median, attrited.median),
     )
+
+
+def _missing(missing: Mapping[MissingReason, int], found: Mapping[MissingReason, int] | None) -> Tally:
+    return _tally(sum(missing.values()), None if found is None else sum(found.values()))
 
 
 def _row(key: str, label: str, retained: Tally, attrited: Tally) -> BaselineRow:
     return BaselineRow(key, label, retained, attrited, attrition_rate(retained, attrited))
 
 
-def _tally(count: int) -> Tally:
-    """An unweighted tally."""
-    return Tally(count, float(count))
+def _tally(count: int, n: int | None = None) -> Tally:
+    """An unweighted tally, or, with `n`, an estimate of `count` from `n` units."""
+    return Tally(count if n is None else n, float(count))
