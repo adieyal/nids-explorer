@@ -16,7 +16,7 @@ from .domain.definitions import (
 from .domain.documents import PredicateDocumentError, from_document, to_document
 from .domain.evaluation import Missing, ReadingValue, Truth, derive, evaluate
 from .domain.formatting import format_compact, format_definition, format_filters, format_readable
-from .domain.grounding import ground, readings
+from .domain.grounding import definition_readings, ground, readings
 from .domain.inference import Inferred, infer
 from .domain.parser import ParsedDefinition, ParsedRule, parse_definition, parse_filters, parse_rule
 from .domain.spans import FilterSyntaxError, Path, RuleSyntaxError, Span
@@ -55,6 +55,7 @@ from .domain.tree import (
     WaveVar,
     concepts_read,
     conditions,
+    value_concepts,
     wave_number,
 )
 from .facade import LanguageFacade
@@ -122,6 +123,7 @@ __all__ = [
     'concepts_read',
     'conditions',
     'definition_from_document',
+    'definition_readings',
     'definition_to_document',
     'derive',
     'evaluate',
@@ -138,5 +140,6 @@ __all__ = [
     'parse_rule',
     'readings',
     'to_document',
+    'value_concepts',
     'wave_number',
 ]

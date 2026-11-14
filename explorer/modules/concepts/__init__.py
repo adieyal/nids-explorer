@@ -1,8 +1,24 @@
 """Concepts: curated, wave-harmonised definitions of survey variables."""
 
-from .application.dtos import ConceptSummary, ValidationReport
-from .application.errors import ConceptDefinitionError, ConceptNotFound
-from .application.ports import ConceptRepository, ConceptValues, RawVariables, VariableCatalogue
+from .application.dtos import (
+    ConceptSummary,
+    DefinitionCheck,
+    Diagnostic,
+    NewConcept,
+    Status,
+    StoredConcept,
+    UserConceptSummary,
+    ValidationReport,
+)
+from .application.errors import (
+    ConceptConflict,
+    ConceptDefinitionError,
+    ConceptInUse,
+    ConceptInvalid,
+    ConceptNotFound,
+    InvalidConceptRequest,
+)
+from .application.ports import ConceptRepository, ConceptValues, RawVariables, UserConceptStore, VariableCatalogue
 from .domain.automatic import RawVariable
 from .domain.model import (
     Binding,
@@ -25,19 +41,26 @@ from .facade import ConceptsFacade
 __all__ = [
     'Binding',
     'Concept',
+    'ConceptConflict',
     'ConceptDefinitionError',
+    'ConceptInUse',
+    'ConceptInvalid',
     'ConceptNotFound',
     'ConceptRepository',
     'ConceptSummary',
     'ConceptValue',
     'ConceptValues',
     'ConceptsFacade',
+    'DefinitionCheck',
     'DerivedPlan',
+    'Diagnostic',
     'Entity',
     'FrozenMap',
+    'InvalidConceptRequest',
     'Issue',
     'Kind',
     'MissingReason',
+    'NewConcept',
     'Provenance',
     'RawVariable',
     'RawVariables',
@@ -45,8 +68,12 @@ __all__ = [
     'Source',
     'SourceVariable',
     'State',
+    'Status',
+    'StoredConcept',
     'SurveyModule',
     'Tally',
+    'UserConceptStore',
+    'UserConceptSummary',
     'ValidationReport',
     'ValuePlan',
     'VariableCatalogue',

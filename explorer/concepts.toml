@@ -983,3 +983,24 @@ module = "proxy"
 column = "p_dob_y"
 group = "reported"
 missing = [-9, -8, -5, -3, 3333, 5555, 8888, 9999]
+
+# Derived concepts (docs/adr/0014-derived-concepts.md): a `definition` in the rule language instead of bindings. They
+# state `kind` and `entity`, which startup checks against the definition; a category's states come from the
+# definition. They read curated or automatic concepts, never user (`my.`) ones.
+
+[[concept]]
+key = "income_per_capita"
+title = "Household income per resident"
+entity = "household"
+kind = "money"
+unit = "per month per resident"
+note = "Monthly household income divided by the number of residents."
+definition = "household_income / household_residents"
+
+[[concept]]
+key = "dependency_ratio"
+title = "Dependency ratio"
+entity = "household"
+kind = "number"
+note = "Resident members under 15 and 65 or over, per resident member aged 15 to 64."
+definition = "(count(members where age < 15) + count(members where age >= 65)) / count(members where age in 15..<65)"

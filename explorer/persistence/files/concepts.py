@@ -17,8 +17,11 @@ from explorer.modules.concepts import (
     State,
     SurveyModule,
 )
+from explorer.modules.language import Definition, RuleSyntaxError, parse_definition
 
-CONCEPT_KEYS = frozenset({'key', 'title', 'entity', 'kind', 'unit', 'note', 'states', 'binding', 'buckets'})
+CONCEPT_KEYS = frozenset(
+    {'key', 'title', 'entity', 'kind', 'unit', 'note', 'states', 'binding', 'buckets', 'definition'}
+)
 BINDING_KEYS = frozenset({'waves', 'source', 'min', 'max'})
 SOURCE_KEYS = frozenset({'module', 'column', 'group', 'missing', 'codes', 'dropped'})
 STATE_KEYS = frozenset({'key', 'label'})
@@ -50,6 +53,8 @@ def _concept(raw: object) -> Concept:
     key = _text(entry, 'key', 'concept')
     where = f'concept {key!r}'
     kind = _choice(Kind, entry, 'kind', where)
+    if 'definition' in entry:
+        return _derived(entry, key, kind, where)
     if kind is Kind.CATEGORY:
         states = tuple(_state(state, where) for state in _list(_required(entry, 'states', where), f'{where} states'))
     elif 'states' in entry:
@@ -71,6 +76,33 @@ def _concept(raw: object) -> Concept:
         bindings=bindings,
         buckets=tuple(_edge(edge, f'{where} buckets') for edge in _list(entry.get('buckets', []), f'{where} buckets')),
     )
+
+
+def _derived(entry: Mapping[str, object], key: str, kind: Kind, where: str) -> Concept:
+    """A curated derived concept: a definition instead of bindings; its states are inferred from the definition
+    (docs/design/phase5.md §5.6)."""
+    for name in ('states', 'binding'):
+        if name in entry:
+            raise ConceptDefinitionError(f'{where}: a derived concept has no {name!r}; its definition gives them')
+    return Concept(
+        key=key,
+        title=_text(entry, 'title', where),
+        entity=_choice(Entity, entry, 'entity', where),
+        kind=kind,
+        unit=_optional_text(entry, 'unit', where),
+        note=_optional_text(entry, 'note', where),
+        states=(),
+        bindings=(),
+        buckets=tuple(_edge(edge, f'{where} buckets') for edge in _list(entry.get('buckets', []), f'{where} buckets')),
+        definition=_definition(_text(entry, 'definition', where), where),
+    )
+
+
+def _definition(text: str, where: str) -> Definition:
+    try:
+        return parse_definition(text).definition
+    except RuleSyntaxError as error:
+        raise ConceptDefinitionError(f'{where} definition: {error.message} at {error.start}') from None
 
 
 def _state(raw: object, where: str) -> State:

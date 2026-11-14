@@ -43,7 +43,7 @@ class CuratedConceptTests(unittest.TestCase):
 
     def test_each_source_treats_exactly_its_missing_labelled_codes_as_missing(self) -> None:
         concepts = self.facade.list_concepts()
-        self.assertEqual(len(concepts), 22)
+        self.assertEqual(len(concepts), 24)
         for concept in concepts:
             if concept.key == OUTCOME:
                 continue
@@ -115,7 +115,7 @@ class CuratedConceptTests(unittest.TestCase):
             self.facade.bound_waves('no_such_concept')
         self.assertEqual(
             self.facade.missing_reasons(),
-            {'not_collected', 'no_record', 'missing_code', 'out_of_range', 'unmapped'},
+            {'not_collected', 'no_record', 'missing_code', 'out_of_range', 'unmapped', 'incomplete'},
         )
         self.assertEqual(self.facade.missing_reasons(), frozenset(MissingReason))
 

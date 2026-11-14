@@ -241,6 +241,11 @@ def concepts_read(predicate: Predicate) -> frozenset[str]:
     return frozenset(found)
 
 
+def value_concepts(value: Value) -> frozenset[str]:
+    """Every concept key the value reads, including in member aggregates."""
+    return frozenset(_value_concepts(value))
+
+
 def _value_concepts(value: Value) -> Iterator[str]:
     match value:
         case Reading(concept):
