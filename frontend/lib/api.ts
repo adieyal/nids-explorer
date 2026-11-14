@@ -49,6 +49,7 @@ export const domainSchema = z.enum([
   "finances",
   "health",
   "housing",
+  "life_events",
 ]);
 // A built-in domain (its id is its key) or a user domain (`user-<n>`): a
 // named, ordered list of concept keys.
