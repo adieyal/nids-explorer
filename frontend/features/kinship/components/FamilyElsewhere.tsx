@@ -37,7 +37,7 @@ function Missing({ hatched, children }: { hatched: boolean; children: ReactNode 
 
 function cell(entry: Entry | undefined, wave: number, scope: URLSearchParams): ReactNode {
   // A relation the API left out: no ID and no roster code in this wave.
-  if (!entry) return <Missing hatched>Not recorded</Missing>;
+  if (!entry) return <Missing hatched>not recorded</Missing>;
   if (entry.status === null) {
     if (entry.missing === undefined) throw new Error("A relative without a status has no missing reason.");
     return (
