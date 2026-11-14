@@ -1,5 +1,8 @@
 """Contract: the DuckDB predicate compiler selects exactly the people the reference evaluator finds TRUE.
 
+Temporal rules (quantifiers over waves, including gaps), first and last observed readings, comparisons with arithmetic
+and functions, and rules that ground to a constant run against the evaluator on the same sample, ungrounded.
+
 Predicates are generated deterministically over every node kind (AND, and nested trees of AND, OR and NOT), open,
 inclusive and exclusive bounds, view and fixed waves (including a wave a concept does not collect), missing reasons, and
 person and household concepts; the shared fixture's compound predicates run too. For a fixed sample of each view wave's
@@ -10,15 +13,17 @@ population, the evaluator is fed the same concept values the SQL reads: the conc
 from __future__ import annotations
 
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Callable, Iterator, Mapping
 from dataclasses import dataclass
 import json
 from pathlib import Path
 import random
+import time
 import unittest
 
 from explorer.composition import build_concepts, build_rules, connect
 from explorer.modules.concepts import ConceptValue, Entity, Kind, MissingReason
+from explorer.modules.language import ground, readings
 from explorer.modules.rules import (
     And,
     FixedWave,
@@ -29,12 +34,13 @@ from explorer.modules.rules import (
     Not,
     Or,
     Predicate,
+    RuleTimeout,
     Truth,
     Value,
     ViewWave,
     WaveRef,
-    wave_number,
 )
+from explorer.persistence.duckdb.rules.matching import DuckDbPeopleMatcher
 
 SEED = 20261113
 COMPOUND_SEED = 20261114
@@ -55,9 +61,53 @@ CONCEPTS = (
     'household_residents',
 )
 REASONS = tuple(reason.value for reason in MissingReason)
+TEMPORAL = (
+    'exists waves a < b: marital_status@a in {married, living_with_partner} and marital_status@b = divorced_separated',
+    'employment_status = employed in every wave',
+    'employment_status = unemployed_strict in 2 consecutive waves',
+    'exists waves a -> b: employment_status@a != employment_status@b',
+    'every wave a: employment_status@a = employed or employment_status@a is missing(no_record)',
+    'not (exists wave a: employment_status@a = unemployed_strict)',
+    'exists wave view < a: marital_status@a = married',
+    'every wave a <= view: gender@a = female',
+    'gender = female or (every wave view < a: gender@a = female)',
+    'exists wave a: household_income@a > 5000',
+    'exists waves a, b: net_worth@a < 0 and net_worth@b > 0',
+    'marital_status@first = never_married and marital_status@last = married',
+    'marital_status@last != marital_status@first',
+    'electricity_access@first is missing(no_record) or electricity_access@last = yes',
+    'age@last - age@first >= 5',
+    'household_income / household_residents >= 1000',
+    'round(net_worth / 1000, 0) > 10',
+    'round(monthly_take_home_pay / 7, 1) <= 300.5',
+    'abs(age@1 - age@4) <= 6',
+    'min(age, 30) = 30',
+    'max(age@1, age@2) > 40',
+    'age / (age - age) > 1',
+    'monthly_take_home_pay * 12 >= household_income',
+    'employment_status@1 = employment_status@view',
+)
 CASES = json.loads((Path(__file__).parent / 'fixtures' / 'filter_syntax_cases.json').read_text())
 
 type Leaf = InStates | InRange | IsMissing
+
+
+class Values(Mapping[tuple[str, int], Value]):
+    """A person's values, read when the evaluator asks: a rule part that grounds to a constant reads values that
+    `readings` leaves out, because the SQL never needs them."""
+
+    def __init__(self, keys: set[tuple[str, int]], read: Callable[[str, int], Value]) -> None:
+        self._keys = keys
+        self._read = read
+
+    def __getitem__(self, key: tuple[str, int]) -> Value:
+        return self._read(*key)
+
+    def __iter__(self) -> Iterator[tuple[str, int]]:
+        return iter(self._keys)
+
+    def __len__(self) -> int:
+        return len(self._keys)
 
 
 @dataclass(frozen=True)
@@ -183,8 +233,8 @@ class PredicateCompilerContractTests(unittest.TestCase):
             self.assertEqual(set(selected) & sample, expected)
         return truths
 
-    def values(self, predicate: Predicate, view_wave: int, pid: int) -> dict[tuple[str, int], Value]:
-        return {(key, wave): self.value(key, wave, view_wave, pid) for key, wave in _readings(predicate, view_wave)}
+    def values(self, predicate: Predicate, view_wave: int, pid: int) -> Mapping[tuple[str, int], Value]:
+        return Values(_readings(predicate, view_wave), lambda key, wave: self.value(key, wave, view_wave, pid))
 
     def test_sql_selection_equals_the_reference_evaluator(self) -> None:
         generator = random.Random(SEED)
@@ -260,6 +310,52 @@ class PredicateCompilerContractTests(unittest.TestCase):
                     self.rules.matching_people(None, view_wave), tuple(sorted(self.populations[view_wave]))
                 )
 
+    def test_temporal_rules_select_as_the_reference_evaluator(self) -> None:
+        seen: Counter[str] = Counter()
+        for text in TEMPORAL:
+            predicate = self.rules.parse_rule(text).predicate
+            for view_wave in range(1, 5):
+                truths = self.check(predicate, view_wave)
+                for truth in set(truths.values()):
+                    seen[f'truth {truth.value}'] += 1
+                if isinstance(ground(predicate, view_wave), bool):
+                    seen['constant'] += 1
+        changed = self.rules.parse_rule('exists waves a -> b: employment_status@a != employment_status@b').predicate
+        for pid in self.samples[1]:
+            values = self.values(changed, 1, pid)
+            states = [values[('employment_status', wave)] for wave in range(1, 5)]
+            if (
+                any(isinstance(state, Missing) for state in states[1:3])
+                and len({state for state in states if not isinstance(state, Missing)}) > 1
+            ):
+                seen[f'gap {self.rules.evaluate(changed, 1, values).value}'] += 1
+        for feature in ('truth true', 'truth false', 'truth unknown', 'constant', 'gap unknown'):
+            with self.subTest(feature=feature):
+                self.assertGreater(seen[feature], 0)
+
+    def test_explained_sql_selects_the_same_people(self) -> None:
+        for text in (TEMPORAL[0], TEMPORAL[12], TEMPORAL[16], 'employment_status@first = employed and gender = female'):
+            for view_wave in (1, 4):
+                with self.subTest(text=text, view_wave=view_wave):
+                    sql = self.rules.check(text, view_wave, count=False, sql=True, within=None).sql
+                    assert sql is not None
+                    self.assertNotIn('$', sql)
+                    rows = self.survey.execute(sql).fetchall()
+                    predicate = self.rules.parse_rule(text).predicate
+                    self.assertEqual(
+                        tuple(int(row[0]) for row in rows), self.rules.matching_people(predicate, view_wave)
+                    )
+
+    def test_a_query_past_its_timeout_is_interrupted(self) -> None:
+        predicate = self.rules.parse_rule(TEMPORAL[3]).predicate
+        plans = {(key, wave): self.concepts.plan(key, wave) for key, wave in readings(predicate, 4)}
+        matcher = DuckDbPeopleMatcher(self.survey)
+        started = time.perf_counter()
+        with self.assertRaises(RuleTimeout):
+            matcher.matching_people(ground(predicate, 4), 4, plans, 0.05)
+        self.assertLess(time.perf_counter() - started, 1.0)
+        self.assertEqual(len(matcher.matching_people(ground(predicate, 4), 4, plans, 30.0)), 10874)
+
     def test_household_conditions_read_the_persons_household_in_that_wave(self) -> None:
         predicate = And((InRange('household_residents', 1, 1, True, FixedWave(1)),))
         selected = set(self.rules.matching_people(predicate, 2))
@@ -284,7 +380,7 @@ class PredicateCompilerContractTests(unittest.TestCase):
 
 
 def _readings(predicate: Predicate, view_wave: int) -> set[tuple[str, int]]:
-    return {(leaf.concept, wave_number(leaf.at, view_wave)) for leaf in _leaves(predicate)}
+    return set(readings(predicate, view_wave))
 
 
 def _nodes(predicate: Predicate) -> tuple[Predicate, ...]:

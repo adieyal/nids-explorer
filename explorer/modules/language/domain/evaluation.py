@@ -67,8 +67,9 @@ type Values = Mapping[tuple[str, int], ReadingValue]
 def evaluate(predicate: Predicate, view_wave: int, values: Values) -> Truth:
     """Evaluate against one person's values keyed by `(concept, wave)`; only `Truth.TRUE` selects the person.
 
-    `values` must hold every reading `readings(predicate, view_wave)` returns; a value of the wrong kind raises
-    `TypeError`. Quantifiers enumerate their assignments in lexicographic order of their variables."""
+    `values` must hold every reading the evaluation reaches: those `readings(predicate, view_wave)` returns, plus any
+    in parts that ground to a constant; a value of the wrong kind raises `TypeError`. Quantifiers enumerate their
+    assignments in lexicographic order of their variables."""
     return _Evaluator(view_wave, values, ()).truth(predicate, {})
 
 

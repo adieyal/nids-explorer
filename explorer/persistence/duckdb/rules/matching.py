@@ -1,23 +1,43 @@
-"""Compiles a validated predicate to DuckDB SQL selecting the people for whom it is TRUE.
+"""Compiles a ground, validated predicate to DuckDB SQL selecting the people for whom it is TRUE.
 
 The translation is mechanical (docs/adr/0002-plan-in-domain-execute-in-adapter.md). Each `(concept, wave)` the
 predicate reads becomes one value per person, from the concept relation of its value plan; a missing value carries its
-reason and a SQL `NULL` value, so comparisons against it are `NULL`. SQL's `AND`, `OR` and `NOT` over `TRUE`, `FALSE`
-and `NULL` are Kleene's, which ADR 0004 requires, and only rows whose predicate `IS TRUE` are selected.
+reason and a SQL `NULL` value, so comparisons against it are `NULL`. A first or last observed reading picks, per person,
+the first wave of its concept with a value. SQL's `AND`, `OR` and `NOT` over `TRUE`, `FALSE` and `NULL` are Kleene's,
+which ADR 0004 requires, and only rows whose predicate `IS TRUE` are selected (docs/design/phase5.md §3.2).
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass
+import re
+import threading
 from typing import assert_never
 
 import duckdb
 
-from explorer.modules.concepts import Entity, MissingReason, ValuePlan
-from explorer.modules.language import Compare, Every, Exists
-from explorer.modules.rules import And, InRange, InStates, IsMissing, Not, Or, Predicate, wave_number
+from explorer.modules.concepts import Entity, Kind, MissingReason, ValuePlan
+from explorer.modules.language import (
+    WAVES,
+    Arithmetic,
+    Call,
+    Compare,
+    InRange,
+    InStates,
+    IsMissing,
+    Members,
+    Number,
+    Observed,
+    ObservedWave,
+    Predicate,
+    Reading,
+    Value,
+    conditions,
+)
+from explorer.modules.rules import RuleTimeout
 from explorer.persistence.duckdb.concepts.values import Parameter, relation
+from explorer.persistence.duckdb.expressions import LeafKey, condition
 
 
 @dataclass(frozen=True)
@@ -31,20 +51,33 @@ class Selection:
 def selection(
     predicate: Predicate | bool | None, view_wave: int, plans: Mapping[tuple[str, int], ValuePlan]
 ) -> Selection:
-    """The people of `PeopleMatcher.matching_people` as SQL."""
+    """The people of `PeopleMatcher.matching_people` as SQL; `True` and `None` select the population, `False` nobody."""
     parameters: dict[str, Parameter] = {'view_wave': view_wave}
     readings = sorted(plans)
-    leaves = {reading: f'r{index}' for index, reading in enumerate(readings)}
+    leaves: dict[LeafKey, str] = {reading: f'r{index}' for index, reading in enumerate(readings)}
     tables = ['population AS (SELECT pid FROM person_wave WHERE wave = $view_wave)']
     for reading in readings:
         tables.append(f'{leaves[reading]} AS ({_reading(plans[reading], leaves[reading], parameters)})')
-    joins = ''.join(f' JOIN {leaves[reading]} USING (pid)' for reading in readings)
+    joined = [leaves[reading] for reading in readings]
     if predicate is None or isinstance(predicate, bool):
-        condition = 'FALSE' if predicate is False else 'TRUE'
+        where = 'FALSE' if predicate is False else 'TRUE'
     else:
-        condition = _condition(predicate, view_wave, leaves, parameters)
-    sql = f'WITH {", ".join(tables)} SELECT pid FROM population{joins} WHERE ({condition}) IS TRUE ORDER BY pid'
+        for index, (concept, which) in enumerate(sorted(_observed(predicate))):
+            name = f'o{index}'
+            order = WAVES if which is Observed.FIRST else tuple(reversed(WAVES))
+            tables.append(f'{name} AS ({_observed_reading([leaves[(concept, wave)] for wave in order])})')
+            leaves[(concept, which)] = name
+            joined.append(name)
+        categories = frozenset(concept for (concept, _), plan in plans.items() if plan.kind is Kind.CATEGORY)
+        where = condition(predicate, view_wave, leaves, categories, parameters)
+    joins = ''.join(f' JOIN {name} USING (pid)' for name in joined)
+    sql = f'WITH {", ".join(tables)} SELECT pid FROM population{joins} WHERE ({where}) IS TRUE ORDER BY pid'
     return Selection(sql, parameters)
+
+
+def explained(compiled: Selection) -> str:
+    """The statement with its parameters written as SQL literals, for display only."""
+    return re.sub(r'\$(\w+)', lambda match: _literal(compiled.parameters[match.group(1)]), compiled.sql)
 
 
 class DuckDbPeopleMatcher:
@@ -58,16 +91,22 @@ class DuckDbPeopleMatcher:
         plans: Mapping[tuple[str, int], ValuePlan],
         timeout: float,
     ) -> tuple[int, ...]:
-        del timeout  # interrupted by a timer from phase 5 P5-4
         compiled = selection(predicate, view_wave, plans)
         with self._connection.cursor() as cursor:
-            rows = cursor.execute(compiled.sql, dict(compiled.parameters)).fetchall()
+            timer = threading.Timer(timeout, cursor.interrupt)
+            timer.start()
+            try:
+                rows = cursor.execute(compiled.sql, dict(compiled.parameters)).fetchall()
+            except duckdb.InterruptException as error:
+                raise RuleTimeout(timeout) from error
+            finally:
+                timer.cancel()
         return tuple(int(row[0]) for row in rows)
 
     def explain(
         self, predicate: Predicate | bool | None, view_wave: int, plans: Mapping[tuple[str, int], ValuePlan]
     ) -> str:
-        raise NotImplementedError('the SQL of a rule is written by phase 5 P5-4')
+        return explained(selection(predicate, view_wave, plans))
 
 
 def _reading(plan: ValuePlan, name: str, parameters: dict[str, Parameter]) -> str:
@@ -92,46 +131,54 @@ def _reading(plan: ValuePlan, name: str, parameters: dict[str, Parameter]) -> st
     )
 
 
-def _condition(
-    predicate: Predicate, view_wave: int, leaves: Mapping[tuple[str, int], str], parameters: dict[str, Parameter]
-) -> str:
-    """A SQL boolean that is TRUE, FALSE or NULL (unknown) exactly as `evaluate` is."""
-    match predicate:
-        case And(children):
-            if not children:
-                raise ValueError('an AND needs at least one condition')
-            return ' AND '.join(f'({_condition(child, view_wave, leaves, parameters)})' for child in children)
-        case Or(children):
-            if not children:
-                raise ValueError('an OR needs at least one condition')
-            return ' OR '.join(f'({_condition(child, view_wave, leaves, parameters)})' for child in children)
-        case Not(child):
-            return f'NOT ({_condition(child, view_wave, leaves, parameters)})'
-        case InStates(concept, states, at):
-            leaf = leaves[(concept, wave_number(at, view_wave))]
-            listed = ', '.join(_parameter(parameters, state) for state in states)
-            return f'CASE WHEN {leaf}.reason IS NULL THEN {leaf}.state IN ({listed}) END'
-        case InRange(concept, minimum, maximum, upper_inclusive, at):
-            leaf = leaves[(concept, wave_number(at, view_wave))]
-            bounds = ['TRUE']
-            if minimum is not None:
-                bounds.append(f'{leaf}.value >= {_parameter(parameters, minimum)}')
-            if maximum is not None:
-                bounds.append(f'{leaf}.value {"<=" if upper_inclusive else "<"} {_parameter(parameters, maximum)}')
-            return f'CASE WHEN {leaf}.reason IS NULL THEN {" AND ".join(bounds)} END'
-        case IsMissing(concept, reasons, at):
-            leaf = leaves[(concept, wave_number(at, view_wave))]
-            if not reasons:
-                return f'{leaf}.reason IS NOT NULL'
-            listed = ', '.join(_parameter(parameters, reason) for reason in reasons)
-            return f'coalesce({leaf}.reason IN ({listed}), FALSE)'
-        case Compare() | Exists() | Every():
-            raise NotImplementedError('compiling temporal rules and comparisons is phase 5 P5-4')
+def _observed_reading(leaves: list[str]) -> str:
+    """The first of `leaves` with a value, per person, or the first leaf when none has one."""
+    columns = []
+    for column in ('reason', 'state', 'value'):
+        cases = ' '.join(f'WHEN {leaf}.reason IS NULL THEN {leaf}.{column}' for leaf in leaves)
+        columns.append(f'CASE {cases} ELSE {leaves[0]}.{column} END AS {column}')
+    joins = ''.join(f' JOIN {leaf} USING (pid)' for leaf in leaves)
+    return f'SELECT pid, {", ".join(columns)} FROM population{joins}'
+
+
+def _observed(predicate: Predicate) -> set[tuple[str, Observed]]:
+    found: set[tuple[str, Observed]] = set()
+    for item in conditions(predicate):
+        match item:
+            case InStates(concept, _, at) | InRange(concept, _, _, _, at) | IsMissing(concept, _, at):
+                if isinstance(at, ObservedWave):
+                    found.add((concept, at.which))
+            case Compare(left, _, right):
+                found.update(_observed_values(left))
+                found.update(_observed_values(right))
+            case _:
+                assert_never(item)
+    return found
+
+
+def _observed_values(value: Value) -> Iterator[tuple[str, Observed]]:
+    match value:
+        case Reading(concept, ObservedWave(which)):
+            yield concept, which
+        case Reading() | Number() | Members():
+            return
+        case Arithmetic(_, left, right):
+            yield from _observed_values(left)
+            yield from _observed_values(right)
+        case Call(_, arguments):
+            for argument in arguments:
+                yield from _observed_values(argument)
         case _:
-            assert_never(predicate)
+            assert_never(value)
 
 
-def _parameter(parameters: dict[str, Parameter], value: str | float) -> str:
-    name = f'c{len(parameters)}'
-    parameters[name] = value
-    return f'${name}'
+def _literal(value: Parameter) -> str:
+    match value:
+        case str():
+            return "'" + value.replace("'", "''") + "'"
+        case list():
+            return '[' + ', '.join(str(item) for item in value) + ']'
+        case int() | float():
+            return repr(value)
+        case _:
+            assert_never(value)
