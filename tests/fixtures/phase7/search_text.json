@@ -1,27 +1,24 @@
 {
-  "q": "inc",
   "groups": [
     {
-      "kind": "cohort",
-      "more": false,
       "items": [
         {
-          "id": "3f2a9c0d5e6b4a718c9d0e1f2a3b4c5d",
-          "name": "Low income households",
-          "kind": "dynamic",
-          "wave": 2
+          "id": "8e1d2c3b4a5f46e7a8b9c0d1e2f3a4b5",
+          "kind": "snapshot",
+          "name": "Income top decile, wave 1",
+          "wave": 1
         },
         {
-          "id": "8e1d2c3b4a5f46e7a8b9c0d1e2f3a4b5",
-          "name": "Income top decile, wave 1",
-          "kind": "snapshot",
-          "wave": 1
+          "id": "3f2a9c0d5e6b4a718c9d0e1f2a3b4c5d",
+          "kind": "dynamic",
+          "name": "Low income households",
+          "wave": 2
         }
-      ]
+      ],
+      "kind": "cohort",
+      "more": false
     },
     {
-      "kind": "view",
-      "more": false,
       "items": [
         {
           "id": "9b1e04a7c2d3e4f5a6b7c8d9e0f1a2b3",
@@ -29,7 +26,7 @@
           "page": "overview",
           "params": [
             [
-              "chart",
+              "c",
               "household_income"
             ],
             [
@@ -38,34 +35,80 @@
             ]
           ]
         }
-      ]
+      ],
+      "kind": "view",
+      "more": false
     },
     {
-      "kind": "concept",
-      "more": false,
       "items": [
         {
-          "key": "household_income",
-          "title": "Monthly household income",
-          "kind": "money",
           "entity": "household",
+          "key": "income_per_capita",
+          "kind": "money",
+          "title": "Household income per resident",
           "waves": [
             1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "entity": "household",
+          "key": "household_income",
+          "kind": "money",
+          "title": "Monthly household income",
+          "waves": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "entity": "person",
+          "key": "event_death",
+          "kind": "category",
+          "title": "Died since the previous wave",
+          "waves": [
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "entity": "person",
+          "key": "event_birth",
+          "kind": "category",
+          "title": "Born since the previous wave",
+          "waves": [
+            2,
+            3,
+            4
+          ]
+        },
+        {
+          "entity": "person",
+          "key": "event_marriage",
+          "kind": "category",
+          "title": "Married since the previous wave",
+          "waves": [
             2,
             3,
             4
           ]
         }
-      ]
+      ],
+      "kind": "concept",
+      "more": true
     },
     {
-      "kind": "variable",
-      "more": true,
       "items": [
         {
-          "module": "individual_derived",
           "column": "bonu",
           "label": "Income from other bonuses from main job",
+          "module": "individual_derived",
           "waves": [
             1,
             2,
@@ -74,9 +117,9 @@
           ]
         },
         {
-          "module": "individual_derived",
           "column": "cheq",
           "label": "Income from 13th cheque",
+          "module": "individual_derived",
           "waves": [
             1,
             2,
@@ -85,9 +128,9 @@
           ]
         },
         {
-          "module": "individual_derived",
           "column": "prof",
           "label": "Income from profit share",
+          "module": "individual_derived",
           "waves": [
             1,
             2,
@@ -96,9 +139,9 @@
           ]
         },
         {
-          "module": "individual_derived",
           "column": "othe_flg",
           "label": "Income from other sources data flag",
+          "module": "individual_derived",
           "waves": [
             1,
             2,
@@ -107,14 +150,17 @@
           ]
         },
         {
-          "module": "individual_derived",
           "column": "plot_flg",
           "label": "Income from subsistence agriculture on a plot data flag",
+          "module": "individual_derived",
           "waves": [
             2
           ]
         }
-      ]
+      ],
+      "kind": "variable",
+      "more": true
     }
-  ]
+  ],
+  "q": "inc"
 }
