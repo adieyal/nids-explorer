@@ -1,0 +1,600 @@
+schema_version: 1
+suggestions:
+- id: OPUS-CRITIQUE-1
+  source: OPUS-CRITIQUE
+  kind: fact
+  name: Database size and tables
+  text: The NIDS database holds roughly 3,500 variables spread over 18 tables, led by the adult and household
+    questionnaires.
+  quote: the database has about 3,500 variables across 18 tables (adult questionnaire 1,420, household
+    questionnaire 1,118, and so on)
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-2
+  source: OPUS-CRITIQUE
+  kind: fault
+  name: UI exposes tiny data slice
+  text: The explorer surfaces only 6 filters, 16 fixed indicators and employment as the sole tracked variable,
+    a small fraction of the available data.
+  quote: 'The UI exposes 6 overview filters, 16 hand-picked indicators, and one variable you can track
+    over time: employment.'
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-3
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Act on any variable
+  text: Every variable in the guide should show its per-wave distribution and offer actions to filter
+    by it, chart it and track it over time.
+  quote: The variable guide is search-only. Each variable should show its distribution per wave, with
+    buttons for "filter by this", "chart this" and "track over time".
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-4
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Transitions for any category
+  text: The transition dot diagram should work for marital status, health, electricity, household size
+    and income quintile, not only employment.
+  quote: The dot diagram is good, but it is hard-wired to `empl_stat`. Marital status, health, electricity,
+    household size and income quintile all deserve the same view
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision:
+    state: deferred
+    reason: I don't want to hard code what they should include - I think it should be any arbitrary raw
+      or derived variable
+    'on': '2026-11-13'
+- id: OPUS-CRITIQUE-5
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Sankey and transition matrix
+  text: Add a Sankey chart and a wave-to-wave transition matrix, for example to show income quintile mobility.
+  quote: plus a Sankey and a wave-to-wave transition matrix (for example, income quintile mobility)
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-6
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Person timeline grid
+  text: Show a person's indicators as rows against waves as columns, with sparklines, so change is visible
+    at a glance instead of one wave per card.
+  quote: A grid with indicators as rows and waves as columns, with sparklines, would show change at a
+    glance.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-7
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Derived life events
+  text: Derive events such as births, deaths, marriages, divorces, household moves, job changes and school
+    entry or exit, since these are what longitudinal users ask about.
+  quote: Births, deaths, marriages and divorces, household moves (from resident overlap, which `household_transitions`
+    already has), job gained or lost, entering and leaving school. Events are what longitudinal users
+    actually ask about.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-8
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Household cohorts and charts
+  text: Treat households as a first-class perspective with household cohorts, household overview charts
+    and domain cards on the household page.
+  quote: There are no household cohorts, no household overview charts, and no domain cards on the household
+    page, even though housing and income indicators are household-level.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-9
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Household split/merge network
+  text: Show a network of how households split and merge across all four waves, rather than only adjacent-wave
+    links as cards.
+  quote: Also missing is a network view of how households split and merge across all four waves; today
+    you only see adjacent wave links, as cards.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-10
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Cross-household family graph
+  text: Use parent and partner IDs that point to other households to build a family graph spanning households,
+    e.g. children living apart from their mother.
+  quote: Parent and partner IDs that point to other households could build a cross-household family graph,
+    such as children living apart from a living mother.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-11
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Compare cohorts side by side
+  text: Let users show two cohorts against each other on every chart and card.
+  quote: Show cohort A against cohort B on every chart and card.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-12
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Attrition view
+  text: Show who drops out of the panel and how they differed at baseline.
+  quote: Who drops out, and how they differ at baseline.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-13
+  source: OPUS-CRITIQUE
+  kind: fact
+  name: Schooling regression in data
+  text: Person 314585 is recorded as Grade 1 in wave 1 but as having no schooling in later waves, an inconsistency
+    in the source data.
+  quote: Person 314585 goes from "Grade 1" in wave 1 to "No schooling" in waves 2–4.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-14
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Data-quality flags
+  text: Flag inconsistencies such as schooling regressions, age jumps and gender flips instead of displaying
+    them silently.
+  quote: Flag regressions, age jumps and gender flips instead of showing them silently.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-15
+  source: OPUS-CRITIQUE
+  kind: fact
+  name: NIDS includes survey weights
+  text: The NIDS data ships with survey weights.
+  quote: NIDS ships weights.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-16
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Weighted toggle
+  text: Offer a clearly labelled toggle to apply survey weights so charts estimate the population rather
+    than only describing the sample.
+  quote: A clearly labelled "weighted" toggle would let charts estimate the population, not just describe
+    the sample.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-17
+  source: OPUS-CRITIQUE
+  kind: fault
+  name: Too much chrome above content
+  text: Header, lookup band and active-cohort band take about 240px on every page before any content appears.
+  quote: About 240px of chrome before any content on every page:** the header, a lookup band, and a full
+    band for the active cohort.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-18
+  source: OPUS-CRITIQUE
+  kind: fault
+  name: Hero pushes tool down
+  text: The marketing hero on the overview pushes the actual tool below the fold.
+  quote: The marketing hero ("People, households, and the years between.") then pushes the actual tool
+    below the fold.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-19
+  source: OPUS-CRITIQUE
+  kind: fault
+  name: Redundant submit buttons
+  text: Several submit buttons sit next to controls that already update automatically, so they are redundant.
+  quote: '"Apply filters", "Use cohort", "Sort people", "Show people", "Show fields" and "Rebuild baseline
+    cohort" all sit beside controls that, per the docs, already update automatically.'
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-20
+  source: OPUS-CRITIQUE
+  kind: fault
+  name: Huge source-field tables
+  text: The person page is about 9,700px tall, mostly rows of empty 'Not recorded' source fields.
+  quote: The person page is about 9,700px tall, mostly rows of "Not recorded".
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-21
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Hide empty and wave diff
+  text: Source-field tables should have a toggle to hide empty rows and a view of differences between
+    waves.
+  quote: It needs a "hide empty" toggle and a diff between waves.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-22
+  source: OPUS-CRITIQUE
+  kind: fault
+  name: Misleading back link
+  text: The 'Back to cohort' link appears even when the user arrived directly and only goes to the overview;
+    breadcrumbs would fix it.
+  quote: It appears even when you arrived directly, and just links to the overview. Breadcrumbs would
+    fix this.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-23
+  source: OPUS-CRITIQUE
+  kind: fault
+  name: Inconsistent category labels
+  text: Charts show raw, truncated codes while filters show readable labels, and capitalisation varies
+    across the UI.
+  quote: 'Charts show raw codes ("Unemployed_Discoura…" truncated, "Unemployed_Strict"), while the filters
+    say "Unemployed: discouraged". Capitalisation varies ("Not Economically Active").'
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-24
+  source: OPUS-CRITIQUE
+  kind: fault
+  name: Charts lack percentages
+  text: Overview charts show counts without percentages.
+  quote: Counts without percentages** in the overview charts
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-25
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Crosstabs
+  text: Add crosstabs such as employment by gender.
+  quote: no crosstabs (for example, employment by gender)
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-26
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Four-wave family filmstrip
+  text: Show the household's four family diagrams side by side instead of flicking between one wave at
+    a time.
+  quote: Four family diagrams side by side would show change better than flicking between them.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-27
+  source: OPUS-CRITIQUE
+  kind: fault
+  name: Oversized family diagram
+  text: The family diagram canvas is too large for small families, e.g. four nodes in a 560px box.
+  quote: The diagram canvas is also oversized for small families (four nodes in a 560px box).
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-28
+  source: OPUS-CRITIQUE
+  kind: fault
+  name: Saved cohorts write-only
+  text: Saved cohorts cannot be deleted, renamed, edited, duplicated or combined.
+  quote: Saved cohorts are write-only.** You can't delete, rename, edit, duplicate or combine them.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-29
+  source: OPUS-CRITIQUE
+  kind: fault
+  name: Confusing income caption
+  text: The 'Nominal · Individual' caption under household income on the household page is confusing.
+  quote: '"Nominal · Individual"** under household income on the household page is confusing.'
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-30
+  source: OPUS-CRITIQUE
+  kind: fault
+  name: Blank loading on reload
+  text: A hard reload shows a loading message before anything renders because rendering is client-side
+    only.
+  quote: A hard reload shows "Loading this view…"** before anything renders, because rendering is client-side
+    only.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-31
+  source: OPUS-CRITIQUE
+  kind: design
+  name: Hard-coded parts become data
+  text: Turn cohorts, domains and filters, currently partly hard-coded (domains as Python constants, filters
+    as fixed form fields), into user-editable data.
+  quote: The core move is to turn the three hard-coded things into user-editable data. Cohorts are already
+    partly there; domains are Python constants in `explorer/domains.py`, and filters are fixed form fields.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-32
+  source: OPUS-CRITIQUE
+  kind: design
+  name: Concept vocabulary layer
+  text: Introduce named concepts that map to the correct column and harmonised codes in each wave, so
+    a term like 'divorced' means the same thing everywhere.
+  quote: 'A named idea like `marital` maps to the right column in each wave: `r_marstt` in waves 1–3,
+    `r_mar` in wave 4. Codes are mapped too, so "divorced" means the same thing everywhere.'
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-33
+  source: OPUS-CRITIQUE
+  kind: fact
+  name: Variables differ between waves
+  text: The same idea uses different columns across waves (marital status is r_marstt in waves 1–3 and
+    r_mar in wave 4), and same-named fields can differ between waves.
+  quote: rules and domains are both unreliable without it, because same-named fields differ between waves.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-34
+  source: OPUS-CRITIQUE
+  kind: design
+  name: Build concepts first
+  text: Build the concept layer before domains and rules, together with any-variable filter, chart and
+    transition, since the rest depends on it.
+  quote: If you want to take this further, I'd start with the concept layer plus "any variable as filter,
+    chart or transition", since domains and the rule language both build on it.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-35
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: User-built domains
+  text: Let users build domains as lists of concepts, with an 'Add to domain…' action on every variable
+    in the guide.
+  quote: '**Domains** become lists of concepts that you build. Add an "Add to domain…" action on every
+    variable in the guide.'
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-36
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Dynamic and snapshot cohorts
+  text: Support dynamic cohorts whose rule is re-evaluated alongside snapshot cohorts of frozen person
+    IDs.
+  quote: '**Cohorts** come in two kinds: dynamic (rule re-evaluated) and snapshot (frozen person IDs,
+    as today).'
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-37
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Cohort set operations
+  text: Allow combining cohorts by union, intersection and difference.
+  quote: 'Add set operations: union, intersect, minus.'
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-38
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Saved views
+  text: Let users save chart or table specs (concept, waves, chart type, split) that can be applied to
+    any cohort.
+  quote: '**Views** are saved chart or table specs over any cohort: which concept, which waves, which
+    chart type, split by what.'
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-39
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Derived variables
+  text: Let users define derived variables such as dependency ratio or income per capita, usable anywhere
+    a concept is.
+  quote: '**Derived variables** like a dependency ratio or income per capita, usable everywhere a concept
+    is.'
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-40
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Cohort rule language
+  text: Provide a rule language with person-wave predicates, temporal patterns across waves, and relations
+    over the household graph for defining cohorts.
+  quote: 'A rule language in three layers would cover your examples:'
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-41
+  source: OPUS-CRITIQUE
+  kind: design
+  name: Compile rules to DuckDB
+  text: Compile the rule language to DuckDB SQL rather than building a graph engine.
+  quote: I'd compile it to DuckDB SQL rather than build a graph engine.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-42
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Show SQL and live count
+  text: Show the SQL generated from a rule and update a live match count as the user types.
+  quote: Show the generated SQL, update a live count as you type
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-43
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Raw SQL escape hatch
+  text: Allow raw SQL as an escape hatch when the rule language is not enough.
+  quote: allow raw SQL as an escape hatch
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-44
+  source: OPUS-CRITIQUE
+  kind: fact
+  name: Four waves, years apart
+  text: There are only four waves roughly two to three years apart, so 'over a period' means transitions
+    between interviews, not dated events.
+  quote: There are only four waves, roughly two to three years apart, so these are transitions between
+    observations, not dated events.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-45
+  source: OPUS-CRITIQUE
+  kind: fact
+  name: Household IDs change each wave
+  text: Household IDs change every wave, so they cannot be compared directly to detect moves.
+  quote: '"Moved household" can''t compare household IDs.** They change every wave'
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-46
+  source: OPUS-CRITIQUE
+  kind: design
+  name: Moves via resident overlap
+  text: Define a household move by resident overlap between waves, e.g. overlap below 0.5.
+  quote: define moved(a, b) = resident_overlap(household@a, household@b) < 0.5
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-47
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Universal Cmd-K search
+  text: Replace the header and lookup band with one compact top bar whose single search box finds person
+    IDs, household IDs, variables and cohorts.
+  quote: '**One compact top bar** with a single search box (Cmd-K) that finds person IDs, household IDs,
+    variables and cohorts.'
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-48
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Cohort sidebar with chips
+  text: Move the active cohort and its filters into a slim left sidebar shown as removable chips.
+  quote: Move the active cohort and its filters into a slim left sidebar shown as removable chips.
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-49
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Small multiples by wave
+  text: Offer small-multiple charts split by wave.
+  quote: small multiples by wave
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-50
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Split-by control on charts
+  text: Add a 'split by' control to every chart.
+  quote: a "split by" control on every chart
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-51
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Domain picker with own domains
+  text: The person page should have a domain picker that includes the user's own domains.
+  quote: a domain picker that includes your own domains
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-52
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Denser tables
+  text: Make table rows denser.
+  quote: '**Tables:** denser rows'
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-53
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Table column chooser
+  text: Let users choose table columns from any concept.
+  quote: a column chooser (pick any concept)
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null
+- id: OPUS-CRITIQUE-54
+  source: OPUS-CRITIQUE
+  kind: feature
+  name: Export what is shown
+  text: Export exactly the table that is currently displayed.
+  quote: an export of exactly what is shown
+  rank: null
+  principles: []
+  unknown_principles: []
+  decision: null

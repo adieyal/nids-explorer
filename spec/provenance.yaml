@@ -1,0 +1,15 @@
+schema_version: 1
+sources:
+- id: OPUS-CRITIQUE
+  kind: document
+  location: spec/sources/OPUS-CRITIQUE.md
+  summary: Opus Critique
+  reviewed_on: '2026-11-13'
+  limitations: This is one reviewer's walkthrough of a handful of pages and code files, so it does not
+    establish what real users need, how often each problem bites, or whether the proposed concept layer
+    and rule language are feasible at the stated cost.
+- id: OPUS-CRITIQUE2
+  kind: document
+  location: spec/sources/OPUS-CRITIQUE2.md
+  summary: Opus Critique2
+  reviewed_on: '2026-11-13'

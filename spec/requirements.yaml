@@ -1,0 +1,2087 @@
+module: nids
+title: nids
+requirements:
+- id: VARIABLE
+  kind: outcome
+  name: Act on any variable
+  statement: Every variable in the variable guide can be inspected and used directly for filtering, charting
+    and tracking over time, not only found by search.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-3, Act on any variable, from Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-3
+  children:
+  - id: VARIABLE.DISTRIBUTION
+    kind: workflow-step
+    name: Show distribution per wave
+    statement: Each variable in the guide shows its distribution separately for every wave in which it
+      was collected.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-3, Act on any variable, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-3
+  - id: VARIABLE.FILTER
+    kind: workflow-step
+    name: Filter by this variable
+    statement: From a variable in the guide, the user can start a filter on that variable and choose its
+      values.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-3, Act on any variable, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-3
+  - id: VARIABLE.CHART
+    kind: workflow-step
+    name: Chart this variable
+    statement: From a variable in the guide, the user can open a chart of that variable.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-3, Act on any variable, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-3
+  - id: VARIABLE.TRACK
+    kind: workflow-step
+    name: Track variable over time
+    statement: From a variable in the guide, the user can see how that variable changes for the same people
+      from one wave to the next.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-3, Act on any variable, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-3
+  - id: VARIABLE.DOMAIN
+    kind: workflow-step
+    name: Add variable to a domain
+    statement: From any variable in the guide, the user can choose 'Add to domain…' to add that variable's
+      concept to an existing domain or a new one.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-35, User-built domains, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-35
+- id: PERSON
+  kind: outcome
+  name: See a person change at a glance
+  statement: On a person's page, the user can see how each of that person's indicators changed across
+    the waves without reading one wave at a time.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-6, Person timeline grid, from Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-6
+  children:
+  - id: PERSON.GRID
+    kind: workflow-step
+    name: Show indicators by wave grid
+    statement: The person's page shows a grid with one row per indicator and one column per wave, each
+      cell holding that indicator's value in that wave.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-6, Person timeline grid, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-6
+  - id: PERSON.SPARKLINE
+    kind: workflow-step
+    name: Show a sparkline per indicator
+    statement: Each indicator row in the person's grid shows a sparkline of its values across the waves.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-6, Person timeline grid, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-6
+  - id: PERSON.GAPS
+    kind: rule
+    name: Show missing waves as gaps
+    statement: When a person has no value for an indicator in a wave, the grid cell and sparkline show
+      a visible gap for that wave rather than an invented or carried-over value.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-6, Person timeline grid, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-6
+- id: TRANSITIONS
+  kind: outcome
+  name: See transitions between waves
+  statement: A user can see, for a cohort and a chosen concept, how many people move from each state in
+    one wave to each state in another wave.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-5, Sankey and transition matrix, from
+      Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-5
+  children:
+  - id: TRANSITIONS.MATRIX
+    kind: workflow-step
+    name: Show a transition matrix
+    statement: The explorer shows a wave-to-wave transition matrix whose rows are the states in the earlier
+      wave, whose columns are the states in the later wave, and whose cells give the count and share of
+      people making each move.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-5, Sankey and transition matrix, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-5
+  - id: TRANSITIONS.SANKEY
+    kind: workflow-step
+    name: Show a Sankey chart
+    statement: The explorer shows a Sankey chart with one column of states per wave and flows between
+      adjacent waves sized by the number of people making each move.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-5, Sankey and transition matrix, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-5
+  - id: TRANSITIONS.QUINTILES
+    kind: workflow-step
+    name: Track income quintiles
+    statement: A user can choose income quintile as the concept for the transition matrix and the Sankey
+      chart, so that both views show income quintile mobility.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-5, Sankey and transition matrix, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-5
+- id: EVENT
+  kind: outcome
+  name: Ask about life events
+  statement: The user can find, count and filter people by life events derived from the waves, such as
+    births, deaths, marriages, divorces, household moves, job changes and school entry or exit.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-7, Derived life events, from Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-7
+  children:
+  - id: EVENT.BETWEEN
+    kind: rule
+    name: Events fall between waves
+    statement: Each derived event is placed between the two consecutive waves in which the change was
+      observed, never given a date.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-7, Derived life events, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-7
+  - id: EVENT.BIRTH
+    kind: workflow-step
+    name: Derive births and deaths
+    statement: The explorer records a birth when a person first appears as born since the previous wave
+      and a death when a person is reported deceased since the previous wave.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-7, Derived life events, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-7
+  - id: EVENT.MARRIAGE
+    kind: workflow-step
+    name: Derive marriages and divorces
+    statement: The explorer records a marriage or divorce when a person's marital status changes between
+      consecutive waves, reading each wave's own marital status variable.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-7, Derived life events, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-7
+  - id: EVENT.MOVE
+    kind: workflow-step
+    name: Derive household moves
+    statement: The explorer records a household move when a person's household in one wave shares too
+      few residents with their household in the next, judged by resident overlap and not by household
+      ID.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-7, Derived life events, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-7
+  - id: EVENT.JOB
+    kind: workflow-step
+    name: Derive job gained or lost
+    statement: The explorer records a job gained or lost when a person's employment status changes between
+      employed and not employed across consecutive waves.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-7, Derived life events, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-7
+  - id: EVENT.SCHOOL
+    kind: workflow-step
+    name: Derive school entry and exit
+    statement: The explorer records school entry or exit when a person's school enrolment changes between
+      consecutive waves.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-7, Derived life events, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-7
+- id: HOUSEHOLD
+  kind: outcome
+  name: Explore households directly
+  statement: The user can study households in their own right, with cohorts, overview charts and a household
+    page summarised by domain, not only through the people who live in them.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-8, Household cohorts and charts, from
+      Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-8
+  children:
+  - id: HOUSEHOLD.COHORT
+    kind: workflow-step
+    name: Build a household cohort
+    statement: The user can define a cohort of households by filtering on household-level variables such
+      as housing and income, and save it like a cohort of people.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-8, Household cohorts and charts, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-8
+  - id: HOUSEHOLD.OVERVIEW
+    kind: workflow-step
+    name: Chart a household cohort
+    statement: For a household cohort, the user sees overview charts of household-level indicators such
+      as housing and income, counted per household rather than per person.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-8, Household cohorts and charts, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-8
+  - id: HOUSEHOLD.DOMAINS
+    kind: workflow-step
+    name: Show domain cards per household
+    statement: The household page groups the household's answers into domain cards, such as housing and
+      income.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-8, Household cohorts and charts, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-8
+  - id: HOUSEHOLD.NETWORK
+    kind: workflow-step
+    name: Show household network
+    statement: The household view shows a network with one node per household per wave and an edge wherever
+      members of one wave's household are found in a household in the next wave, spanning all four waves.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-9, Household split/merge network, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-9
+  - id: HOUSEHOLD.EVENTS
+    kind: workflow-step
+    name: Mark splits and merges
+    statement: The network marks a split where one household's members go to two or more households in
+      the next wave, and a merge where members of two or more households join one household in the next
+      wave.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-9, Household split/merge network, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-9
+  - id: HOUSEHOLD.OPEN
+    kind: workflow-step
+    name: Open a household from the network
+    statement: Selecting a household node in the network opens that household's page for that wave.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-9, Household split/merge network, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-9
+  - id: HOUSEHOLD.FILMSTRIP
+    kind: workflow-step
+    name: Show four-wave family filmstrip
+    statement: The household view shows the household's family diagrams for all four waves side by side,
+      one per wave in wave order, so the user can compare them without switching between waves.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-26, Four-wave family filmstrip, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-26
+  - id: HOUSEHOLD.FILMGAP
+    kind: rule
+    name: Show empty waves in filmstrip
+    statement: When no household is recorded for a wave, the filmstrip keeps that wave's place with a
+      labelled empty frame rather than dropping it or showing another wave's diagram.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-26, Four-wave family filmstrip, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-26
+- id: FAMILY
+  kind: outcome
+  name: See family across households
+  statement: A user can see a person's recorded parents, children and partners as one family graph, even
+    when those relatives live in other households.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-10, Cross-household family graph, from
+      Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-10
+  children:
+  - id: FAMILY.FOLLOW
+    kind: workflow-step
+    name: Follow links into other households
+    statement: When a person's parent or partner ID points to someone in another household in the same
+      wave, the family graph includes that relative and shows which household they live in.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-10, Cross-household family graph, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-10
+  - id: FAMILY.APART
+    kind: workflow-step
+    name: Find children living apart
+    statement: A user can find the children in a wave whose mother is alive and recorded in a different
+      household from the child.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-10, Cross-household family graph, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-10
+- id: ATTRITION
+  kind: outcome
+  name: See who drops out
+  statement: A user can see which people in a cohort drop out of the panel after each wave and how they
+    differed at baseline from those who stayed.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-12, Attrition view, from Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-12
+  children:
+  - id: ATTRITION.WHO
+    kind: workflow-step
+    name: Count drop-outs per wave
+    statement: The attrition view shows, for each wave after the first, how many people in the cohort
+      were present in the previous wave but are missing from that wave, and lets the user list them.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-12, Attrition view, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-12
+  - id: ATTRITION.BASELINE
+    kind: workflow-step
+    name: Compare leavers with stayers
+    statement: The attrition view compares the wave 1 values of chosen indicators for people who later
+      drop out with those of people who stay, side by side.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-12, Attrition view, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-12
+- id: QUALITY
+  kind: outcome
+  name: Flag data inconsistencies
+  statement: When a person's recorded data contradicts itself across waves, the user sees a flag naming
+    the inconsistency instead of the values being shown silently.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-14, Data-quality flags, from Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-14
+  children:
+  - id: QUALITY.SCHOOLING
+    kind: rule
+    name: Flag schooling regressions
+    statement: A person whose highest recorded schooling in a wave is lower than in an earlier wave is
+      flagged with a schooling regression for that pair of waves.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-14, Data-quality flags, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-14
+  - id: QUALITY.AGE
+    kind: rule
+    name: Flag age jumps
+    statement: A person whose recorded age changes between two waves by an amount inconsistent with the
+      time between those interviews is flagged with an age jump for that pair of waves.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-14, Data-quality flags, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-14
+  - id: QUALITY.GENDER
+    kind: rule
+    name: Flag gender flips
+    statement: A person whose recorded gender differs between two waves is flagged with a gender flip
+      for that pair of waves.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-14, Data-quality flags, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-14
+  - id: QUALITY.KEEP
+    kind: rule
+    name: Show flagged values unchanged
+    statement: A flagged value is still shown as recorded, next to its flag, and is never hidden or silently
+      corrected.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-14, Data-quality flags, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-14
+- id: COMPARE
+  kind: outcome
+  name: Compare cohorts side by side
+  statement: A user can show two cohorts against each other on every chart and card, seeing both cohorts'
+    results at once.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-11, Compare cohorts side by side, from
+      Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-11
+  children:
+  - id: COMPARE.PICK
+    kind: workflow-step
+    name: Choose two cohorts
+    statement: The user can choose a cohort A and a cohort B to compare, and turn the comparison off again
+      to return to a single cohort.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-11, Compare cohorts side by side, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-11
+  - id: COMPARE.CHARTS
+    kind: workflow-step
+    name: Show both cohorts on charts
+    statement: While a comparison is on, every chart, including variable distributions per wave, shows
+      cohort A and cohort B side by side on the same scale.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-11, Compare cohorts side by side, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-11
+  - id: COMPARE.CARDS
+    kind: workflow-step
+    name: Show both cohorts on cards
+    statement: While a comparison is on, every summary card shows its figures for cohort A and cohort
+      B side by side.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-11, Compare cohorts side by side, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-11
+  - id: COMPARE.TRANSITIONS
+    kind: workflow-step
+    name: Compare transition views
+    statement: While a comparison is on, the transition matrix and Sankey chart show cohort A's and cohort
+      B's wave-to-wave moves side by side.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-11, Compare cohorts side by side, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-11
+  - id: COMPARE.LABELS
+    kind: rule
+    name: Label each cohort's figures
+    statement: Every compared figure is computed only from its own cohort's members and is labelled with
+      that cohort's name and the number of people behind it.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-11, Compare cohorts side by side, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-11
+- id: WEIGHTED
+  kind: outcome
+  name: Estimate the population
+  statement: A user can switch charts from describing the sample to estimating the South African population
+    by applying the NIDS survey weights.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-16, Weighted toggle, from Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-16
+  children:
+  - id: WEIGHTED.TOGGLE
+    kind: workflow-step
+    name: Toggle weighting on charts
+    statement: The user can turn a weighted toggle on or off, and charts recompute their counts and shares
+      with or without survey weights accordingly.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-16, Weighted toggle, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-16
+  - id: WEIGHTED.LABEL
+    kind: rule
+    name: Label weighted or unweighted
+    statement: Every chart states whether it shows weighted population estimates or unweighted sample
+      counts, so the two cannot be mistaken for each other.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-16, Weighted toggle, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-16
+- id: SOURCE
+  kind: outcome
+  name: Read source fields quickly
+  statement: On a person's or household's page, the user can scan the raw source fields without wading
+    through empty rows and can see what changed from one wave to another.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-21, Hide empty and wave diff, from Opus
+      Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-21
+  children:
+  - id: SOURCE.HIDE
+    kind: workflow-step
+    name: Hide empty source fields
+    statement: A source-field table has a toggle that hides every field with no recorded value and says
+      how many fields it hid.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-21, Hide empty and wave diff, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-21
+  - id: SOURCE.DIFF
+    kind: workflow-step
+    name: Show differences between waves
+    statement: The user can pick two waves and see side by side, for the same person or household, only
+      the source fields whose recorded values differ between those waves.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-21, Hide empty and wave diff, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-21
+- id: CROSSTAB
+  kind: outcome
+  name: Cross one concept by another
+  statement: For a cohort and a wave, the user can see how the values of one concept are spread across
+    the values of another, such as employment status by gender.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-25, Crosstabs, from Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-25
+  children:
+  - id: CROSSTAB.PICK
+    kind: workflow-step
+    name: Choose row and column concepts
+    statement: The user picks one concept for the rows and another for the columns of the crosstab, along
+      with the cohort and wave it covers.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-25, Crosstabs, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-25
+  - id: CROSSTAB.TABLE
+    kind: workflow-step
+    name: Show the crosstab table
+    statement: The explorer shows a table with one row per value of the row concept and one column per
+      value of the column concept, each cell giving the count of people and their share of the row and
+      of the column, with row and column totals.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-25, Crosstabs, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-25
+  - id: CROSSTAB.SPLIT
+    kind: workflow-step
+    name: Split a chart by a concept
+    statement: When charting a concept, the user can split the chart by a second concept so that each
+      value of the second concept gets its own series or bar group.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-25, Crosstabs, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-25
+  - id: CROSSTAB.WAVE
+    kind: rule
+    name: Read both concepts in one wave
+    statement: A crosstab reads both concepts from the same wave, using each wave's own variable for each
+      concept, and counts people with no value for either concept as missing in a separate row or column
+      rather than dropping them unseen.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-25, Crosstabs, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-25
+- id: VIEW
+  kind: outcome
+  name: Reuse saved views
+  statement: A user can save a chart or table set-up as a named view and apply it again to any cohort
+    without rebuilding it.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-38, Saved views, from Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-38
+  children:
+  - id: VIEW.SAVE
+    kind: workflow-step
+    name: Save a view
+    statement: From a chart or table, the user can save its concept, waves, chart or table type and split
+      as a named view.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-38, Saved views, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-38
+  - id: VIEW.APPLY
+    kind: workflow-step
+    name: Apply a view to a cohort
+    statement: The user can pick a saved view and a cohort, and the explorer shows that view's chart or
+      table for the chosen cohort.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-38, Saved views, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-38
+  - id: VIEW.NOCOHORT
+    kind: rule
+    name: Views hold no cohort
+    statement: A saved view stores only its chart or table specification, never a cohort or its results,
+      so applying it always computes from the chosen cohort's current members.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-38, Saved views, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-38
+- id: DOMAIN
+  kind: outcome
+  name: Build your own domains
+  statement: The user can build their own domains, each a named list of concepts, rather than relying
+    only on a fixed set of domains.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-35, User-built domains, from Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-35
+  children:
+  - id: DOMAIN.EDIT
+    kind: workflow-step
+    name: Create and edit a domain
+    statement: The user can create a domain, give it a name, and remove concepts from it.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-35, User-built domains, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-35
+  - id: DOMAIN.CONCEPTS
+    kind: rule
+    name: Domains hold concepts, not columns
+    statement: A domain lists concepts rather than raw columns, so each entry reads the column that concept
+      maps to in each wave.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-35, User-built domains, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-35
+  - id: DOMAIN.PICKER
+    kind: workflow-step
+    name: Pick a domain on person page
+    statement: The person's page has a domain picker that lists the user's own domains alongside the built-in
+      ones, and choosing a domain shows that person's values for the domain's concepts.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-51, Domain picker with own domains,
+        from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-51
+- id: COHORT
+  kind: outcome
+  name: Keep cohorts current or frozen
+  statement: A user can save a cohort either as a dynamic cohort, whose rule is re-evaluated whenever
+    it is used, or as a snapshot cohort, whose members are fixed when it is saved.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-36, Dynamic and snapshot cohorts, from
+      Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-36
+  children:
+  - id: COHORT.DYNAMIC
+    kind: workflow-step
+    name: Save a dynamic cohort
+    statement: The user can save a cohort as dynamic, which stores its rule, and each time the cohort
+      is opened its members are recomputed by applying that rule to the current data.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-36, Dynamic and snapshot cohorts, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-36
+  - id: COHORT.SNAPSHOT
+    kind: workflow-step
+    name: Save a snapshot cohort
+    statement: The user can save a cohort as a snapshot, which stores the person IDs that matched at save
+      time, and its members stay those people even if the rule or the data later change.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-36, Dynamic and snapshot cohorts, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-36
+  - id: COHORT.EXISTING
+    kind: rule
+    name: Keep existing cohorts as snapshots
+    statement: Cohorts saved before dynamic cohorts existed remain snapshot cohorts with their original
+      members.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-36, Dynamic and snapshot cohorts, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-36
+  - id: COHORT.LABEL
+    kind: rule
+    name: Label each cohort's kind
+    statement: Wherever a saved cohort is listed or chosen, it is labelled as dynamic or snapshot.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-36, Dynamic and snapshot cohorts, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-36
+- id: COMBINE
+  kind: outcome
+  name: Combine cohorts
+  statement: A user can build a new cohort by combining two saved cohorts through union, intersection
+    or difference.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-37, Cohort set operations, from Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-37
+  children:
+  - id: COMBINE.UNION
+    kind: workflow-step
+    name: Union two cohorts
+    statement: The user can choose two cohorts and get a cohort holding every member that is in either
+      of them, counted once.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-37, Cohort set operations, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-37
+  - id: COMBINE.INTERSECT
+    kind: workflow-step
+    name: Intersect two cohorts
+    statement: The user can choose two cohorts and get a cohort holding only the members that are in both.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-37, Cohort set operations, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-37
+  - id: COMBINE.MINUS
+    kind: workflow-step
+    name: Subtract one cohort
+    statement: The user can choose a cohort A and a cohort B and get a cohort holding the members of A
+      that are not in B.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-37, Cohort set operations, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-37
+  - id: COMBINE.SAVE
+    kind: rule
+    name: Save result as a cohort
+    statement: A combined cohort is saved and used like any other cohort, records which cohorts and operation
+      produced it, and shows its member count.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-37, Cohort set operations, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-37
+- id: RULE
+  kind: outcome
+  name: See what a rule does
+  statement: While writing a filter rule, the user can see how the explorer will run it and how many people
+    it matches, before applying it.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-42, Show SQL and live count, from Opus
+      Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-42
+  children:
+  - id: RULE.SQL
+    kind: workflow-step
+    name: Show the generated SQL
+    statement: The rule editor shows the SQL generated from the rule being written, naming each wave's
+      own source variable for every concept the rule uses.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-42, Show SQL and live count, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-42
+  - id: RULE.COUNT
+    kind: workflow-step
+    name: Update a live match count
+    statement: As the user types a rule, the editor updates the number of people the rule matches without
+      the user having to apply it.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-42, Show SQL and live count, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-42
+  - id: RULE.INVALID
+    kind: rule
+    name: No count for invalid rules
+    statement: While the rule being typed is incomplete or invalid, the editor shows why instead of a
+      count or SQL, and never keeps showing the previous rule's count as if it were current.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-42, Show SQL and live count, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-42
+  - id: RULE.PREDICATE
+    kind: workflow-step
+    name: Write person-wave conditions
+    statement: A rule can test a person's value for any concept in a named wave, for example age between
+      13 and 19 and employed in wave 2, and combine such tests with and, or and not.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-40, Cohort rule language, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-40
+  - id: RULE.TEMPORAL
+    kind: workflow-step
+    name: Write patterns across waves
+    statement: A rule can describe a pattern across waves, such as a state in one wave followed by another
+      state in a later wave, a state in every wave, or a person's first or last observed wave, for example
+      married in one wave and divorced or separated in a later one.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-40, Cohort rule language, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-40
+  - id: RULE.RELATION
+    kind: workflow-step
+    name: Write household graph relations
+    statement: A rule can test a person's relations in the household and kinship graph, such as living
+      with their mother, a partner in another household, or having moved household between two waves judged
+      by resident overlap.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-40, Cohort rule language, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-40
+  - id: RULE.GAPS
+    kind: rule
+    name: Missing waves never match
+    statement: When a person has no value in a wave a rule refers to, that condition is unknown rather
+      than true or false, so a missing wave never counts as a state or as a change between states.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-40, Cohort rule language, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-40
+- id: SQL
+  kind: outcome
+  name: Query with raw SQL
+  statement: When the rule language cannot express a question, the user can write a raw SQL query against
+    the NIDS data and see its result.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-43, Raw SQL escape hatch, from Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-43
+  children:
+  - id: SQL.RUN
+    kind: workflow-step
+    name: Run a SQL query
+    statement: The user can type a SQL query, run it and see the rows it returns, or the database's error
+      message if it fails.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-43, Raw SQL escape hatch, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-43
+  - id: SQL.COHORT
+    kind: workflow-step
+    name: Save query result as cohort
+    statement: When a SQL query returns a column of person IDs, the user can save those people as a cohort
+      and use it like any other cohort.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-43, Raw SQL escape hatch, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-43
+  - id: SQL.READONLY
+    kind: rule
+    name: Run SQL read-only
+    statement: Raw SQL runs on a read-only connection, so no query can change or delete the survey data
+      or saved cohorts.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-43, Raw SQL escape hatch, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-43
+- id: DERIVED
+  kind: outcome
+  name: Define derived variables
+  statement: A user can define a derived variable, such as a dependency ratio or income per capita, from
+    existing variables and use it anywhere a concept can be used.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-39, Derived variables, from Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-39
+  children:
+  - id: DERIVED.DEFINE
+    kind: workflow-step
+    name: Write a derived definition
+    statement: The user can create a derived variable by naming it and defining it from existing concepts
+      or variables, at either person or household level, and save it for later use.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-39, Derived variables, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-39
+  - id: DERIVED.USE
+    kind: workflow-step
+    name: Use it like a concept
+    statement: A saved derived variable can be used for filtering cohorts, charting, transition views
+      and cohort comparisons in the same way as a built-in concept.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-39, Derived variables, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-39
+  - id: DERIVED.WAVE
+    kind: rule
+    name: Compute per wave, gaps stay
+    statement: A derived variable is computed separately in each wave from that wave's own inputs, and
+      is missing for a person or household in a wave where any input it needs is missing rather than filled
+      with a default.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-39, Derived variables, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-39
+  - id: DERIVED.SHOW
+    kind: workflow-step
+    name: Show the definition
+    statement: Wherever a derived variable is shown, it is marked as user-defined and the user can see
+      its definition and the variables it reads in each wave.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-39, Derived variables, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-39
+- id: WAVES
+  kind: outcome
+  name: Compare waves at a glance
+  statement: A user can see a chart repeated once per wave, side by side, so that changes between waves
+    can be compared without switching between waves.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-49, Small multiples by wave, from Opus
+      Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-49
+  children:
+  - id: WAVES.MULTIPLES
+    kind: workflow-step
+    name: Split a chart by wave
+    statement: When charting a concept, the user can split the chart into small multiples with one panel
+      per wave, in wave order, each panel reading that wave's own variable for the concept.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-49, Small multiples by wave, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-49
+  - id: WAVES.SCALE
+    kind: rule
+    name: Share one scale across panels
+    statement: All panels of a small-multiple chart use the same axes and scale, so that a difference
+      in bar or line size means a difference in the data.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-49, Small multiples by wave, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-49
+  - id: WAVES.EMPTY
+    kind: rule
+    name: Keep empty waves as panels
+    statement: When a concept has no data in a wave, that wave keeps its panel with a label saying no
+      data was collected, rather than dropping the panel or showing another wave's values.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-49, Small multiples by wave, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-49
+- id: SIDEBAR
+  kind: outcome
+  name: See and edit the active cohort
+  statement: On every page, the user can see which cohort is active and which filters define it in a slim
+    left sidebar, and can change those filters there.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-48, Cohort sidebar with chips, from Opus
+      Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-48
+  children:
+  - id: SIDEBAR.NAME
+    kind: workflow-step
+    name: Show the active cohort
+    statement: The left sidebar shows the name of the active cohort at the top.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-48, Cohort sidebar with chips, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-48
+  - id: SIDEBAR.CHIPS
+    kind: workflow-step
+    name: Show filters as chips
+    statement: Each filter of the active cohort appears in the sidebar as its own chip naming the variable
+      and the chosen values.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-48, Cohort sidebar with chips, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-48
+  - id: SIDEBAR.REMOVE
+    kind: workflow-step
+    name: Remove a filter chip
+    statement: Removing a chip drops that filter from the active cohort, and the cohort's members and
+      every chart and card on the page update to match.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-48, Cohort sidebar with chips, from
+        Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-48
+- id: TABLE
+  kind: outcome
+  name: Scan tables at a glance
+  statement: The user can see more rows of any table on screen at once, so they can scan and compare values
+    with less scrolling.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-52, Denser tables, from Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-52
+  children:
+  - id: TABLE.DENSE
+    kind: rule
+    name: Use compact table rows
+    statement: Every table in the explorer uses compact rows, with tight vertical padding and single-line
+      cells, while keeping each cell's text fully readable.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-52, Denser tables, from Opus Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-52
+- id: COLUMNS
+  kind: outcome
+  name: Choose table columns
+  statement: A user can decide which columns a table of people or households shows by picking any concept,
+    rather than being limited to a fixed set of columns.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-53, Table column chooser, from Opus Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-53
+  children:
+  - id: COLUMNS.PICK
+    kind: workflow-step
+    name: Add or remove a concept column
+    statement: From a table, the user can open a column chooser, search all concepts, add any concept
+      as a column and remove columns they no longer want.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-53, Table column chooser, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-53
+  - id: COLUMNS.WAVE
+    kind: rule
+    name: Read each wave's own column
+    statement: A concept column reads, for each wave, the variable that concept maps to in that wave,
+      and shows an empty cell where the concept has no value rather than borrowing another wave's value.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-53, Table column chooser, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-53
+- id: SEARCH
+  kind: outcome
+  name: Find anything from one box
+  statement: From any page, the user can find a person, a household, a variable or a cohort by typing
+    into a single search box in the top bar, without first choosing what kind of thing they are looking
+    for.
+  status: accepted
+  verdict: null
+  stories: []
+  provenance:
+    evidence_class: mixed
+    source_ids:
+    - OPUS-CRITIQUE
+    derivation: The developer accepted suggestion OPUS-CRITIQUE-47, Universal Cmd-K search, from Opus
+      Critique.
+    limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+    authored_by: assistant
+    recorded_on: '2026-11-13'
+    suggestion_ids:
+    - OPUS-CRITIQUE-47
+  children:
+  - id: SEARCH.MATCH
+    kind: workflow-step
+    name: Match all four kinds
+    statement: As the user types, the search box suggests matching person IDs, household IDs, variables
+      (by name or label) and saved cohorts (by name) together in one list.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-47, Universal Cmd-K search, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-47
+  - id: SEARCH.LABEL
+    kind: rule
+    name: Label each result's kind
+    statement: Every suggestion states whether it is a person, a household, a variable or a cohort, so
+      that a number matching both a person ID and a household ID shows as two distinct results.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-47, Universal Cmd-K search, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-47
+  - id: SEARCH.OPEN
+    kind: workflow-step
+    name: Open the chosen result
+    statement: Choosing a suggestion opens that person's page, household's page, variable's entry in the
+      variable guide, or cohort, respectively.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-47, Universal Cmd-K search, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-47
+  - id: SEARCH.SHORTCUT
+    kind: workflow-step
+    name: Focus search with Cmd-K
+    statement: Pressing Cmd-K (Ctrl-K on non-Mac systems) on any page moves focus to the search box.
+    status: accepted
+    verdict: null
+    stories: []
+    provenance:
+      evidence_class: mixed
+      source_ids:
+      - OPUS-CRITIQUE
+      derivation: The developer accepted suggestion OPUS-CRITIQUE-47, Universal Cmd-K search, from Opus
+        Critique.
+      limitations: The developer accepted the suggestion, not this wording, which is the agent's.
+      authored_by: assistant
+      recorded_on: '2026-11-13'
+      suggestion_ids:
+      - OPUS-CRITIQUE-47

@@ -14,3 +14,4 @@ frontend/next-env.d.ts
 !.env.example
 docs/explorer-proposal.html
 docs/explorer-proposal.sheet*.png
+.worktrees
