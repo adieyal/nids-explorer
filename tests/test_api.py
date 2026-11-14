@@ -169,12 +169,13 @@ class ConceptEndpointTests(unittest.TestCase):
 
     def test_catalogue_lists_curated_concepts_in_the_contract_shape(self) -> None:
         concepts = self.metadata['concepts']
-        self.assertEqual(len(concepts), 22)
+        self.assertEqual(len(concepts), 24)
         for concept in concepts:
             with self.subTest(concept['key']):
                 self.assertEqual(set(concept), {'key','title','entity','kind','unit','note','states','waves','bindings','buckets'})
                 self.assertTrue(all(set(state) == {'key','label'} for state in concept['states']))
-                self.assertEqual(concept['waves'], sorted(wave for binding in concept['bindings'] for wave in binding['waves']))
+                if concept['bindings']:  # a derived concept's waves come from its definition instead
+                    self.assertEqual(concept['waves'], sorted(wave for binding in concept['bindings'] for wave in binding['waves']))
                 for binding in concept['bindings']:
                     self.assertEqual(set(binding), {'waves','minimum','maximum','sources'})
                     for source in binding['sources']:

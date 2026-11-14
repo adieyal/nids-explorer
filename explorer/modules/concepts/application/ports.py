@@ -6,10 +6,38 @@ from typing import Protocol
 from ..domain.automatic import RawVariable
 from ..domain.model import Concept, SourceVariable, SurveyModule
 from ..domain.plan import ConceptValue, ValuePlan
+from .dtos import NewConcept, StoredConcept
 
 
 class ConceptRepository(Protocol):
     def all(self) -> tuple[Concept, ...]: ...
+
+
+class UserConceptStore(Protocol):
+    """Where user concepts are kept (docs/design/phase5.md §5.6). Timestamps are made by the store; every write bumps
+    the revision."""
+
+    def all(self) -> tuple[StoredConcept, ...]:
+        """Every user concept, in key order."""
+        ...
+
+    def get(self, key: str) -> StoredConcept | None: ...
+
+    def add(self, concept: NewConcept) -> StoredConcept:
+        """Raises `ConceptConflict` if the key is taken."""
+        ...
+
+    def replace(self, key: str, concept: NewConcept) -> StoredConcept | None:
+        """None if there is no concept called `key`."""
+        ...
+
+    def remove(self, key: str) -> bool:
+        """False if there is no concept called `key`."""
+        ...
+
+    def revision(self) -> int:
+        """A number that changes on every write."""
+        ...
 
 
 class VariableCatalogue(Protocol):

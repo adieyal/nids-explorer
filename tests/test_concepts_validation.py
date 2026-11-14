@@ -25,6 +25,7 @@ from explorer.modules.concepts import (
     ValidationReport,
     ValuePlan,
 )
+from tests.user_concepts import MemoryUserConceptStore
 
 LABELS = {-9: "Don't know", -3: 'Missing', 1: 'Married', 4: 'Divorced or separated'}
 
@@ -114,6 +115,7 @@ def facade(*concepts: Concept, variables: tuple[SourceVariable, ...] = ()) -> Co
         catalogue=FakeCatalogue(*variables),
         values=FakeValues(),
         raw=NoRawVariables(),
+        user_concepts=MemoryUserConceptStore(),
     )
 
 
@@ -273,6 +275,7 @@ class FacadeTests(unittest.TestCase):
             catalogue=catalogue,
             values=FakeValues(),
             raw=NoRawVariables(),
+            user_concepts=MemoryUserConceptStore(),
         ).validate()
         self.assertEqual(
             catalogue.requested,
@@ -299,6 +302,7 @@ class FacadeTests(unittest.TestCase):
             catalogue=FakeCatalogue(),
             values=values,
             raw=NoRawVariables(),
+            user_concepts=MemoryUserConceptStore(),
         )
         (row,) = concepts.values('marital_status', 1, frozenset({1}))
         self.assertEqual((row.state, row.group), ('divorced_separated', 'individual_derived'))

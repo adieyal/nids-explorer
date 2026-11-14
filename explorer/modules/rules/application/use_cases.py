@@ -3,7 +3,7 @@ from __future__ import annotations
 from collections.abc import Callable
 from time import perf_counter
 
-from explorer.modules.concepts import ConceptNotFound, ValuePlan
+from explorer.modules.concepts import ConceptInvalid, ConceptNotFound, ValuePlan
 from explorer.modules.language import (
     WAVES,
     And,
@@ -38,13 +38,21 @@ type Select = Callable[[Predicate | None, int, float], tuple[int, ...]]
 
 
 def validate_predicate(concepts: ConceptLookup, predicate: Predicate) -> ValidationReport:
+    """A derived concept whose definition no longer checks is an error on the rule (docs/design/phase5.md §5.6)."""
     known: dict[str, ConceptTerms] = {}
-    for key in concepts_read(predicate):
+    invalid: dict[str, Issue] = {}
+    for key in sorted(concepts_read(predicate)):
         try:
             known[key] = _terms(concepts, key)
         except ConceptNotFound:
             continue
-    return check(predicate, known, concepts.missing_reasons())
+        except ConceptInvalid as error:
+            invalid[key] = Issue(key, str(error))
+    report = check(predicate, known, concepts.missing_reasons())
+    if not invalid:
+        return report
+    errors = (*invalid.values(), *(issue for issue in report.errors if issue.concept not in invalid))
+    return ValidationReport(errors, report.warnings)
 
 
 def matching_people(

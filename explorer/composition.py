@@ -10,7 +10,7 @@ import duckdb
 
 from explorer.data import DATABASE, Filters
 from explorer.modules.cohorts import CohortsFacade
-from explorer.modules.concepts import ConceptDefinitionError, ConceptsFacade
+from explorer.modules.concepts import ConceptDefinitionError, ConceptsFacade, NewConcept, StoredConcept
 from explorer.modules.distributions import DistributionsFacade
 from explorer.modules.domains import DomainsFacade
 from explorer.modules.households import HouseholdsFacade
@@ -45,12 +45,36 @@ def connect(database: Path = DATABASE) -> duckdb.DuckDBPyConnection:
     return duckdb.connect(str(database), read_only=True)
 
 
+class _NoUserConceptStore:
+    """Interim until the sqlite user concept store lands (docs/design/phase5.md §10, P5-5b): there are no user
+    concepts, and every write fails loudly instead of being lost."""
+
+    def all(self) -> tuple[StoredConcept, ...]:
+        return ()
+
+    def get(self, key: str) -> StoredConcept | None:
+        return None
+
+    def add(self, concept: NewConcept) -> StoredConcept:
+        raise NotImplementedError('user concepts cannot be stored until the sqlite store exists (P5-5b)')
+
+    def replace(self, key: str, concept: NewConcept) -> StoredConcept | None:
+        raise NotImplementedError('user concepts cannot be stored until the sqlite store exists (P5-5b)')
+
+    def remove(self, key: str) -> bool:
+        raise NotImplementedError('user concepts cannot be stored until the sqlite store exists (P5-5b)')
+
+    def revision(self) -> int:
+        return 0
+
+
 def build_concepts(connection: duckdb.DuckDBPyConnection, concepts_file: Path = CONCEPTS_FILE) -> ConceptsFacade:
     return ConceptsFacade.from_ports(
         concepts=TomlConceptRepository(concepts_file),
         catalogue=DuckDbVariableCatalogue(connection),
         values=DuckDbConceptValues(connection),
         raw=DuckDbRawVariables(connection),
+        user_concepts=_NoUserConceptStore(),
     )
 
 

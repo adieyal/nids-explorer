@@ -23,6 +23,7 @@ from explorer.modules.concepts import (
     SurveyModule,
     ValuePlan,
 )
+from tests.user_concepts import MemoryUserConceptStore
 
 MARITAL = {-9: "Don't Know", -8: 'Refused', -5: 'Not Applicable', -3: 'Missing', 1: 'Married', 4: 'Divorced'}
 JSON = {'Accept': 'application/json'}
@@ -68,7 +69,11 @@ class FakeRawVariables:
 
 def facade(raw: FakeRawVariables, *curated: Concept) -> ConceptsFacade:
     return ConceptsFacade.from_ports(
-        concepts=FakeConcepts(*curated), catalogue=NoCatalogue(), values=NoValues(), raw=raw
+        concepts=FakeConcepts(*curated),
+        catalogue=NoCatalogue(),
+        values=NoValues(),
+        raw=raw,
+        user_concepts=MemoryUserConceptStore(),
     )
 
 
@@ -330,7 +335,7 @@ class ConceptEndpointTests(unittest.TestCase):
         self.assertEqual((missing.status_code, missing.get_json()['error']['status']), (404, 404))
 
     def test_the_catalogue_stays_curated(self) -> None:
-        self.assertEqual(len(self.metadata['concepts']), 22)
+        self.assertEqual(len(self.metadata['concepts']), 24)
         self.assertNotIn('provenance', self.metadata['concepts'][0])
         self.assertFalse(any('.' in concept['key'] for concept in self.metadata['concepts']))
 

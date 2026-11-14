@@ -7,6 +7,7 @@ from collections.abc import Iterator, Mapping
 from itertools import product
 from typing import assert_never
 
+from .definitions import Bins, Definition, Flag, Formula, Recode
 from .tree import (
     WAVES,
     And,
@@ -72,6 +73,20 @@ def readings(predicate: Predicate, view_wave: int) -> frozenset[tuple[str, int]]
             case _:
                 assert_never(condition)
     return frozenset(found)
+
+
+def definition_readings(definition: Definition, view_wave: int) -> frozenset[tuple[str, int]]:
+    """Every `(concept, wave)` a derived concept's definition reads for its value in `view_wave`, as `readings` counts
+    them; a recode or bins reads its input in that wave."""
+    match definition:
+        case Formula(expression):
+            return frozenset(_value_readings(expression, view_wave))
+        case Flag(predicate):
+            return readings(predicate, view_wave)
+        case Recode(concept) | Bins(concept):
+            return frozenset({(concept, view_wave)})
+        case _:
+            assert_never(definition)
 
 
 def _waves(concept: str, at: WaveRef, view_wave: int) -> Iterator[tuple[str, int]]:
