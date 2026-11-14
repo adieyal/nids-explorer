@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { waveSchema } from "@/lib/api";
+import { waveSchema, weightingSchema } from "@/lib/api";
 import { backendJson } from "@/lib/backend";
 import { backendQuery, type AttritionParams } from "./params";
 
@@ -22,18 +22,7 @@ export type AttritionClass = (typeof CLASSES)[number];
 const count = z.number().int().nonnegative();
 const classSchema = z.enum(CLASSES);
 
-// How an estimate was weighted (docs/design/phase7.md §2.5): the people in the
-// cohort who carry the weight, those left out, and the population estimated.
 const unitSchema = z.enum(["people", "households"]);
-export const weightingSchema = z.object({
-  kind: z.enum(["cs", "panel"]),
-  concept: z.string(),
-  wave: waveSchema,
-  unit: unitSchema,
-  covered: count,
-  uncovered: count,
-  population: count,
-});
 
 const rowSchema = z.object({
   key: z.string(),
@@ -93,7 +82,6 @@ export const attritionSchema = z.object({
 });
 
 export type Attrition = z.infer<typeof attritionSchema>;
-export type Weighting = z.infer<typeof weightingSchema>;
 export type BaselineComparison = Attrition["comparisons"][number];
 
 // The attrition of the cohort the page URL `search` names, for `params`.

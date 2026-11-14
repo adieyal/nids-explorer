@@ -18,6 +18,7 @@ import {
   readAttritionParams,
 } from "@/features/attrition";
 import { PendingLinks } from "@/features/trajectories";
+import { WeightToggle } from "@/features/weights";
 import { RailSummary, ShellSidebar } from "@/features/shell";
 import { href } from "@/lib/api";
 import { searchOf, viewError } from "@/lib/page";
@@ -146,23 +147,7 @@ export default async function AttritionPage({ searchParams }: Props) {
             ) : null}
             <span className={styles.group}>
               <span className={styles.label}>Weights</span>
-              <SegmentedControl
-                name="weights"
-                label="Survey weights"
-                value={data.weighting === null ? "unweighted" : "cs"}
-                options={[
-                  {
-                    value: "unweighted",
-                    label: "Unweighted",
-                    href: attritionHref(search, { weights: null }),
-                  },
-                  {
-                    value: "cs",
-                    label: "Weighted",
-                    href: attritionHref(search, { weights: "cs" }),
-                  },
-                ]}
-              />
+              <WeightToggle />
             </span>
             <BaselineConcepts
               chosen={data.comparisons.map(({ concept }) => ({
