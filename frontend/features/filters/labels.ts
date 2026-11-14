@@ -1,13 +1,13 @@
 import type { Concept } from "@/features/concepts";
 import { MISSING_REASON_LABELS, missingReasonSchema } from "@/lib/api";
-import { formatDecimal } from "@/ui/format";
+import { formatConceptNumber } from "@/ui/format";
 import { predicateLabel } from "./compound";
 import type { Filter, Predicate, Relative } from "@/features/language";
 
 // What the filter controls need from a catalogue concept.
 export type FilterConcept = Pick<
   Concept,
-  "key" | "title" | "entity" | "kind" | "states"
+  "key" | "title" | "entity" | "kind" | "unit" | "states"
 >;
 
 // Keeps only what the filter controls use, so the client receives a small list.
@@ -21,13 +21,14 @@ export function toFilterConcept({
   title,
   entity,
   kind,
+  unit,
   states,
 }: FilterConcept): FilterConcept {
-  return { key, title, entity, kind, states };
+  return { key, title, entity, kind, unit, states };
 }
 
 export function formatValue(value: number, concept: FilterConcept | undefined) {
-  return (concept?.kind === "money" ? "R" : "") + formatDecimal(value);
+  return (concept?.kind === "money" ? "R" : "") + formatConceptNumber(value, concept?.unit, 6);
 }
 
 export function reasonLabel(reason: string) {

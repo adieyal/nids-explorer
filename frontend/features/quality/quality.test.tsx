@@ -233,6 +233,7 @@ describe("PersonFlags", () => {
     highest_education: {
       title: "Highest education",
       kind: "category" as const,
+      unit: "",
       states: [
         { key: "grade_1", label: "Grade 1" },
         { key: "no_schooling", label: "No schooling" },

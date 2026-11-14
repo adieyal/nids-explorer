@@ -7,12 +7,13 @@ const employment: FilterConcept = {
   title: "Employment status",
   entity: "person",
   kind: "category",
+  unit: "",
   states: [
     { key: "employed", label: "Employed" },
     { key: "unemployed", label: "Unemployed" },
   ],
 };
-const age: FilterConcept = { key: "age", title: "Age", entity: "person", kind: "number", states: [] };
+const age: FilterConcept = { key: "age", title: "Age", entity: "person", kind: "number", unit: "years", states: [] };
 const lookup = (key: string) => [employment, age].find((concept) => concept.key === key);
 const labelOf = (text: string) => {
   const predicate = parseFilters([text]);

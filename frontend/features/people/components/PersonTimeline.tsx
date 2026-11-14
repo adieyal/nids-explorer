@@ -6,11 +6,11 @@ import { PersonFlags } from "@/features/quality";
 import { href, MISSING_REASON_LABELS, type DomainEntry } from "@/lib/api";
 import { Panel, Tabs, WAVES, type Wave } from "@/ui";
 import { WaveGrid, type WaveGridGap, type WaveGridRow } from "@/ui/charts";
-import { formatDecimal, formatMoney } from "@/ui/format";
+import { formatConceptNumber, formatMoney } from "@/ui/format";
 import type { Timeline, TimelineCell, TimelineStatus } from "../api";
 import styles from "./PersonTimeline.module.css";
 
-type Described = Pick<Concept, "title" | "kind" | "states">;
+type Described = Pick<Concept, "title" | "kind" | "unit" | "states">;
 
 const STATUS_LABELS: Record<TimelineStatus, string> = {
   observed: "Observed",
@@ -45,7 +45,7 @@ function cellText(key: string, concept: Described, cell: TimelineCell): ReactNod
   if (typeof cell === "number") {
     if (concept.kind === "category")
       throw new Error(`${key} is a category but its timeline holds a number.`);
-    return concept.kind === "money" ? formatMoney(cell) : formatDecimal(cell, 1);
+    return concept.kind === "money" ? formatMoney(cell) : formatConceptNumber(cell, concept.unit);
   }
   const state = concept.states.find((item) => item.key === cell);
   if (!state) throw new Error(`${key} has no state ${cell}.`);

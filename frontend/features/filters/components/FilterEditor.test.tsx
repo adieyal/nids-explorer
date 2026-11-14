@@ -12,6 +12,7 @@ const concept: FilterConcept = {
   title: "Employment status",
   entity: "person",
   kind: "category",
+  unit: "",
   states: [{ key: "employed", label: "Employed" }],
 };
 const render = (text: string | null) =>

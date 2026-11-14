@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  formatBucketLabel,
+  formatConceptNumber,
   formatDecimal,
   formatEstimate,
   formatMoney,
@@ -77,5 +79,18 @@ describe("ui/format", () => {
   it("keeps number() for legacy callers", () => {
     expect(number(52764)).toBe(`52${NBSP}764`);
     expect(number(null)).toBe("Not recorded");
+  });
+});
+
+describe("calendar years", () => {
+  it("print without a group separator when the unit is year", () => {
+    expect(formatConceptNumber(1967, "year")).toBe("1967");
+    expect(formatBucketLabel("1,960–1,969", "year")).toBe("1960–1969");
+  });
+
+  it("group every other value as before", () => {
+    expect(formatConceptNumber(1967, "years")).toBe(`1${NBSP}967`);
+    expect(formatConceptNumber(1967, undefined)).toBe(`1${NBSP}967`);
+    expect(formatBucketLabel("R2,000–<5,000", "")).toBe(`R2${NBSP}000–<5${NBSP}000`);
   });
 });

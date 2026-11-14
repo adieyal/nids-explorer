@@ -24,6 +24,24 @@ export function formatDecimal(n: number, maxDigits = 6) {
   return grouped(n, 0, maxDigits);
 }
 
+// A concept's unit when its values are calendar years: they are names, not
+// quantities, so they print without a group separator ("1967", not "1 967").
+const YEAR = "year";
+
+// A concept's number: formatDecimal, except a calendar year, which is never
+// grouped. `unit` is the concept's `unit`.
+export function formatConceptNumber(n: number, unit: string | undefined, maxDigits = 1) {
+  return unit === YEAR ? String(n) : formatDecimal(n, maxDigits);
+}
+
+// A distribution bucket's label from the backend ("R2,000–<5,000") with the
+// explorer's thousands separator, a no-break space: "R2 000–<5 000". A year
+// concept's label loses the comma and gets no separator: "1,960–1,969" is
+// "1960–1969".
+export function formatBucketLabel(label: string, unit: string | undefined) {
+  return label.replace(/(\d),(?=\d{3}\b)/g, `$1${unit === YEAR ? "" : GROUP}`);
+}
+
 // A share in 0..1 as a percentage: formatPercent(0.328) === "32.8%".
 export function formatPercent(share: number, digits = 1) {
   return grouped(share * 100, digits, digits) + "%";

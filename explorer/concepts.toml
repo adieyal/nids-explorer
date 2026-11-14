@@ -925,6 +925,7 @@ key = "reported_birth_year"
 title = "Reported birth year"
 entity = "person"
 kind = "number"
+unit = "year"
 note = "Birth year as each wave's questionnaire reported it (adult, child or proxy), before NIDS harmonised it."
 # Each source's missing codes are those its wave's dictionary labels as non-response (2222 to 9999, and the negative
 # codes in the wave 4 proxy file). Wave 1's 7777 ("Never moved") is out of range.

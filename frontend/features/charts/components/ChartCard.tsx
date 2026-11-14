@@ -19,7 +19,14 @@ import {
   type Basis,
   type StackedState,
 } from "@/ui/charts";
-import { LOW_N, formatDecimal, formatEstimate, formatMoney, formatNumber } from "@/ui/format";
+import {
+  LOW_N,
+  formatBucketLabel,
+  formatConceptNumber,
+  formatEstimate,
+  formatMoney,
+  formatNumber,
+} from "@/ui/format";
 import { chartData } from "../actions";
 import type { ChartData, ChartResult, Crosstab, Distribution } from "../api";
 import { chartTexts, dataText, formatChart, parseChart, withCharts } from "../params";
@@ -83,7 +90,8 @@ export function ChartCard({
     title = (key: string) =>
       titles[key] ??
       concepts.find((concept) => concept.key === key)?.title ??
-      key;
+      key,
+    unitOf = (key: string) => concepts.find((concept) => concept.key === key)?.unit;
   // The crosstab's basis links change only this chart's parameter, so they
   // rewrite the URL in place (no server render; the data is the same).
   const basis = spec?.pct ?? "row",
@@ -191,11 +199,12 @@ export function ChartCard({
       )}
       {loaded && "chart" in loaded && <ChartWeighting chart={loaded.chart} />}
       {loaded && "chart" in loaded && loaded.chart.kind === "distribution" && (
-        <Bars chart={loaded.chart.data} name={heading} />
+        <Bars chart={loaded.chart.data} name={heading} unit={unitOf(loaded.chart.data.concept)} />
       )}
       {loaded && "chart" in loaded && loaded.chart.kind === "waves" && (
         <AcrossWaves
           charts={loaded.chart.data}
+          unit={unitOf(loaded.chart.data[0]?.concept ?? "")}
           order={
             concepts
               .find((concept) => concept.key === spec?.concept)
@@ -231,14 +240,9 @@ function ChartWeighting({ chart }: { chart: ChartData }) {
 const unitLabel = (chart: { unit: string }) =>
   chart.unit === "households" ? "Households" : "People";
 
-function valueText(chart: { kind: string }, value: number) {
-  return chart.kind === "money" ? formatMoney(value) : formatDecimal(value, 1);
+function valueText(chart: { kind: string }, unit: string | undefined, value: number) {
+  return chart.kind === "money" ? formatMoney(value) : formatConceptNumber(value, unit, 1);
 }
-
-// The backend's bucket labels ("R2,000–<5,000") with the explorer's
-// thousands separator, a no-break space: "R2 000–<5 000".
-const groupDigits = (label: string) =>
-  label.replace(/(\d),(?=\d{3}\b)/g, "$1\u00a0");
 
 // The two sides of a compared chart, A first: the cohort in scope (or the
 // entire dataset) and the `vs=` cohort.
@@ -287,7 +291,15 @@ function sides(chart: Distribution): { name: string | null; side: Side }[] {
 
 // A distribution's bars; compared, one bar list per side on the shared bars.
 // A bar's drill-down narrows both sides, since the link keeps `vs=`.
-function Bars({ chart, name }: { chart: Distribution; name: string }) {
+function Bars({
+  chart,
+  name,
+  unit,
+}: {
+  chart: Distribution;
+  name: string;
+  unit: string | undefined;
+}) {
   const search = useSearchParams(),
     valued =
       chart.kind === "category"
@@ -295,7 +307,7 @@ function Bars({ chart, name }: { chart: Distribution; name: string }) {
         : chart.buckets.map((bucket) => ({
             ...bucket,
             key: bucket.label,
-            label: groupDigits(bucket.label),
+            label: formatBucketLabel(bucket.label, unit),
           })),
     rows = (side: Side): BarRow[] => {
       const missingTotal = Object.values(side.missing).reduce(
@@ -337,7 +349,7 @@ function Bars({ chart, name }: { chart: Distribution; name: string }) {
           {sideName && <h4 className={styles.sideName}>{sideName}</h4>}
           <p className={styles.note}>
             {unitLabel(chart)}
-            {side.median !== null && <> · median {valueText(chart, side.median)}</>}
+            {side.median !== null && <> · median {valueText(chart, unit, side.median)}</>}
           </p>
           <BarList
             rows={rows(side)}
@@ -359,9 +371,11 @@ function Bars({ chart, name }: { chart: Distribution; name: string }) {
 // `order` is the concept's state keys in catalogue order, when it is curated.
 function AcrossWaves({
   charts,
+  unit,
   order,
 }: {
   charts: Distribution[];
+  unit: string | undefined;
   order: readonly string[];
 }) {
   const first = charts[0];
@@ -436,6 +450,7 @@ function AcrossWaves({
       {sideLegend}
       <MedianRanges
         first={first}
+        unit={unit}
         rows={charts.flatMap((chart, index) => {
           if (chart.kind === "category") return [];
           const wave = index + 1,
@@ -478,7 +493,15 @@ type RangeRow = {
   weighted: boolean;
 };
 
-function MedianRanges({ first, rows }: { first: Distribution; rows: RangeRow[] }) {
+function MedianRanges({
+  first,
+  unit,
+  rows,
+}: {
+  first: Distribution;
+  unit: string | undefined;
+  rows: RangeRow[];
+}) {
   const numbers = rows.flatMap((row) => [
       ...(row.quartiles ?? []),
       ...(row.median === null ? [] : [row.median]),
@@ -505,7 +528,7 @@ function MedianRanges({ first, rows }: { first: Distribution; rows: RangeRow[] }
           <span role="columnheader" className={styles.axis} aria-hidden="true">
             {ticks.map((tick) => (
               <span key={tick} style={{ left: `${at(tick)}%` }}>
-                {valueText(first, tick)}
+                {valueText(first, unit, tick)}
               </span>
             ))}
           </span>
@@ -534,11 +557,11 @@ function MedianRanges({ first, rows }: { first: Distribution; rows: RangeRow[] }
             <span role="cell" className={styles.rangeValue}>
               {median !== null ? (
                 <>
-                  {valueText(first, median)}
+                  {valueText(first, unit, median)}
                   <small>
                     {quartiles && (
                       <>
-                        {valueText(first, quartiles[0])}–{valueText(first, quartiles[1])}
+                        {valueText(first, unit, quartiles[0])}–{valueText(first, unit, quartiles[1])}
                         {" · "}
                       </>
                     )}

@@ -1,11 +1,11 @@
 import type { Concept } from "@/features/concepts";
 import { MISSING_REASON_LABELS } from "@/lib/api";
 import { Disclosure, formatMoney } from "@/ui";
-import { formatDecimal } from "@/ui/format";
+import { formatConceptNumber } from "@/ui/format";
 import type { RaisedFlag } from "../api";
 import styles from "./Quality.module.css";
 
-type Described = Pick<Concept, "title" | "kind" | "states">;
+type Described = Pick<Concept, "title" | "kind" | "unit" | "states">;
 
 // The reading in one of the flag's waves. A flag compares values only, so a
 // cell that is not one is an API error.
@@ -19,7 +19,7 @@ function reading(flag: RaisedFlag, concept: Described, wave: number): string {
   if (typeof cell === "number") {
     if (concept.kind === "category")
       throw new Error(`${flag.concept} is a category but ${flag.key} holds a number.`);
-    return concept.kind === "money" ? formatMoney(cell) : formatDecimal(cell, 1);
+    return concept.kind === "money" ? formatMoney(cell) : formatConceptNumber(cell, concept.unit);
   }
   throw new Error(
     `${flag.key} flags wave ${wave}, but its reading there is ${
