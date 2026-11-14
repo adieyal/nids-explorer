@@ -39,9 +39,9 @@ class DuckDbRelatives:
                 ORDER BY wave, r_pres IS DISTINCT FROM 1, hhid""",
                 {'pid': pid},
             ).fetchall()
-            rosters: defaultdict[int, list[tuple[int | None, int | None, int | None, int | None]]] = defaultdict(list)
+            rosters: defaultdict[int, list[tuple[int | None, ...]]] = defaultdict(list)  # r_pres, r_mthpid, …
             for wave, *fields in roster_rows:
-                rosters[int(wave)].append((fields[0], fields[1], fields[2], fields[3]))
+                rosters[int(wave)].append(tuple(fields))
             partners = {
                 wave: next((row[3] for row in rows if row[3] is not None and row[3] > LARGEST_CODE), None)
                 for wave, rows in rosters.items()
