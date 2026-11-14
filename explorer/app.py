@@ -15,6 +15,7 @@ from flask import Flask, Response, abort, request, url_for, g
 from werkzeug.exceptions import BadRequest, HTTPException
 
 from .data import Dataset, Filters, Module, Person, Sort, LookupKind, PERSON_MODULES, HOUSEHOLD_MODULES
+from .modules.households import HouseholdNotFound
 from .modules.domains import DomainConflict, DomainNotFound, InvalidDomain
 from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, StoryData, HouseholdData,
                        VariablesData, FamilyTableBuilder,
@@ -702,6 +703,19 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
             for frame in frames]
         return app.json.response(frames=wire,family_tables=tables,layouts=layouts)
 
+    @app.get('/households/<int:wave>/<int:hhid>/network')
+    def household_network(wave: int, hhid: int) -> Response:
+        if wave not in (1,2,3,4):
+            abort(404,description='Households are available in waves 1 to 4.')
+        try:
+            found=households.network(wave,hhid)
+        except HouseholdNotFound as error:
+            abort(404,description=str(error))
+        return app.json.response(anchor=found.anchor,
+            nodes=[[node.wave,node.hhid,list(node.residents)] for node in found.nodes],
+            links=[[link.first,link.second,list(link.shared),link.continues] for link in found.links],
+            main_line=list(found.main_line))
+
     @app.get('/variables')
     def variables() -> Response:
         search = text_parameter('q')
@@ -761,4 +775,5 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         database.person_ids()
         concepts.search('',100)  # the automatic concepts of the largest search page
         quality.counts(None)  # the data-quality flag index
+        households.warm()  # the household component index
     return app
