@@ -47,7 +47,7 @@ export function formatLiterals(literals: readonly Literal[]): string {
 }
 
 // Every condition atom in the predicate, quantifier bodies included, in
-// reading order; comparisons have none.
+// reading order; comparisons and `moved` have none.
 export function conditionsOf(predicate: Predicate): Condition[] {
   switch (predicate.kind) {
     case "and":
@@ -59,6 +59,7 @@ export function conditionsOf(predicate: Predicate): Condition[] {
     case "every":
       return conditionsOf(predicate.body);
     case "compare":
+    case "moved":
       return [];
     default:
       return [predicate];
@@ -110,6 +111,7 @@ export function predicateLabel(
     case "exists":
     case "every":
     case "compare":
+    case "moved":
       // Chips have no words for these; they show the readable rule text.
       return formatReadable(predicate);
     default:

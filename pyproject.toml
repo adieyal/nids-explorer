@@ -125,6 +125,7 @@ forbidden_modules = [
     "explorer.modules.distributions",
     "explorer.modules.domains",
     "explorer.modules.households",
+    "explorer.modules.kinship",
     "explorer.modules.quality",
     "explorer.modules.rules",
     "explorer.modules.trajectories",
@@ -186,6 +187,28 @@ protected_modules = [
     "explorer.modules.kinship.facade",
 ]
 allowed_importers = ["explorer.modules.kinship"]
+
+[[tool.importlinter.contracts]]
+name = "kinship imports only the standard library, itself and the language root"
+type = "forbidden"
+source_modules = ["explorer.modules.kinship"]
+forbidden_modules = [
+    "explorer.modules.cohorts",
+    "explorer.modules.concepts",
+    "explorer.modules.distributions",
+    "explorer.modules.domains",
+    "explorer.modules.households",
+    "explorer.modules.quality",
+    "explorer.modules.rules",
+    "explorer.modules.trajectories",
+    "explorer.modules.views",
+]
+
+[[tool.importlinter.contracts]]
+name = "concepts does not import kinship"
+type = "forbidden"
+source_modules = ["explorer.modules.concepts"]
+forbidden_modules = ["explorer.modules.kinship"]
 
 [[tool.importlinter.contracts]]
 name = "views internals are imported only through the module root"

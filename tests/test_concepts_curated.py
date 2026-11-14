@@ -116,7 +116,7 @@ class CuratedConceptTests(unittest.TestCase):
             self.facade.bound_waves('no_such_concept')
         self.assertEqual(
             self.facade.missing_reasons(),
-            {'not_collected', 'no_record', 'missing_code', 'out_of_range', 'unmapped', 'incomplete'},
+            {'not_collected', 'no_record', 'missing_code', 'out_of_range', 'unmapped', 'incomplete', 'no_relative'},
         )
         self.assertEqual(self.facade.missing_reasons(), frozenset(MissingReason))
 

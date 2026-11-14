@@ -27,15 +27,19 @@ from .tree import (
     InStates,
     IsMissing,
     Members,
+    Moved,
     Not,
     Number,
     Observed,
     ObservedWave,
     Operator,
     Or,
+    Overlap,
     Predicate,
+    PreviousWave,
     Reading,
     Relation,
+    Relative,
     Value,
     ViewWave,
     WaveRef,
@@ -162,6 +166,8 @@ class _Evaluator:
                         return Truth.TRUE
                     case Truth.UNKNOWN:
                         return Truth.UNKNOWN
+            case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
+                raise NotImplementedError('relative conditions are phase 6 (P6-5)')
             case InStates(concept, states, at):
                 value = self.read(concept, at, environment)
                 if isinstance(value, Missing):
@@ -181,6 +187,8 @@ class _Evaluator:
                 return _truth(isinstance(value, Missing) and (not reasons or value.reason in reasons))
             case Compare(left, relation, right):
                 return self.compare(self.value(left, environment), relation, self.value(right, environment))
+            case Moved():
+                raise NotImplementedError('moved is phase 6 (P6-5)')
             case Exists(variables, constraints, body):
                 return _kleene_or(
                     [
@@ -215,6 +223,8 @@ class _Evaluator:
                     if not isinstance(value, Missing):
                         return value
                 return self.values[(concept, order[0])]
+            case PreviousWave():
+                raise NotImplementedError('previous waves are phase 6 (P6-5)')
             case _:
                 assert_never(at)
 
@@ -250,6 +260,8 @@ class _Evaluator:
     def value(self, value: Value, environment: Mapping[str, int]) -> ReadingValue:
         """A number, a state key, or the first missing operand, left to right; division by zero is out of range."""
         match value:
+            case Reading(of=Relative()):
+                raise NotImplementedError('relative readings are phase 6 (P6-5)')
             case Reading(concept, at):
                 return self.read(concept, at, environment)
             case Number(number):
@@ -295,6 +307,8 @@ class _Evaluator:
                         assert_never(function)
             case Members(aggregate, where, of):
                 return self.aggregate(aggregate, where, of)
+            case Overlap():
+                raise NotImplementedError('resident_overlap is phase 6 (P6-5)')
             case _:
                 assert_never(value)
 

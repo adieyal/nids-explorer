@@ -27,11 +27,14 @@ from explorer.modules.language import (
     InStates,
     IsMissing,
     Members,
+    Moved,
     Number,
     Observed,
     ObservedWave,
+    Overlap,
     Predicate,
     Reading,
+    Relative,
     Value,
     conditions,
 )
@@ -145,12 +148,16 @@ def _observed(predicate: Predicate) -> set[tuple[str, Observed]]:
     found: set[tuple[str, Observed]] = set()
     for item in conditions(predicate):
         match item:
+            case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
+                raise NotImplementedError('relative conditions are phase 6 (P6-6)')
             case InStates(concept, _, at) | InRange(concept, _, _, _, at) | IsMissing(concept, _, at):
                 if isinstance(at, ObservedWave):
                     found.add((concept, at.which))
             case Compare(left, _, right):
                 found.update(_observed_values(left))
                 found.update(_observed_values(right))
+            case Moved():
+                raise NotImplementedError('moved is phase 6 (P6-6)')
             case _:
                 assert_never(item)
     return found
@@ -158,10 +165,14 @@ def _observed(predicate: Predicate) -> set[tuple[str, Observed]]:
 
 def _observed_values(value: Value) -> Iterator[tuple[str, Observed]]:
     match value:
+        case Reading(of=Relative()):
+            raise NotImplementedError('relative readings are phase 6 (P6-6)')
         case Reading(concept, ObservedWave(which)):
             yield concept, which
         case Reading() | Number() | Members():
             return
+        case Overlap():
+            raise NotImplementedError('resident_overlap is phase 6 (P6-6)')
         case Arithmetic(_, left, right):
             yield from _observed_values(left)
             yield from _observed_values(right)

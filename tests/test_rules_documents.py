@@ -102,11 +102,17 @@ class DocumentTest(unittest.TestCase):
             ),
             'wave a word': (
                 '{"kind":"missing","concept":"x","reasons":[],"at":"never"}',
-                'a \'missing\' predicate\'s \'at\' must be "view", a wave number, {"var": name}, "first" or "last"',
+                (
+                    'a \'missing\' predicate\'s \'at\' must be "view", a wave number, {"var": name}, "first", '
+                    '"last" or "previous"'
+                ),
             ),
             'wave a boolean': (
                 '{"kind":"missing","concept":"x","reasons":[],"at":true}',
-                'a \'missing\' predicate\'s \'at\' must be "view", a wave number, {"var": name}, "first" or "last"',
+                (
+                    'a \'missing\' predicate\'s \'at\' must be "view", a wave number, {"var": name}, "first", '
+                    '"last" or "previous"'
+                ),
             ),
             'nested error': (
                 '{"kind":"and","children":[{"kind":"or","children":[{"kind":"in"}]}]}',

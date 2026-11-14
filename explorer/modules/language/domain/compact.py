@@ -16,7 +16,18 @@ import re
 from typing import assert_never
 
 from .spans import RuleSyntaxError
-from .tree import FixedWave, InRange, InStates, IsMissing, Observed, ObservedWave, ViewWave, WaveRef, WaveVar
+from .tree import (
+    FixedWave,
+    InRange,
+    InStates,
+    IsMissing,
+    Observed,
+    ObservedWave,
+    PreviousWave,
+    ViewWave,
+    WaveRef,
+    WaveVar,
+)
 
 KEY = re.compile(r'[a-z][a-z0-9_]*')
 CONCEPT = re.compile(r'[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)?')
@@ -68,6 +79,8 @@ def _wave(text: str, written: str, start: int) -> WaveRef:
 
 
 def format_atom(predicate: InStates | InRange | IsMissing) -> str:
+    if predicate.of is not None:
+        raise NotImplementedError('relative conditions are phase 6 (P6-5)')
     match predicate:
         case InStates(concept, states, at):
             expr = ','.join(states)
@@ -137,5 +150,7 @@ def wave_suffix(at: WaveRef) -> str:
             return f'@{name}'
         case ObservedWave(which):
             return f'@{which.value}'
+        case PreviousWave():
+            raise NotImplementedError('previous waves are phase 6 (P6-5)')
         case _:
             assert_never(at)

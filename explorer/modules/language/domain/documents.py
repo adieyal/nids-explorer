@@ -3,9 +3,10 @@ docs/design/phase5.md §2.5).
 
 The shape is the shared fixtures' (`tests/fixtures/filter_syntax_cases.json` and
 `tests/fixtures/rule_language_cases.json`): a `kind` and camelCase fields. `at` is `"view"`, a wave number,
-`{"var": name}`, `"first"` or `"last"`; a constraint term is `"view"`, a wave number or `{"var": name}`. Value nodes
-share the `kind` namespace with predicates, and a kind in the wrong position is an error. New kinds are additive, so
-there is no version wrapper.
+`{"var": name}`, `"first"`, `"last"` or `"previous"`; a constraint term is `"view"`, a wave number or `{"var": name}`;
+a household wave is `"view"`, a wave number, `{"var": name}` or `"previous"`. Value nodes share the `kind` namespace
+with predicates, and a kind in the wrong position is an error. New kinds and fields are additive, so there is no
+version wrapper: `of` (docs/design/phase6.md §2.7) is written last and only when set.
 """
 
 from __future__ import annotations
@@ -24,10 +25,13 @@ from .tree import (
     Exists,
     FixedWave,
     Function,
+    HouseholdAt,
+    HouseholdWave,
     InRange,
     InStates,
     IsMissing,
     Members,
+    Moved,
     Not,
     Number,
     Observed,
@@ -35,9 +39,12 @@ from .tree import (
     Operator,
     Or,
     Order,
+    Overlap,
     Predicate,
+    PreviousWave,
     Reading,
     Relation,
+    Relative,
     Value,
     ViewWave,
     WaveOrder,
@@ -58,6 +65,7 @@ PREDICATE_FIELDS = {
     'exists': ('kind', 'variables', 'constraints', 'body'),
     'every': ('kind', 'variables', 'constraints', 'body'),
     'compare': ('kind', 'left', 'relation', 'right'),
+    'moved': ('kind', 'first', 'second'),
 }
 VALUE_FIELDS = {
     'reading': ('kind', 'concept', 'at'),
@@ -65,7 +73,9 @@ VALUE_FIELDS = {
     'arithmetic': ('kind', 'operator', 'left', 'right'),
     'call': ('kind', 'function', 'arguments'),
     'members': ('kind', 'aggregate', 'where', 'of'),
+    'overlap': ('kind', 'first', 'second'),
 }
+OPTIONAL_FIELDS = {'in': ('of',), 'range': ('of',), 'missing': ('of',), 'reading': ('of',)}
 
 
 class PredicateDocumentError(ValueError):
@@ -90,10 +100,10 @@ def predicate_document(predicate: Predicate) -> Document:
             return {'kind': 'or', 'children': [predicate_document(child) for child in children]}
         case Not(child):
             return {'kind': 'not', 'child': predicate_document(child)}
-        case InStates(concept, states, at):
-            return {'kind': 'in', 'concept': concept, 'states': list(states), 'at': _at(at)}
-        case InRange(concept, minimum, maximum, upper_inclusive, at):
-            return {
+        case InStates(concept, states, at, of=of):
+            return _of({'kind': 'in', 'concept': concept, 'states': list(states), 'at': _at(at)}, of)
+        case InRange(concept, minimum, maximum, upper_inclusive, at, of=of):
+            document: Document = {
                 'kind': 'range',
                 'concept': concept,
                 'minimum': minimum,
@@ -101,8 +111,9 @@ def predicate_document(predicate: Predicate) -> Document:
                 'upperInclusive': upper_inclusive,
                 'at': _at(at),
             }
-        case IsMissing(concept, reasons, at):
-            return {'kind': 'missing', 'concept': concept, 'reasons': list(reasons), 'at': _at(at)}
+            return _of(document, of)
+        case IsMissing(concept, reasons, at, of=of):
+            return _of({'kind': 'missing', 'concept': concept, 'reasons': list(reasons), 'at': _at(at)}, of)
         case Exists(variables, constraints, body) | Every(variables, constraints, body):
             return {
                 'kind': 'exists' if isinstance(predicate, Exists) else 'every',
@@ -120,14 +131,16 @@ def predicate_document(predicate: Predicate) -> Document:
                 'relation': relation.value,
                 'right': value_document(right),
             }
+        case Moved(first, second):
+            return {'kind': 'moved', 'first': _household_wave(first), 'second': _household_wave(second)}
         case _:
             assert_never(predicate)
 
 
 def value_document(value: Value) -> Document:
     match value:
-        case Reading(concept, at):
-            return {'kind': 'reading', 'concept': concept, 'at': _at(at)}
+        case Reading(concept, at, of=of):
+            return _of({'kind': 'reading', 'concept': concept, 'at': _at(at)}, of)
         case Number(number):
             return {'kind': 'number', 'value': number}
         case Arithmetic(operator, left, right):
@@ -150,14 +163,34 @@ def value_document(value: Value) -> Document:
                 'where': None if where is None else predicate_document(where),
                 'of': None if of is None else value_document(of),
             }
+        case Overlap(first, second):
+            return {
+                'kind': 'overlap',
+                'first': {'at': _household_wave(first.at)},
+                'second': {'at': _household_wave(second.at)},
+            }
         case _:
             assert_never(value)
+
+
+def _of(document: Document, of: Relative | None) -> Document:
+    return document if of is None else {**document, 'of': of.value}
 
 
 def _at(at: WaveRef) -> object:
     match at:
         case ObservedWave(which):
             return which.value
+        case ViewWave() | FixedWave() | WaveVar() | PreviousWave():
+            return _household_wave(at)
+        case _:
+            assert_never(at)
+
+
+def _household_wave(at: HouseholdWave) -> object:
+    match at:
+        case PreviousWave():
+            return 'previous'
         case ViewWave() | FixedWave() | WaveVar():
             return _term(at)
         case _:
@@ -197,7 +230,8 @@ def _node(value: object, fields: Mapping[str, tuple[str, ...]], what: str) -> tu
     for field in fields[kind]:
         if field not in node:
             raise PredicateDocumentError(f'a {kind!r} {what} needs {field!r}')
-    unknown = sorted(str(key) for key in node if key not in fields[kind])
+    known = fields[kind] + OPTIONAL_FIELDS.get(kind, ())
+    unknown = sorted(str(key) for key in node if key not in known)
     if unknown:
         raise PredicateDocumentError(f'a {kind!r} {what} has no field {unknown[0]!r}')
     return kind, node
@@ -213,7 +247,12 @@ def predicate_from(value: object) -> Predicate:
         case 'not':
             return Not(predicate_from(node['child']))
         case 'in':
-            return InStates(_text(node, 'concept', kind), _keys(node, 'states', kind), _wave(node['at'], kind))
+            return InStates(
+                _text(node, 'concept', kind),
+                _keys(node, 'states', kind),
+                _wave(node['at'], kind),
+                of=_relative(node, kind),
+            )
         case 'range':
             upper_inclusive = node['upperInclusive']
             if not isinstance(upper_inclusive, bool):
@@ -224,13 +263,21 @@ def predicate_from(value: object) -> Predicate:
                 _bound(node, 'maximum'),
                 upper_inclusive,
                 _wave(node['at'], kind),
+                of=_relative(node, kind),
             )
         case 'missing':
-            return IsMissing(_text(node, 'concept', kind), _keys(node, 'reasons', kind), _wave(node['at'], kind))
+            return IsMissing(
+                _text(node, 'concept', kind),
+                _keys(node, 'reasons', kind),
+                _wave(node['at'], kind),
+                of=_relative(node, kind),
+            )
         case 'exists':
             return Exists(_keys(node, 'variables', kind), _constraints(node, kind), predicate_from(node['body']))
         case 'every':
             return Every(_keys(node, 'variables', kind), _constraints(node, kind), predicate_from(node['body']))
+        case 'moved':
+            return Moved(_household_wave_from(node['first'], kind), _household_wave_from(node['second'], kind))
         case _:
             return Compare(
                 value_from(node['left']),
@@ -243,7 +290,7 @@ def value_from(value: object) -> Value:
     kind, node = _node(value, VALUE_FIELDS, 'value')
     match kind:
         case 'reading':
-            return Reading(_text(node, 'concept', kind), _wave(node['at'], kind))
+            return Reading(_text(node, 'concept', kind), _wave(node['at'], kind), of=_relative(node, kind))
         case 'number':
             number = node['value']
             if isinstance(number, bool) or not isinstance(number, int | float):
@@ -258,6 +305,8 @@ def value_from(value: object) -> Value:
             if not isinstance(arguments, list):
                 raise PredicateDocumentError("a 'call' value's 'arguments' must be a list")
             return Call(_choice(Function, node, 'function', kind), tuple(value_from(item) for item in arguments))
+        case 'overlap':
+            return Overlap(_household_from(node['first'], kind), _household_from(node['second'], kind))
         case _:
             where = node['where']
             of = node['of']
@@ -332,15 +381,46 @@ def _constraints(node: Mapping[str, object], kind: str) -> tuple[WaveOrder, ...]
     return tuple(constraints)
 
 
+def _relative(node: Mapping[str, object], kind: str) -> Relative | None:
+    if 'of' not in node:
+        return None
+    written = node['of']
+    for relative in Relative:
+        if written == relative.value:
+            return relative
+    listed = ', '.join(relative.value for relative in Relative)
+    raise PredicateDocumentError(f"a {kind!r} {_what(kind)}'s 'of' must be one of {listed}")
+
+
 def _wave(at: object, kind: str) -> WaveRef:
     for which in Observed:
         if at == which.value:
             return ObservedWave(which)
+    if at == 'previous':
+        return PreviousWave()
     try:
         return _wave_term(at, kind)
     except PredicateDocumentError:
         raise PredicateDocumentError(
-            f'a {kind!r} {_what(kind)}\'s \'at\' must be "view", a wave number, {{"var": name}}, "first" or "last"'
+            f'a {kind!r} {_what(kind)}\'s \'at\' must be "view", a wave number, {{"var": name}}, "first", "last" or '
+            '"previous"'
+        ) from None
+
+
+def _household_from(value: object, kind: str) -> HouseholdAt:
+    if not isinstance(value, dict) or set(value) != {'at'}:
+        raise PredicateDocumentError(f"an {kind!r} value's households need exactly 'at'")
+    return HouseholdAt(_household_wave_from(value['at'], kind))
+
+
+def _household_wave_from(at: object, kind: str) -> HouseholdWave:
+    if at == 'previous':
+        return PreviousWave()
+    try:
+        return _wave_term(at, kind)
+    except PredicateDocumentError:
+        raise PredicateDocumentError(
+            f'a {kind!r} household wave must be "view", a wave number, {{"var": name}} or "previous"'
         ) from None
 
 

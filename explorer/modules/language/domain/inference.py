@@ -25,12 +25,15 @@ from .tree import (
     InStates,
     IsMissing,
     Members,
+    Moved,
     Not,
     Number,
     Operator,
     Or,
+    Overlap,
     Predicate,
     Reading,
+    Relative,
     Value,
     ViewWave,
 )
@@ -170,6 +173,8 @@ def _named(value: Value, quantity: _Quantity) -> str:
 def _quantity(value: Value, concepts: Mapping[str, ConceptTerms], errors: list[Issue]) -> _Quantity | None:
     """The kind and unit of a formula (docs/design/phase5.md §5.2's table); `None` after recording an error."""
     match value:
+        case Reading(of=Relative()):
+            raise NotImplementedError('relative readings are phase 6 (P6-5)')
         case Reading(concept):
             terms = concepts[concept]
             if terms.kind is Kind.CATEGORY:
@@ -210,6 +215,8 @@ def _quantity(value: Value, concepts: Mapping[str, ConceptTerms], errors: list[I
                 return _Quantity(Kind.NUMBER, 'people', False)
             inner = _quantity(of, concepts, errors)
             return None if inner is None else _Quantity(inner.kind, inner.unit, False)
+        case Overlap():
+            raise NotImplementedError('resident_overlap is phase 6 (P6-5)')
         case _:
             assert_never(value)
 
@@ -264,6 +271,8 @@ def _bound_waves(readings: Iterator[Reading], concepts: Mapping[str, ConceptTerm
 
 def _readings(value: Value, *, outside_members: bool) -> Iterator[Reading]:
     match value:
+        case Reading(of=Relative()):
+            raise NotImplementedError('relative readings are phase 6 (P6-5)')
         case Reading():
             yield value
         case Number():
@@ -281,6 +290,8 @@ def _readings(value: Value, *, outside_members: bool) -> Iterator[Reading]:
                 yield from _predicate_readings(where, outside_members=False)
             if of is not None:
                 yield from _readings(of, outside_members=False)
+        case Overlap():
+            raise NotImplementedError('resident_overlap is phase 6 (P6-5)')
         case _:
             assert_never(value)
 
@@ -292,10 +303,14 @@ def _predicate_readings(predicate: Predicate, *, outside_members: bool) -> Itera
                 yield from _predicate_readings(child, outside_members=outside_members)
         case Not(child) | Exists(_, _, child) | Every(_, _, child):
             yield from _predicate_readings(child, outside_members=outside_members)
+        case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
+            raise NotImplementedError('relative conditions are phase 6 (P6-5)')
         case InStates(concept, _, at) | InRange(concept, _, _, _, at) | IsMissing(concept, _, at):
             yield Reading(concept, at)
         case Compare(left, _, right):
             yield from _readings(left, outside_members=outside_members)
             yield from _readings(right, outside_members=outside_members)
+        case Moved():
+            raise NotImplementedError('moved is phase 6 (P6-5)')
         case _:
             assert_never(predicate)

@@ -1,4 +1,5 @@
-"""Predicate and definition documents of the rule language (docs/design/phase5.md §2.5, §5.4)."""
+"""Predicate and definition documents of the rule language (docs/design/phase5.md §2.5, §5.4; docs/design/phase6.md
+§2.7)."""
 
 import json
 from pathlib import Path
@@ -19,17 +20,23 @@ from explorer.modules.language import (
     Formula,
     Function,
     Group,
+    HouseholdAt,
     InStates,
+    IsMissing,
     Members,
+    Moved,
     Number,
     Observed,
     ObservedWave,
     Operator,
     Order,
+    Overlap,
     PredicateDocumentError,
+    PreviousWave,
     Reading,
     Recode,
     Relation,
+    Relative,
     ViewWave,
     WaveOrder,
     WaveVar,
@@ -51,6 +58,17 @@ class FixtureDocumentTest(unittest.TestCase):
 
     def test_every_definition_document_round_trips(self) -> None:
         for case in CASES['definitions']:
+            with self.subTest(text=case['text']):
+                definition = definition_from_document(json.dumps(case['definition']))
+                self.assertEqual(json.loads(definition_to_document(definition)), case['definition'])
+
+    def test_phase6_documents_round_trip(self) -> None:
+        """The phase 6 rows' documents already read and write (P6-4); their texts wait for P6-5."""
+        for case in CASES['phase6']['expressions']:
+            with self.subTest(text=case['text']):
+                predicate = from_document(json.dumps(case['predicate']))
+                self.assertEqual(json.loads(to_document(predicate)), case['predicate'])
+        for case in CASES['phase6']['definitions']:
             with self.subTest(text=case['text']):
                 definition = definition_from_document(json.dumps(case['definition']))
                 self.assertEqual(json.loads(definition_to_document(definition)), case['definition'])
@@ -83,6 +101,57 @@ class NodeDocumentTest(unittest.TestCase):
         self.assertEqual(from_document(to_document(every)), every)
         counted = Compare(Members(Aggregate.COUNT, InStates('x', ('a',), ViewWave()), None), Relation.LESS, Number(3))
         self.assertEqual(from_document(to_document(counted)), counted)
+
+    def test_relational_nodes_have_their_documented_shape(self) -> None:
+        """docs/design/phase6.md §2.7: `of` last and only when set, `moved`, `overlap` and `previous`."""
+        cases = {
+            '{"kind":"in","concept":"employment_status","states":["employed"],"at":2,"of":"mother"}': InStates(
+                'employment_status', ('employed',), FixedWave(2), of=Relative.MOTHER
+            ),
+            '{"kind":"missing","concept":"age","reasons":[],"at":"previous"}': IsMissing('age', (), PreviousWave()),
+            '{"kind":"moved","first":{"var":"a"},"second":{"var":"b"}}': Moved(WaveVar('a'), WaveVar('b')),
+            '{"kind":"moved","first":"previous","second":"view"}': Moved(PreviousWave(), ViewWave()),
+            '{"kind":"compare","left":{"kind":"reading","concept":"age","at":"view","of":"partner"},"relation":">",'
+            '"right":{"kind":"overlap","first":{"at":{"var":"a"}},"second":{"at":3}}}': Compare(
+                Reading('age', ViewWave(), of=Relative.PARTNER),
+                Relation.GREATER,
+                Overlap(HouseholdAt(WaveVar('a')), HouseholdAt(FixedWave(3))),
+            ),
+        }
+        for document, node in cases.items():
+            with self.subTest(document):
+                self.assertEqual(to_document(node), document)
+                self.assertEqual(from_document(document), node)
+
+    def test_relational_documents_are_checked(self) -> None:
+        cases = {
+            'unknown relative': (
+                '{"kind":"in","concept":"x","states":[],"at":"view","of":"sister"}',
+                "a 'in' predicate's 'of' must be one of mother, father, partner",
+            ),
+            'moved as a value': (
+                '{"kind":"compare","left":{"kind":"moved","first":1,"second":2},"relation":"=",'
+                '"right":{"kind":"number","value":1}}',
+                "expected a value, found a 'moved' node",
+            ),
+            'overlap as a predicate': (
+                '{"kind":"overlap","first":{"at":1},"second":{"at":2}}',
+                "expected a predicate, found a 'overlap' node",
+            ),
+            'household wave observed': (
+                '{"kind":"moved","first":"first","second":2}',
+                'household wave must be "view", a wave number, {"var": name} or "previous"',
+            ),
+            'household without at': (
+                '{"kind":"compare","left":{"kind":"overlap","first":1,"second":{"at":2}},"relation":"<",'
+                '"right":{"kind":"number","value":1}}',
+                "an 'overlap' value's households need exactly 'at'",
+            ),
+        }
+        for name, (text, message) in cases.items():
+            with self.subTest(name), self.assertRaises(PredicateDocumentError) as caught:
+                from_document(text)
+            self.assertIn(message, str(caught.exception))
 
     def test_a_kind_in_the_wrong_position_is_refused(self) -> None:
         cases = {

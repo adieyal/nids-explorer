@@ -21,13 +21,17 @@ from .tree import (
     InStates,
     IsMissing,
     Members,
+    Moved,
     Not,
     Number,
     ObservedWave,
     Or,
     Order,
+    Overlap,
     Predicate,
+    PreviousWave,
     Reading,
+    Relative,
     Value,
     ViewWave,
     WaveOrder,
@@ -65,11 +69,15 @@ def readings(predicate: Predicate, view_wave: int) -> frozenset[tuple[str, int]]
     found: set[tuple[str, int]] = set()
     for condition in conditions(grounded):
         match condition:
+            case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
+                raise NotImplementedError('relative conditions are phase 6 (P6-5)')
             case InStates(concept, _, at) | InRange(concept, _, _, _, at) | IsMissing(concept, _, at):
                 found.update(_waves(concept, at, view_wave))
             case Compare(left, _, right):
                 found.update(_value_readings(left, view_wave))
                 found.update(_value_readings(right, view_wave))
+            case Moved():
+                raise NotImplementedError('moved is phase 6 (P6-5)')
             case _:
                 assert_never(condition)
     return frozenset(found)
@@ -100,12 +108,16 @@ def _waves(concept: str, at: WaveRef, view_wave: int) -> Iterator[tuple[str, int
                 yield concept, wave
         case WaveVar(name):
             raise ValueError(f'wave variable {name!r} is not bound by exists or every')
+        case PreviousWave():
+            raise NotImplementedError('previous waves are phase 6 (P6-5)')
         case _:
             assert_never(at)
 
 
 def _value_readings(value: Value, view_wave: int) -> Iterator[tuple[str, int]]:
     match value:
+        case Reading(of=Relative()):
+            raise NotImplementedError('relative readings are phase 6 (P6-5)')
         case Reading(concept, at):
             yield from _waves(concept, at, view_wave)
         case Number():
@@ -121,6 +133,8 @@ def _value_readings(value: Value, view_wave: int) -> Iterator[tuple[str, int]]:
                 yield from readings(where, view_wave)
             if of is not None:
                 yield from _value_readings(of, view_wave)
+        case Overlap():
+            raise NotImplementedError('resident_overlap is phase 6 (P6-5)')
         case _:
             assert_never(value)
 
@@ -134,6 +148,8 @@ def _ground(predicate: Predicate, view_wave: int, environment: Mapping[str, int]
         case Not(child):
             grounded = _ground(child, view_wave, environment)
             return (not grounded) if isinstance(grounded, bool) else Not(grounded)
+        case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
+            raise NotImplementedError('relative conditions are phase 6 (P6-5)')
         case InStates(concept, states, at):
             return InStates(concept, states, _at(at, environment))
         case InRange(concept, minimum, maximum, upper_inclusive, at):
@@ -142,6 +158,8 @@ def _ground(predicate: Predicate, view_wave: int, environment: Mapping[str, int]
             return IsMissing(concept, reasons, _at(at, environment))
         case Compare(left, relation, right):
             return Compare(_value(left, environment), relation, _value(right, environment))
+        case Moved():
+            raise NotImplementedError('moved is phase 6 (P6-5)')
         case Exists(variables, constraints, body):
             return _fold(
                 Or,
@@ -191,6 +209,8 @@ def _at(at: WaveRef, environment: Mapping[str, int]) -> WaveRef:
 
 def _value(value: Value, environment: Mapping[str, int]) -> Value:
     match value:
+        case Reading(of=Relative()):
+            raise NotImplementedError('relative readings are phase 6 (P6-5)')
         case Reading(concept, at):
             return Reading(concept, _at(at, environment))
         case Number():
@@ -201,6 +221,8 @@ def _value(value: Value, environment: Mapping[str, int]) -> Value:
             return Call(function, tuple(_value(argument, environment) for argument in arguments))
         case Members():
             return value
+        case Overlap():
+            raise NotImplementedError('resident_overlap is phase 6 (P6-5)')
         case _:
             assert_never(value)
 

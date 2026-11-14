@@ -26,14 +26,18 @@ from .tree import (
     InStates,
     IsMissing,
     Members,
+    Moved,
     Not,
     Number,
     ObservedWave,
     Or,
     Order,
+    Overlap,
     Predicate,
+    PreviousWave,
     Reading,
     Relation,
+    Relative,
     Value,
     ViewWave,
     WaveOrder,
@@ -148,6 +152,8 @@ class _Checker:
                     self.visit(child, (*path, index), bound, nesting)
             case Not(child):
                 self.visit(child, (*path, 0), bound, nesting)
+            case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
+                raise NotImplementedError('relative conditions are phase 6 (P6-5)')
             case InStates(key, states, at):
                 terms = self.terms(key, at, path, bound)
                 if terms is None:
@@ -174,6 +180,8 @@ class _Checker:
                 self.compare(left, relation, right, path, bound)
             case Exists(variables, constraints, body) | Every(variables, constraints, body):
                 self.quantifier(node, variables, constraints, body, path, bound, nesting)
+            case Moved():
+                raise NotImplementedError('moved is phase 6 (P6-5)')
             case _:
                 assert_never(node)
 
@@ -190,6 +198,8 @@ class _Checker:
                 if name not in bound:
                     self.error(key, f'wave variable {name!r} is not bound by exists or every', path)
                 return None
+            case PreviousWave():
+                raise NotImplementedError('previous waves are phase 6 (P6-5)')
             case _:
                 assert_never(at)
 
@@ -248,6 +258,8 @@ class _Checker:
     def side(self, value: Value, path: Path, bound: frozenset[str]) -> _Side | None:
         """`None` when the side is already wrong (an error is recorded) or unknown."""
         match value:
+            case Reading(of=Relative()):
+                raise NotImplementedError('relative readings are phase 6 (P6-5)')
             case Reading(key, at):
                 terms = self.terms(key, at, path, bound)
                 if terms is None:
@@ -272,6 +284,8 @@ class _Checker:
                     self.error(None, 'save count(members …) as a derived concept and use it here', path)
                     return None
                 return self.members(where, of, path)
+            case Overlap():
+                raise NotImplementedError('resident_overlap is phase 6 (P6-5)')
             case _:
                 assert_never(value)
 
@@ -444,6 +458,8 @@ def format_binding_term(at: WaveRef) -> str:
             return name
         case ObservedWave(which):
             return which.value
+        case PreviousWave():
+            raise NotImplementedError('previous waves are phase 6 (P6-5)')
         case _:
             assert_never(at)
 
@@ -472,7 +488,7 @@ def _nodes(predicate: Predicate) -> Iterator[Predicate]:
             for value in (left, right):
                 for where in _member_predicates(value):
                     yield from _nodes(where)
-        case InStates() | InRange() | IsMissing():
+        case InStates() | InRange() | IsMissing() | Moved():
             return
         case _:
             assert_never(predicate)
@@ -480,7 +496,7 @@ def _nodes(predicate: Predicate) -> Iterator[Predicate]:
 
 def _member_predicates(value: Value) -> Iterator[Predicate]:
     match value:
-        case Reading() | Number():
+        case Reading() | Number() | Overlap():
             return
         case Arithmetic(_, left, right):
             yield from _member_predicates(left)
@@ -501,7 +517,7 @@ def _readings_in(value: Value) -> Iterator[Reading]:
     match value:
         case Reading():
             yield value
-        case Number():
+        case Number() | Overlap():
             return
         case Arithmetic(_, left, right):
             yield from _readings_in(left)
@@ -519,13 +535,15 @@ def _readings_in(value: Value) -> Iterator[Reading]:
             assert_never(value)
 
 
-def _condition_readings(condition: InStates | InRange | IsMissing | Compare) -> Iterator[Reading]:
+def _condition_readings(condition: InStates | InRange | IsMissing | Compare | Moved) -> Iterator[Reading]:
     match condition:
         case InStates(concept, _, at) | InRange(concept, _, _, _, at) | IsMissing(concept, _, at):
-            yield Reading(concept, at)
+            yield Reading(concept, at, of=condition.of)
         case Compare(left, _, right):
             yield from _readings_in(left)
             yield from _readings_in(right)
+        case Moved():
+            return
         case _:
             assert_never(condition)
 

@@ -24,13 +24,16 @@ from .tree import (
     InStates,
     IsMissing,
     Members,
+    Moved,
     Not,
     Number,
     Operator,
     Or,
+    Overlap,
     Predicate,
     Reading,
     Relation,
+    Relative,
     Value,
     ViewWave,
     WaveOrder,
@@ -136,10 +139,14 @@ class _Writer:
                 return word.join(self.operand(child, predicate) for child in _nonempty(children, 'an OR'))
             case Not(child):
                 return self.negation(predicate, child)
+            case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
+                raise NotImplementedError('relative conditions are phase 6 (P6-5)')
             case InStates() | InRange() | IsMissing():
                 return format_atom(predicate) if self.compact else self.condition(predicate)
             case Compare(left, relation, right):
                 return self.compare(left, relation, right)
+            case Moved():
+                raise NotImplementedError('moved is phase 6 (P6-5)')
             case Exists(variables, constraints, body) | Every(variables, constraints, body):
                 return f'{self.binder(predicate, variables, constraints)}:{self.space}{self.predicate(body)}'
             case _:
@@ -156,6 +163,8 @@ class _Writer:
         if self.compact:
             return '!' + self.operand(child, predicate)
         match child:
+            case InStates(of=Relative()) | InRange(of=Relative()) | IsMissing(of=Relative()):
+                raise NotImplementedError('relative conditions are phase 6 (P6-5)')
             case InStates(concept, states, at) if len(states) == 1:
                 return f'{concept}{wave_suffix(at)} != {states[0]}'
             case InStates(concept, states, at):
@@ -203,6 +212,8 @@ class _Writer:
 
     def value(self, value: Value) -> str:
         match value:
+            case Reading(of=Relative()):
+                raise NotImplementedError('relative readings are phase 6 (P6-5)')
             case Reading(concept, at):
                 return f'{concept}{wave_suffix(at)}'
             case Number(number):
@@ -224,6 +235,8 @@ class _Writer:
                 if where is not None:
                     return f'{aggregate.value}(members where {self.predicate(where)})'
                 return f'{aggregate.value}(members)'
+            case Overlap():
+                raise NotImplementedError('resident_overlap is phase 6 (P6-5)')
             case _:
                 assert_never(value)
 
