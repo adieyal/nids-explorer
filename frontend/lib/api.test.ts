@@ -1,7 +1,23 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { jsonRequest, MISSING_REASON_LABELS, missingReasonSchema, pageSchema, RequestError } from "./api";
+import { domainSchema, jsonRequest, MISSING_REASON_LABELS, missingReasonSchema, pageSchema, RequestError } from "./api";
 
 afterEach(() => vi.unstubAllGlobals());
+
+describe("built-in domains", () => {
+  // The catalogue's `domains` is keyed by this enum and rejects unknown keys,
+  // so every page fails if a backend domain (DomainKey) is missing here.
+  it("match the backend's DomainKey, including life_events", () => {
+    expect(domainSchema.options).toEqual([
+      "education",
+      "family",
+      "work",
+      "finances",
+      "health",
+      "housing",
+      "life_events",
+    ]);
+  });
+});
 
 describe("missing reasons", () => {
   it("include no_relative, with a label", () => {
