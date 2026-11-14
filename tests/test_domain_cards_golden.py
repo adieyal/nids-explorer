@@ -24,6 +24,11 @@ from capture_domain_cards_golden import saved_cohort
 FIXTURE = Path(__file__).with_name('fixtures') / 'domain_cards_golden.json'
 JSON = {'Accept': 'application/json'}
 FIELDS = ('context_hhid', 'context_source')
+# Family cards the legacy output never had: relation concepts (P6-7), counted by state key. No golden exists for them.
+RELATION_KEYS = ('mother_coresidence', 'father_coresidence', 'partner_coresidence')
+# Metadata the legacy output never had either: the three family cards above, and the life-events domain (P6-7).
+ADDED_INDICATORS = ('family:2', 'family:3', 'family:4', *(f'life_events:{number}' for number in range(9)))
+ADDED_DOMAIN = 'life_events'
 
 
 def legacy_number(text: str) -> float:
@@ -87,8 +92,8 @@ class GoldenDomainCardTests(unittest.TestCase):
         cohort = self.golden['cohort']
         mismatches = []
         for case in self.golden['cases']:
-            cards = [
-                self.domains.card(
+            cards = {
+                key: self.domains.card(
                     key,
                     case['wave'],
                     pid=case['pid'],
@@ -97,8 +102,12 @@ class GoldenDomainCardTests(unittest.TestCase):
                     cohort_name=cohort['name'] if case['cohort'] else None,
                 )
                 for key in self.domains.get_domain(case['domain']).concepts
-            ]
-            for expected, card in zip(case['indicator_cards'], cards, strict=True):
+            }
+            relations = [card for key, card in cards.items() if key in RELATION_KEYS]
+            for card in relations:  # counted by state key: bars are labelled states, none is an unmapped value
+                self.assertTrue(all(isinstance(bar.label, str) for bar in card.categories), card.concept)
+            legacy = [card for key, card in cards.items() if key not in RELATION_KEYS]
+            for expected, card in zip(case['indicator_cards'], legacy, strict=True):
                 label = f'{case["pid"]} wave {case["wave"]} {expected["indicator_id"]} {card.concept}'
                 numeric = asdict(card.numeric) if card.numeric else None
                 source = card.source
@@ -129,9 +138,19 @@ class GoldenDomainCardTests(unittest.TestCase):
     def test_indicator_and_domain_metadata_match(self) -> None:
         manifest = self.client.get('/metadata').get_json()
         metadata = self.client.get(manifest['url']).get_json()
-        self.assertEqual(metadata['domains'], self.golden['metadata']['domains'])
+        expected_domains = self.golden['metadata']['domains']
+        self.assertEqual(set(metadata['domains']) - set(expected_domains), {ADDED_DOMAIN})
+        for key, expected in expected_domains.items():
+            actual = metadata['domains'][key]
+            if key == 'family':  # the added cards follow the legacy ones
+                self.assertEqual(actual['indicators'][: len(expected['indicators'])], expected['indicators'])
+                self.assertEqual(
+                    actual['indicators'][len(expected['indicators']) :], ['family:2', 'family:3', 'family:4']
+                )
+                actual = {**actual, 'indicators': expected['indicators']}
+            self.assertEqual(actual, expected, key)
         indicators = self.golden['metadata']['indicators']
-        self.assertEqual(sorted(metadata['indicators']), sorted(indicators))
+        self.assertEqual(sorted(metadata['indicators']), sorted([*indicators, *ADDED_INDICATORS]))
         for key, expected in indicators.items():
             with self.subTest(key):
                 actual = metadata['indicators'][key]

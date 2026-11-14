@@ -82,8 +82,9 @@ def concept_card(
     raw = record.value if record is not None else None
     usable = record is not None and record.missing_reason is None
     labelled = {state.key: state.label for state in concept.states}
-    # A derived category has no codes: its record and bars are states.
-    state = record.state if record is not None and usable and concept.definition is not None else None
+    # A derived or relation category has no codes: its record and bars are states.
+    stateful = concept.definition is not None or concept.relation is not None
+    state = record.state if record is not None and usable and stateful else None
     shown: str | float
     if record is None:
         shown = 'No household selected' if unselected else 'No source record'
