@@ -22,35 +22,8 @@ from explorer.modules.households.domain.network import (
     build_network,
     components,
 )
+from explorer.persistence.duckdb.households.graph import LINKS_SQL
 from explorer.persistence.duckdb.households.links import DuckDbHouseholdLinks
-
-# The §3.1 definition in SQL for every pair of waves. P6-6 moves it to `persistence/duckdb/households/graph.py`
-# as LINKS_SQL; this test then imports it from there.
-LINKS_SQL = """
-WITH residents AS (
-    SELECT DISTINCT wave, hhid, pid FROM household_membership WHERE r_pres = 1 AND hhid > 0 AND pid > 0
-), overlap AS (
-    SELECT a.wave AS first_wave, a.hhid AS first_hhid, b.wave AS second_wave, b.hhid AS second_hhid,
-           count(*) AS shared
-    FROM residents a JOIN residents b ON a.pid = b.pid AND a.wave < b.wave
-    GROUP BY ALL
-), successor AS (
-    SELECT first_wave, first_hhid, second_wave, arg_max(second_hhid, (shared, -second_hhid)) AS second_hhid
-    FROM overlap GROUP BY ALL
-), predecessor AS (
-    SELECT second_wave, second_hhid, first_wave, arg_max(first_hhid, (shared, -first_hhid)) AS first_hhid
-    FROM overlap GROUP BY ALL
-)
-SELECT o.first_wave, o.first_hhid, o.second_wave, o.second_hhid, o.shared,
-       s.second_hhid IS NOT NULL AND p.first_hhid IS NOT NULL AS continues
-FROM overlap o
-LEFT JOIN successor s
-    ON s.first_wave = o.first_wave AND s.first_hhid = o.first_hhid AND s.second_wave = o.second_wave
-   AND s.second_hhid = o.second_hhid
-LEFT JOIN predecessor p
-    ON p.second_wave = o.second_wave AND p.second_hhid = o.second_hhid AND p.first_wave = o.first_wave
-   AND p.first_hhid = o.first_hhid
-"""
 
 
 def pair(link: Link) -> tuple[int, int, int, int]:
@@ -269,8 +242,8 @@ class DuckDbNetworkTests(unittest.TestCase):
     def test_continues_in_sql_equals_continuing_over_every_pair_of_waves(self) -> None:
         rows = self.connection.execute(LINKS_SQL).fetchall()
         self.assertEqual(66_055, len(rows))
-        links = [Link(int(a), int(b), int(c), int(d), int(shared)) for a, b, c, d, shared, _ in rows]
-        in_sql = {(int(a), int(b), int(c), int(d)) for a, b, c, d, _, continues in rows if continues}
+        links = [Link(int(a), int(b), int(c), int(d), int(shared)) for a, b, c, d, shared, *_ in rows]
+        in_sql = {(int(a), int(b), int(c), int(d)) for a, b, c, d, *_, continues in rows if continues}
         self.assertEqual(in_sql, continuing(links))
         self.assertEqual(47_430, len(in_sql))
 
