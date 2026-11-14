@@ -324,9 +324,10 @@ class ConceptEndpointTests(unittest.TestCase):
     def test_detail_has_the_catalogue_shape_plus_provenance_for_any_key(self) -> None:
         curated = self.client.get('/concepts/marital_status').get_json()
         (entry,) = (concept for concept in self.metadata['concepts'] if concept['key'] == 'marital_status')
-        self.assertEqual(curated, {**entry, 'provenance': 'curated'})
+        # docs/design/phase5.md §8.2 adds the definition text, the status and the issues to the detail
+        self.assertEqual(curated, {**entry, 'provenance': 'curated', 'definition': None, 'status': 'ok', 'issues': []})
         automatic = self.client.get('/concepts/adult.a_marstt').get_json()
-        self.assertEqual(set(automatic), {*entry, 'provenance'})
+        self.assertEqual(set(automatic), {*entry, 'provenance', 'definition', 'status', 'issues'})
         self.assertEqual(
             (automatic['provenance'], automatic['kind'], automatic['waves']), ('automatic', 'category', [1, 2, 3])
         )
