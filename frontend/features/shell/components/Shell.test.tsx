@@ -29,7 +29,7 @@ describe("the shell's links", () => {
     url.search = new URLSearchParams("cohort=c1&vs=c2&wave=2&f=age:20..30&page=3");
   });
 
-  it.each(["/", "/cohort", "/attrition", "/variables", "/concepts", "/concepts/age", "/people/301047", "/households/2/103006", "/cohorts"])(
+  it.each(["/", "/cohort", "/attrition", "/quality", "/variables", "/concepts", "/concepts/age", "/people/301047", "/households/2/103006", "/cohorts"])(
     "keep the cohort and the comparison on %s",
     (pathname) => {
       url.pathname = pathname;

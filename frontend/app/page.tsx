@@ -3,7 +3,8 @@ import { Overview } from "@/components/overview";
 import { loadCharts } from "@/features/charts";
 import { CohortProblem, loadScope } from "@/features/cohorts";
 import { listConcepts } from "@/features/concepts";
-import { filterConcepts } from "@/features/filters";
+import { filterConcepts, selectionQuery } from "@/features/filters";
+import { loadFlagDefinitions, loadQuality } from "@/features/quality";
 import { VIEW, applyView, listViews, viewParams } from "@/features/views";
 import { href } from "@/lib/api";
 import { BackendError } from "@/lib/backend";
@@ -50,9 +51,22 @@ export default async function OverviewPage({ searchParams }: Props) {
     ),
     listConcepts(),
   ]);
+  // The data-quality counts of the same selection, streamed in after the
+  // view; they need its wave. A failure is shown in place of the summary.
+  const checks = result.view
+    ? Promise.all([
+        loadQuality(selectionQuery(result.view.data.filters.wave, search)),
+        loadFlagDefinitions(),
+      ]).then(
+        ([quality, definitions]) => ({ quality, definitions }),
+        viewError,
+      )
+    : null;
+  checks?.catch(() => undefined);
   return (
     <Overview
       {...result}
+      checks={checks}
       concepts={filterConcepts(concepts)}
       search={search}
       charts={charts}

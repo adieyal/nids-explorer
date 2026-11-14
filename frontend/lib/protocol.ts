@@ -45,6 +45,18 @@ export const metadataSchema = z
     trajectory_states: textMap,
     outcome_labels: z.record(z.string(), textMap),
     coverage: z.array(z.tuple([waveSchema, z.number(), z.number()])),
+    // The data-quality flag definitions (docs/design/phase7.md §4.4).
+    quality_flags: z.array(
+      z.object({
+        key: z.string(),
+        title: z.string(),
+        description: z.string(),
+        // The rule's text, shown verbatim.
+        rule: z.string(),
+        // The concept the flag reads.
+        concept: z.string(),
+      }),
+    ),
   })
   .transform((catalog) => ({
     ...catalog,

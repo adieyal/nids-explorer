@@ -2,6 +2,11 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { ChartGrid, type ChartResult } from "@/features/charts";
 import { FilterChips, selectionQuery, type FilterConcept } from "@/features/filters";
+import {
+  QualitySummary,
+  type FlagDefinition,
+  type Quality,
+} from "@/features/quality";
 import { RailSummary, ShellSidebar } from "@/features/shell";
 import { ViewMenu, type SavedView } from "@/features/views";
 import { href, type Issue, type View } from "@/lib/api";
@@ -18,6 +23,26 @@ import {
 import { formatNumber } from "@/ui/format";
 import styles from "./overview.module.css";
 import { Pagination, QueryForm } from "./ui";
+
+// The data-quality counts of the selection, or why they could not be loaded.
+export type Checks =
+  | { quality: Quality; definitions: FlagDefinition[] }
+  | { message: string; issues: string[] };
+
+// The one-line data-quality summary; it streams in on its own, so the rest of
+// the overview does not wait for it.
+async function DataChecks({
+  loading,
+  selection,
+}: {
+  loading: Promise<Checks>;
+  selection: URLSearchParams;
+}) {
+  const checks = await loading;
+  if ("message" in checks)
+    return <ErrorState title="Could not load the data checks" {...checks} />;
+  return <QualitySummary {...checks} selection={selection} />;
+}
 // The overview, rendered on the server. `search` is the page URL's query,
 // `concepts` the curated concepts (for the filter chips) and `charts` the
 // server's charts, which stream in after the view, and `views` the saved
@@ -31,6 +56,7 @@ export function Overview({
   search,
   charts,
   views,
+  checks,
 }: {
   view: View<"overview"> | null;
   problem: { message: string; issues: string[]; filterIssues: Issue[] } | null;
@@ -38,6 +64,8 @@ export function Overview({
   search: URLSearchParams;
   charts: Promise<Record<string, ChartResult>>;
   views: SavedView[];
+  // Started once the view's wave is known; null without a view.
+  checks: Promise<Checks> | null;
 }) {
   const wave = view?.data.filters.wave ?? Number(search.get("wave") ?? 4);
   return (
@@ -68,6 +96,7 @@ export function Overview({
           search={search}
           charts={charts}
           views={views}
+          checks={checks}
         />
       ) : (
         <ErrorState
@@ -110,12 +139,14 @@ function OverviewBody({
   search,
   charts,
   views,
+  checks,
 }: {
   view: View<"overview">;
   concepts: FilterConcept[];
   search: URLSearchParams;
   charts: Promise<Record<string, ChartResult>>;
   views: SavedView[];
+  checks: Promise<Checks> | null;
 }) {
   const { data } = view,
     { filters, summary } = data,
@@ -180,6 +211,11 @@ function OverviewBody({
           </>
         }
       />
+      {checks ? (
+        <Suspense fallback={<Skeleton shape="text" />}>
+          <DataChecks loading={checks} selection={params} />
+        </Suspense>
+      ) : null}
       <ViewMenu views={views} wave={filters.wave} />
       <Suspense fallback={<Skeleton shape="chart" />}>
         <ChartGrid

@@ -40,6 +40,7 @@ const navigation = [
     links: [
       { path: "/variables", label: "Variables", cohortParams: true },
       { path: "/concepts", label: "Concepts", cohortParams: false },
+      { path: "/quality", label: "Data checks", cohortParams: true },
     ],
   },
   {
