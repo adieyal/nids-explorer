@@ -7,7 +7,7 @@ import unittest
 from unittest import mock
 
 from explorer.app import create_app
-from explorer.composition import CONCEPTS_FILE, build_concepts, connect
+from explorer.composition import CONCEPTS_FILE, build_concepts, build_kinship, connect
 from explorer.data import Dataset, Filters, Module
 from tests.legacy_selection import selected
 
@@ -72,10 +72,10 @@ class ApiTests(unittest.TestCase):
         self.assertEqual([h['households'][0]['hhid'] for h in data['history']], [101012, 210000, 310179, 407986])
         self.assertEqual(len(data['snapshots']), 8)
         self.assertEqual({(s['wave'], s['residents']) for s in data['snapshots']}, {(w, r) for w in range(1, 5) for r in ('0', '1')})
-        with Dataset() as dataset:
-            from explorer.family import household_family
+        with connect() as survey:
+            kinship = build_kinship(survey)
             for snapshot in data['snapshots']:
-                expected = household_family(dataset, snapshot['wave'], snapshot['hhid'], snapshot['residents'] == '1')
+                expected = kinship.household_family(snapshot['wave'], snapshot['hhid'], snapshot['residents'] == '1')
                 tables=data['family_tables']
                 def reading_value(index: int):
                     reading=tables['readings'][index]

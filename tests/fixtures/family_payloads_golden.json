@@ -1,0 +1,260 @@
+[
+ {
+  "url": "/households/1/101028/filmstrip?residents=1",
+  "kind": "raw",
+  "length": 76207,
+  "sha256": "1291be0deb5f0e77d9c40207afeda5eb59350b7a17fc3ef9269ac81f2ce92f5e"
+ },
+ {
+  "url": "/households/1/101028?residents=1",
+  "kind": "household",
+  "length": 24584,
+  "sha256": "a1cbf804080eedf6e7ec550a2d982f2c87662b9448ecb9841ac48fde18705972"
+ },
+ {
+  "url": "/households/1/101028/filmstrip?residents=0",
+  "kind": "raw",
+  "length": 94980,
+  "sha256": "622c76bdbf0449af52f698be9a1fe13ba81713e70b439850e1d0ad4daa926f9d"
+ },
+ {
+  "url": "/households/1/101028?residents=0",
+  "kind": "household",
+  "length": 24584,
+  "sha256": "a1cbf804080eedf6e7ec550a2d982f2c87662b9448ecb9841ac48fde18705972"
+ },
+ {
+  "url": "/households/1/101655/filmstrip?residents=1",
+  "kind": "raw",
+  "length": 44277,
+  "sha256": "a268705f3ce78e09df2c9f38cf508136b92adf8ab0abebf496131fa0d4e03a25"
+ },
+ {
+  "url": "/households/1/101655?residents=1",
+  "kind": "household",
+  "length": 14652,
+  "sha256": "2e1a0ebc7dc41221c5db34c6fb226740e7cc5ecac4bcbc35fd720f7b17108cd4"
+ },
+ {
+  "url": "/households/1/101655/filmstrip?residents=0",
+  "kind": "raw",
+  "length": 47248,
+  "sha256": "a02ed3e1dbfc297ad61098545a7311dce62e2a35514ccee893a78afe33ba59c1"
+ },
+ {
+  "url": "/households/1/101655?residents=0",
+  "kind": "household",
+  "length": 16373,
+  "sha256": "1c046062b5c905c5a72a9a9b0805f827fe8d4f3e6f2c495b274b63a47e5e10bb"
+ },
+ {
+  "url": "/households/1/106118/filmstrip?residents=1",
+  "kind": "raw",
+  "length": 40408,
+  "sha256": "96532cdb16bb2749d8c76ad8e667f32ecbfe62bfa74e45ca7e4ce1997111d590"
+ },
+ {
+  "url": "/households/1/106118?residents=1",
+  "kind": "household",
+  "length": 9868,
+  "sha256": "05aa6a424d80fab8e59aeb8b5038efc0265135d81bfcf9d37681b00aec7be8d0"
+ },
+ {
+  "url": "/households/1/106118/filmstrip?residents=0",
+  "kind": "raw",
+  "length": 44465,
+  "sha256": "08c18b034538b58f98d939bddbaca95199686dd5fed17dfb4a2179c9fbc7e862"
+ },
+ {
+  "url": "/households/1/106118?residents=0",
+  "kind": "household",
+  "length": 9868,
+  "sha256": "05aa6a424d80fab8e59aeb8b5038efc0265135d81bfcf9d37681b00aec7be8d0"
+ },
+ {
+  "url": "/households/1/101065/filmstrip?residents=1",
+  "kind": "raw",
+  "length": 4930,
+  "sha256": "445024225fe427d545eddf48ca985c5fb3713e94abc61a90ed7c2f7a97cad5cf"
+ },
+ {
+  "url": "/households/1/101065?residents=1",
+  "kind": "household",
+  "length": 1358,
+  "sha256": "2bfc6740a574a0ad18cbf730a0c4d14e3c254ebce19125603f6bcdbb5bdabed8"
+ },
+ {
+  "url": "/households/1/101065/filmstrip?residents=0",
+  "kind": "raw",
+  "length": 6141,
+  "sha256": "c517c5721e4567fe296f602156ec8aeabe5b8c4cbc2daade1ec0f6cbe805df03"
+ },
+ {
+  "url": "/households/1/101065?residents=0",
+  "kind": "household",
+  "length": 2392,
+  "sha256": "c4b0e1576c1b74752dfb22d174c003b225e28cecc6919fbecffc17117d218830"
+ },
+ {
+  "url": "/households/2/212171/filmstrip?residents=1",
+  "kind": "raw",
+  "length": 17062,
+  "sha256": "c6c6ee681c1ab6ab24f87286a506dc6b267a94f58f995f2953c2bb74228f071e"
+ },
+ {
+  "url": "/households/2/212171?residents=1",
+  "kind": "household",
+  "length": 3911,
+  "sha256": "f6989901fc0100a0da539e6a9920e86df79f9068feb566a347ae6ff290740f75"
+ },
+ {
+  "url": "/households/2/212171/filmstrip?residents=0",
+  "kind": "raw",
+  "length": 17062,
+  "sha256": "c6c6ee681c1ab6ab24f87286a506dc6b267a94f58f995f2953c2bb74228f071e"
+ },
+ {
+  "url": "/households/2/212171?residents=0",
+  "kind": "household",
+  "length": 3911,
+  "sha256": "f6989901fc0100a0da539e6a9920e86df79f9068feb566a347ae6ff290740f75"
+ },
+ {
+  "url": "/households/1/101857/filmstrip?residents=1",
+  "kind": "raw",
+  "length": 22927,
+  "sha256": "b06d65bb0a7e76c0c059df8368d656fcd9cbefcc00ebac833450184aaf0bdb39"
+ },
+ {
+  "url": "/households/1/101857?residents=1",
+  "kind": "household",
+  "length": 9910,
+  "sha256": "6dcca840227c5868a9c8802953aedd8deb31be2d54f4ca01e7c6396aaab9504f"
+ },
+ {
+  "url": "/households/1/101857/filmstrip?residents=0",
+  "kind": "raw",
+  "length": 25069,
+  "sha256": "d15cd2058f0fe6d930cfd28a7c39b10a95c3202d83d5d38328603ba538da3964"
+ },
+ {
+  "url": "/households/1/101857?residents=0",
+  "kind": "household",
+  "length": 9910,
+  "sha256": "6dcca840227c5868a9c8802953aedd8deb31be2d54f4ca01e7c6396aaab9504f"
+ },
+ {
+  "url": "/households/3/302787/filmstrip?residents=1",
+  "kind": "raw",
+  "length": 14447,
+  "sha256": "92002850ac2facd4e272b5d479f50e5c8017a209588703336343f0bea4ce5ff7"
+ },
+ {
+  "url": "/households/3/302787?residents=1",
+  "kind": "household",
+  "length": 3748,
+  "sha256": "daed33d67909006569eb0b5beca90e5eef743560bfcf2c193c0349de8173ed1f"
+ },
+ {
+  "url": "/households/3/302787/filmstrip?residents=0",
+  "kind": "raw",
+  "length": 86221,
+  "sha256": "325f36520702ed436a6c13aaf8783c5956cc9e7aad55c063d02bd53dc046217d"
+ },
+ {
+  "url": "/households/3/302787?residents=0",
+  "kind": "household",
+  "length": 73311,
+  "sha256": "b808a0fa1c92e1d646a40c654615647b8f90814a0d6519db5eb3054a975f6d42"
+ },
+ {
+  "url": "/households/4/401818/filmstrip?residents=1",
+  "kind": "raw",
+  "length": 45684,
+  "sha256": "4dcdb96ed2c4732e10ce43b99532fde68734fa9e53c52b1294c570f9a5918618"
+ },
+ {
+  "url": "/households/4/401818?residents=1",
+  "kind": "household",
+  "length": 12508,
+  "sha256": "43ae90cbad8a8a901baf8f9488fad5e08622dab8cdec59aad4c3134234366c7d"
+ },
+ {
+  "url": "/households/4/401818/filmstrip?residents=0",
+  "kind": "raw",
+  "length": 45684,
+  "sha256": "4dcdb96ed2c4732e10ce43b99532fde68734fa9e53c52b1294c570f9a5918618"
+ },
+ {
+  "url": "/households/4/401818?residents=0",
+  "kind": "household",
+  "length": 12508,
+  "sha256": "43ae90cbad8a8a901baf8f9488fad5e08622dab8cdec59aad4c3134234366c7d"
+ },
+ {
+  "url": "/households/4/407986/filmstrip?residents=1",
+  "kind": "raw",
+  "length": 9066,
+  "sha256": "d66af2009cf3261547191f4ae7957588bdba69215ecf3e225c5546f9535c6bed"
+ },
+ {
+  "url": "/households/4/407986?residents=1",
+  "kind": "household",
+  "length": 5625,
+  "sha256": "8a429e98fd48824318aaa687dd3e54d4663ee80fcf8f62736bd28333d56a6321"
+ },
+ {
+  "url": "/households/4/407986/filmstrip?residents=0",
+  "kind": "raw",
+  "length": 9066,
+  "sha256": "d66af2009cf3261547191f4ae7957588bdba69215ecf3e225c5546f9535c6bed"
+ },
+ {
+  "url": "/households/4/407986?residents=0",
+  "kind": "household",
+  "length": 5625,
+  "sha256": "8a429e98fd48824318aaa687dd3e54d4663ee80fcf8f62736bd28333d56a6321"
+ },
+ {
+  "url": "/households/4/414063/filmstrip?residents=1",
+  "kind": "raw",
+  "length": 316,
+  "sha256": "468ef16ee21312102ec3a5f032e338e410bccb8d1ce8d0aa99099d5b48a502c9"
+ },
+ {
+  "url": "/households/4/414063?residents=1",
+  "kind": "household",
+  "length": 182,
+  "sha256": "6429ed6e9d190334b6ba3394fb438e1c96e0aa0d7ad2814c1ce5949429e62d90"
+ },
+ {
+  "url": "/households/4/414063/filmstrip?residents=0",
+  "kind": "raw",
+  "length": 1528,
+  "sha256": "95ff3b19d0e83b448b87c8d3c1eea1051a134959b5f6d76ee0f463e0f710203c"
+ },
+ {
+  "url": "/households/4/414063?residents=0",
+  "kind": "household",
+  "length": 1394,
+  "sha256": "2e40b32f1338424c367c0298f75e99d41c73bb043bd5767c27f1c749a1b10adf"
+ },
+ {
+  "url": "/people/316891/households?wave=1",
+  "kind": "person_households",
+  "length": 138560,
+  "sha256": "1318e829ac2a3ae3f5243f4e905d0a0efde6d23e60ea035692d381ed2bb4275c"
+ },
+ {
+  "url": "/people/314585/households?wave=2",
+  "kind": "person_households",
+  "length": 9640,
+  "sha256": "49beb3071a09c37009c23dafcb982b8a0e46fcba475c6dd8f1e110cb7b8e66db"
+ },
+ {
+  "url": "/people/321815/households?wave=1",
+  "kind": "person_households",
+  "length": 46855,
+  "sha256": "25cb5d3b4e20fcd7e6f581cdd490117dc26883247f190f0269949aff7b1193d7"
+ }
+]

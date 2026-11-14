@@ -157,7 +157,7 @@ Dotted links show explicit `r_relhead` claims where needed to connect otherwise 
 
 Only the selected roster view's members initiate links. A referenced parent/partner outside that view still appears as a dashed boundary card, labelled either roster-listed outside the filter or outside the household roster. These cards do not imply residency. External family members are not recursively expanded. Saved-cohort scope does not remove other household members. Unknown, absent and deceased codes never create anonymous or fictitious relatives. Original codes and source fields are available in **Relationship evidence and unlinked records**.
 
-Examples: wave4 household401818 has a married couple, five identified children and a grandchild; household407986 has head-reported grandchild links without known parent IDs; household412804 shows a non-resident linked father. Construction is in `explorer/family.py`, rendered locally through the system Graphviz `dot` executable (required on PATH). Survey data stays read-only.
+Examples: wave4 household401818 has a married couple, five identified children and a grandchild; household407986 has head-reported grandchild links without known parent IDs; household412804 shows a non-resident linked father. Construction is in the `explorer/modules/kinship` module, rendered locally through the system Graphviz `dot` executable (required on PATH). Survey data stays read-only.
 
 
 ## A person's households across waves

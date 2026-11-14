@@ -36,9 +36,11 @@ source_modules = [
     "explorer.modules.domains",
     "explorer.modules.trajectories",
     "explorer.modules.households",
+    "explorer.modules.kinship",
     "explorer.modules.views",
     "explorer.modules.quality",
 ]
+# Only adapters run programs: persistence.graphviz runs `dot` for kinship.
 forbidden_modules = [
     "explorer.persistence",
     "explorer.api",
@@ -46,6 +48,7 @@ forbidden_modules = [
     "flask",
     "duckdb",
     "sqlite3",
+    "subprocess",
 ]
 
 [[tool.importlinter.contracts]]
@@ -144,6 +147,16 @@ protected_modules = [
 allowed_importers = ["explorer.modules.households"]
 
 [[tool.importlinter.contracts]]
+name = "kinship internals are imported only through the module root"
+type = "protected"
+protected_modules = [
+    "explorer.modules.kinship.application",
+    "explorer.modules.kinship.domain",
+    "explorer.modules.kinship.facade",
+]
+allowed_importers = ["explorer.modules.kinship"]
+
+[[tool.importlinter.contracts]]
 name = "views internals are imported only through the module root"
 type = "protected"
 protected_modules = [
@@ -178,9 +191,7 @@ forbidden_modules = [
     "explorer.composition",
     "explorer.app",
     "explorer.data",
-    "explorer.family",
     "explorer.protocol",
-    "explorer.layout",
     "duckdb",
     "sqlite3",
 ]
@@ -198,9 +209,7 @@ source_modules = ["explorer.modules"]
 forbidden_modules = [
     "explorer.app",
     "explorer.data",
-    "explorer.family",
     "explorer.protocol",
-    "explorer.layout",
 ]
 
 # Ruff. New-architecture code gets the strict rule set and `ruff format`.
@@ -215,9 +224,9 @@ line-length = 120
 quote-style = "single"
 # Legacy files are not reformatted (see the comment above).
 exclude = [
-    "explorer/{__main__,app,data,family,protocol,layout}.py",
+    "explorer/{__main__,app,data,protocol}.py",
     "scripts/{audit_payloads,benchmark_explorer,build_dataset,download_batch,export_refine,make_proposal,validate_dataset,verify_downloads}.py",
-    "tests/test_{api,explorer,family,household_history,layout,performance,protocol}.py",
+    "tests/test_{api,explorer,household_history,performance,protocol}.py",
 ]
 
 [tool.ruff.lint]
@@ -231,9 +240,9 @@ force-sort-within-sections = true
 # Legacy exemptions: everything except F and E9 is ignored for the same files
 # that are excluded from `ruff format` above. Keep the three lists identical.
 [tool.ruff.lint.per-file-ignores]
-"explorer/{__main__,app,data,family,protocol,layout}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
+"explorer/{__main__,app,data,protocol}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
 "scripts/{audit_payloads,benchmark_explorer,build_dataset,download_batch,export_refine,make_proposal,validate_dataset,verify_downloads}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
-"tests/test_{api,explorer,family,household_history,layout,performance,protocol}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
+"tests/test_{api,explorer,household_history,performance,protocol}.py" = ["E1", "E2", "E3", "E4", "E5", "E7", "W", "I", "UP", "B", "ANN", "PGH", "RUF"]
 
 [tool.mypy]
 python_version = "3.12"
@@ -262,8 +271,8 @@ extra_checks = true
 # Legacy exemptions: these modules fail mypy in default mode. They migrate into
 # explorer/modules over time; delete each entry when its module moves or is fixed.
 # Error counts: app 31 (recounted in phase 4 P4-4: Flask response and url_for
-# typing, and Optional values narrowed by abort), data 14 and family 3 (when
-# added). All other legacy modules pass in default mode.
+# typing, and Optional values narrowed by abort) and data 14 (when added). All
+# other legacy modules pass in default mode.
 [[tool.mypy.overrides]]
-module = ["explorer.app", "explorer.data", "explorer.family"]
+module = ["explorer.app", "explorer.data"]
 ignore_errors = true

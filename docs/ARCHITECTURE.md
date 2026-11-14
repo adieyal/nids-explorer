@@ -35,6 +35,7 @@ explorer/
     duckdb/          read-only survey adapters (one subpackage per module)
     sqlite/          user store adapters (saved cohorts, later user concepts, domains, views)
     files/           curated definition loaders (concepts.toml)
+    graphviz/        runs Graphviz's `dot` for family diagrams
   api/               Flask JSON routes as Blueprint factories, one file per capability: parse, call facade, serialize,
                      map errors to status
   composition.py     builds adapters and facades from configuration (DB paths)
@@ -70,16 +71,17 @@ A module is created with its first real operation, never as empty scaffolding. N
 | `cohorts` | Dynamic and snapshot cohorts, versions, set algebra (ADR 0009) | Cohorts and their versions (sqlite) | Phase 4 |
 | `views` | Saved views: named lists of one page's view parameters (ADR 0011) | Saved views (sqlite `saved_view`) | Phase 4 |
 | `trajectories` | A cohort followed across waves; states and transitions per concept; one person's timeline over many concepts (ADR 0007); attrition classes and the retained-vs-attrited baseline comparison (ADR 0021) | — | Phase 3; attrition phase 7 |
-| `households` | Snapshots, membership, continuity, a person's households across waves, family graphs | — | Phase 3 (continuity); family graphs move in phase 6 (ADR 0007) |
+| `households` | Snapshots, membership, continuity, a person's households across waves | — | Phase 3 (continuity) |
+| `kinship` | A person's mother, father and partner per wave with co-residence; the household family graph, its DOT, SVG annotation and layout (ADR 0019) | — | Phase 6 (moved from legacy `family.py` and `layout.py`) |
 | `quality` | Data-quality flag catalogue and its built-in evaluator, until phase 5's engine replaces the evaluator (ADR 0022) | — | Phase 7 |
 
-`cohorts` and `trajectories` are separate because a definition and its evaluation change independently. If `households` grows a kinship graph shared by rules in phase 6, split `kinship` out then.
+`cohorts` and `trajectories` are separate because a definition and its evaluation change independently. `kinship` is apart from `households` because relatives, evidence and family diagrams are a different vocabulary from a household's identity across waves (ADR 0019).
 
 Ask before creating a module not listed here, or moving ownership between modules; update this table in the same change.
 
 ### Legacy code
 
-`data.py`, `cohorts.py`, `family.py`, `protocol.py` and `app.py` are legacy. Fix existing behaviour where it lives; add no new rules there. New rules go in a module and legacy code calls its facade. Each phase moves the legacy code it touches into its module and deletes the original in the same PR series.
+`data.py`, `cohorts.py`, `protocol.py` and `app.py` are legacy. Fix existing behaviour where it lives; add no new rules there. New rules go in a module and legacy code calls its facade. Each phase moves the legacy code it touches into its module and deletes the original in the same PR series.
 
 ## Delivery: the JSON API
 
@@ -112,7 +114,7 @@ Tools run together through pre-commit (all hooks are local and use the locked to
 |---|---|
 | `ruff check`, `ruff format --check` | New code (`explorer/modules/`, `explorer/persistence/`, `explorer/composition.py`, `scripts/lint_architecture.py`, `tests/test_concepts_*.py`, `tests/test_rules_*.py`, `tests/test_lint_architecture.py`): rules E, F, W, I, UP, B, ANN, PGH, RUF and formatting. Legacy code: F and E9 only, not reformatted |
 | `mypy` | `strict` flags for `explorer.modules.*`, `explorer.persistence.*`, `explorer.composition`; default mode for legacy |
-| `lint-imports` | The import contracts above, plus `facade` above `application` above `domain` inside every module, and no module importing legacy code (`explorer.app`, `data`, `cohorts`, `family`, `protocol`, `layout`) |
+| `lint-imports` | The import contracts above, plus `facade` above `application` above `domain` inside every module, and no module importing legacy code (`explorer.app`, `data`, `cohorts`, `protocol`) |
 | `scripts/lint_architecture.py` | Over `explorer/modules/*`: module root holds only `__init__.py`, `facade.py`, `domain/`, `application/`; dataclasses in `domain/` and `application/dtos.py` are `frozen=True`; `facade.py` has a class with a `from_ports` classmethod; no `typing.Any`, `cast` or `# type: ignore` |
 | `eslint` (frontend) | The import boundaries above, `lib/` importing nothing from `features/`, `app/` or `components/`, and no `"use client"` in `app/**/page.tsx` or `layout.tsx` |
 | `tsc --noEmit` (frontend) | Types |

@@ -20,9 +20,8 @@ from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, Stor
                        VariablesData, FamilyTableBuilder,
                        PredicateData, WireIndicatorCard, FamilySnapshot, RESIDENCY_VIEWS, concept_detail, domain_indicators, field_values, indicator_metadata,
                        story_snapshots, variable_id)
-from .layout import household_layout
-from .api import VERSUS, Versus, cohort_routes, flag_json, quality_routes, ref_json, scope, scope_errors, trajectories_blueprint, view_routes
-from .composition import STORE_PATH, build_cohorts, build_concepts, build_distributions, build_domains, build_households, build_quality, build_rules, build_trajectories, build_views, check_concepts, connect
+from .api import VERSUS, Versus, cohort_routes, flag_json, kinship_routes, quality_routes, ref_json, scope, scope_errors, trajectories_blueprint, view_routes
+from .composition import STORE_PATH, build_cohorts, build_concepts, build_distributions, build_domains, build_households, build_kinship, build_quality, build_rules, build_trajectories, build_views, check_concepts, connect
 from .modules.cohorts import ResolvedCohort
 from .modules.concepts import ConceptNotFound, Entity, Kind, Provenance
 from .modules.distributions import Category, Comparison, Crosstab, CrosstabSide, Distribution
@@ -117,6 +116,8 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
     distributions = build_distributions(survey,concepts)
     domains = build_domains(concepts,distributions,store_path)
     households = build_households(survey)
+    kinship = build_kinship(survey)
+    app.register_blueprint(kinship_routes(kinship))
     app.register_blueprint(view_routes(build_views(concepts,store_path)))
     app.register_blueprint(cohort_routes(cohorts,rules))
     app.register_blueprint(scope_errors())
@@ -621,7 +622,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
             for observation in history:
                 for association in observation.households:
                     for residents in RESIDENCY_VIEWS:
-                        graph,layout=household_layout(data,observation.wave,association.hhid,residents=='1')
+                        graph,layout=kinship.household_layout(observation.wave,association.hhid,residents=='1')
                         snapshots.append(FamilySnapshot(observation.wave,association.hhid,residents,graph,layout))
             snapshot_values,tables,layouts=story_snapshots(snapshots,catalog)
             wire=StoryData(current,pid,history,snapshot_values,tables,layouts,navigation)
@@ -644,7 +645,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
             all_members = data.members(wave,hhid)
             members = [member for member in all_members if member.resident or residency=='0']
             exists,fields = data.fields(wave,hhid,selected,search)
-            family,layout=household_layout(data,wave,hhid,residency=='1')
+            family,layout=kinship.household_layout(wave,hhid,residency=='1')
             transitions=data.transitions(wave,hhid)
             builder=FamilyTableBuilder(catalog)
             family_values=builder.graph(wave,family)
@@ -692,7 +693,7 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         with dataset() as data:
             known_household(data,wave,hhid)
             frames=households.filmstrip(wave,hhid)
-            snapshots=[FamilySnapshot(frame.wave,frame.hhid,residency,*household_layout(data,frame.wave,frame.hhid,residency=='1'))
+            snapshots=[FamilySnapshot(frame.wave,frame.hhid,residency,*kinship.household_layout(frame.wave,frame.hhid,residency=='1'))
                 for frame in frames if frame.hhid is not None]
         values,tables,layouts=story_snapshots(snapshots,catalog)
         shown={value.wave: value for value in values}
