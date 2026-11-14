@@ -39,6 +39,7 @@ from ..domain.derived import (
 from ..domain.model import Concept, Kind, MissingReason, Source, SourceVariable, State
 from ..domain.plan import ConceptValue, ValuePlan, value_plan
 from ..domain.validation import Issue, Severity, validate
+from ..domain.weights import WEIGHT_CONCEPTS, WeightKind, WeightPlan
 from .dtos import (
     ConceptSummary,
     DefinitionCheck,
@@ -49,7 +50,7 @@ from .dtos import (
     UserConceptSummary,
     ValidationReport,
 )
-from .errors import ConceptInUse, ConceptInvalid, ConceptNotFound, InvalidConceptRequest
+from .errors import ConceptInUse, ConceptInvalid, ConceptNotFound, InvalidConceptRequest, WeightUnavailable
 from .ports import ConceptRepository, ConceptValues, RawVariables, UserConceptStore, VariableCatalogue
 
 MISSING_REASONS = frozenset(str(reason) for reason in MissingReason)
@@ -106,6 +107,17 @@ def get_plan(concepts: ConceptRepository, store: UserConceptStore, raw: RawVaria
         for name, at, *_ in definition_readings(definition, wave)  # a relative's reading shares the concept's plan
     }
     return derived_plan(concept, wave, definition, inputs)
+
+
+def get_weight_plan(
+    concepts: ConceptRepository, store: UserConceptStore, raw: RawVariables, kind: WeightKind, wave: int
+) -> WeightPlan:
+    """The column that gives each person or household their weight of `kind` in `wave`. Raises `WeightUnavailable`
+    when the weight concept has no source in `wave`."""
+    plan = get_plan(concepts, store, raw, WEIGHT_CONCEPTS[kind], wave)
+    if not plan.collected:
+        raise WeightUnavailable(kind, wave)
+    return WeightPlan(kind, wave, plan, kind is WeightKind.CROSS_SECTIONAL)
 
 
 def get_values(

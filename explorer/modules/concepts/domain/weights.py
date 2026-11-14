@@ -13,6 +13,10 @@ class WeightKind(StrEnum):
     PANEL = 'panel'
 
 
+WEIGHT_CONCEPTS = {WeightKind.CROSS_SECTIONAL: 'household_weight', WeightKind.PANEL: 'panel_weight'}
+"""The curated concept each kind of weight is read from (docs/design/phase7.md §2.3)."""
+
+
 @dataclass(frozen=True)
 class WeightPlan:
     kind: WeightKind

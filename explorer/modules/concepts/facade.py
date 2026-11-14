@@ -11,6 +11,7 @@ from .application.use_cases import (
     get_plan,
     get_source_variable,
     get_values,
+    get_weight_plan,
     list_concepts,
     search_concepts,
     update_concept,
@@ -19,6 +20,7 @@ from .application.use_cases import (
 )
 from .domain.model import Concept, MissingReason, Source, SourceVariable
 from .domain.plan import ConceptValue, ValuePlan
+from .domain.weights import WeightKind, WeightPlan
 
 
 class ConceptsFacade:
@@ -81,6 +83,12 @@ class ConceptsFacade:
         """How the concept is read in `wave`; a plan that is not `collected` means the wave does not collect it.
         Raises as `get_concept` does."""
         return get_plan(self._concepts, self._user, self._raw, key, wave)
+
+    def weight_plan(self, kind: WeightKind, wave: int) -> WeightPlan:
+        """How the survey weight of `kind` is read in `wave`: the plan of its weight concept. Which wave a view uses is
+        its module's decision (docs/design/phase7.md §2.2). Raises `WeightUnavailable` when the concept has no source
+        in `wave` (the panel weight in wave 1)."""
+        return get_weight_plan(self._concepts, self._user, self._raw, kind, wave)
 
     def values(self, key: str, wave: int, persons: frozenset[int] | None = None) -> tuple[ConceptValue, ...]:
         """The concept relation in `wave`, for everyone or for `persons` (see `ConceptValues.values`)."""

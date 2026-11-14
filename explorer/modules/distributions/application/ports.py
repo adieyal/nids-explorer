@@ -4,7 +4,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Protocol
 
-from explorer.modules.concepts import Concept, ConceptValue, Entity, ValuePlan
+from explorer.modules.concepts import Concept, ConceptValue, Entity, Tally, ValuePlan, WeightKind, WeightPlan
 
 from ..domain.charts import Reading
 from ..domain.coverage import Outcome
@@ -34,6 +34,33 @@ class StatePeople:
 class Counts:
     groups: tuple[GroupCounts, ...]
     current: ConceptValue | None
+
+
+@dataclass(frozen=True)
+class WeightedTally:
+    """The units that carry the weight, by readings, and how many in scope do not."""
+
+    tallies: Mapping[tuple[Reading, ...], Tally]
+    uncovered: int
+
+
+@dataclass(frozen=True)
+class WeightedGroup:
+    """`GroupCounts` of the units that carry the weight: each value's units and weight sum."""
+
+    group: str
+    values: Mapping[float, Tally]
+    unusable: Tally
+    states: Mapping[str, Tally] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
+class WeightedCounts:
+    """`Counts` of the units that carry the weight; `uncovered` units in scope lack it."""
+
+    groups: tuple[WeightedGroup, ...]
+    current: ConceptValue | None
+    uncovered: int
 
 
 class ValueCounts(Protocol):
@@ -66,6 +93,25 @@ class ValueCounts(Protocol):
         """
         ...
 
+    def weighted_tally(
+        self, plans: tuple[ValuePlan, ...], wave: int, persons: frozenset[int] | None, unit: Entity, weight: WeightPlan
+    ) -> WeightedTally:
+        """`tally` with each unit's weight (docs/design/phase7.md §2.4): units and weight sum per combination of
+        readings, over the units that carry it, and the number in scope that do not.
+
+        A weight is read from `weight.value` for the unit's household in `weight.wave` (a person unit, only when
+        resident if `weight.resident_only`; a household unit) or, for a panel weight, for the person. A unit with no
+        row, or a null or non-positive weight, is uncovered.
+        """
+        ...
+
+    def weighted_counts(
+        self, plan: ValuePlan, persons: frozenset[int] | None, current: int | None, weight: WeightPlan
+    ) -> WeightedCounts:
+        """`counts` of the units that carry the weight, read as `weighted_tally` reads it for the people or households
+        of the concept relation; `current` is as in `counts`."""
+        ...
+
 
 class ConceptPlans(Protocol):
     def get_concept(self, key: str) -> Concept:
@@ -77,6 +123,10 @@ class ConceptPlans(Protocol):
         ...
 
     def plan(self, key: str, wave: int) -> ValuePlan: ...
+
+    def weight_plan(self, kind: WeightKind, wave: int) -> WeightPlan:
+        """How the weight of `kind` is read in `wave`; raises `WeightUnavailable` if it has no source there."""
+        ...
 
     def revision(self) -> int:
         """Changes whenever a concept's meaning may change."""

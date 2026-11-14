@@ -1,7 +1,16 @@
 """Distributions: how a concept's values spread over a population, and where one record sits in it."""
 
-from .application.errors import InvalidStateRequest
-from .application.ports import ConceptPlans, Counts, GroupCounts, StatePeople, ValueCounts
+from .application.errors import InvalidStateRequest, WeightsUnavailable
+from .application.ports import (
+    ConceptPlans,
+    Counts,
+    GroupCounts,
+    StatePeople,
+    ValueCounts,
+    WeightedCounts,
+    WeightedGroup,
+    WeightedTally,
+)
 from .domain.charts import (
     Bar,
     Category,
@@ -20,6 +29,7 @@ from .domain.charts import (
 from .domain.coverage import Outcome, WaveCoverage
 from .domain.states import StateCounts, StateRow, WaveStateCount
 from .domain.statistics import CategoryShare, NumericPosition, SamplePosition
+from .domain.weighting import Weighting
 from .facade import DistributionsFacade
 
 __all__ = [
@@ -49,6 +59,11 @@ __all__ = [
     'ValueCounts',
     'WaveCoverage',
     'WaveStateCount',
+    'WeightedCounts',
+    'WeightedGroup',
+    'WeightedTally',
+    'Weighting',
+    'WeightsUnavailable',
     'bucket_label',
     'percentile',
 ]
