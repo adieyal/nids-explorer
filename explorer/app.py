@@ -23,7 +23,7 @@ from .protocol import (MetadataCatalog, PageData, OverviewData, PersonData, Stor
                        story_snapshots, variable_id)
 from .api import VERSUS, Versus, cohort_routes, concept_routes, flag_json, kinship_routes, quality_routes, ref_json, rule_routes, scope, scope_errors, trajectories_blueprint, view_routes
 from .api.scope import error_response
-from .composition import STORE_PATH, build_cohorts, build_concepts, build_distributions, build_domains, build_households, build_kinship, build_quality, build_relations, build_rules, build_trajectories, build_views, check_concepts, connect
+from .composition import STORE_PATH, build_cohorts, build_concepts, build_distributions, build_domains, build_households, build_kinship, build_quality, build_relations, build_rules, build_trajectories, build_views, check_concepts, connect, warm_relations
 from .modules.cohorts import ResolvedCohort
 from .modules.concepts import ConceptNotFound, Entity, Kind, Provenance
 from .modules.distributions import Category, Comparison, Crosstab, CrosstabSide, Distribution, InvalidStateRequest
@@ -771,4 +771,5 @@ def create_app(store_path: Path = STORE_PATH, warm: bool = False) -> Flask:
         concepts.search('',100)  # the automatic concepts of the largest search page
         quality.counts(None)  # the data-quality flag index
         households.warm()  # the household component index
+        warm_relations(relations,concepts,domains.get_domain('life_events').concepts)  # the same for every person
     return app
