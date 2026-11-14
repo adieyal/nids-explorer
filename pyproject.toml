@@ -40,6 +40,7 @@ source_modules = [
     "explorer.modules.kinship",
     "explorer.modules.views",
     "explorer.modules.quality",
+    "explorer.modules.search",
 ]
 # Only adapters run programs: persistence.graphviz runs `dot` for kinship.
 forbidden_modules = [
@@ -230,6 +231,16 @@ protected_modules = [
     "explorer.modules.quality.facade",
 ]
 allowed_importers = ["explorer.modules.quality"]
+
+[[tool.importlinter.contracts]]
+name = "search internals are imported only through the module root"
+type = "protected"
+protected_modules = [
+    "explorer.modules.search.application",
+    "explorer.modules.search.domain",
+    "explorer.modules.search.facade",
+]
+allowed_importers = ["explorer.modules.search"]
 
 [[tool.importlinter.contracts]]
 name = "views domain imports only the standard library and itself"

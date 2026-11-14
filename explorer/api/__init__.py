@@ -6,6 +6,7 @@ from .kinship import kinship_routes
 from .quality import flag_json, quality_routes
 from .rules import rule_routes
 from .scope import COHORT, VERSUS, Scope, ref_json, scope, scope_errors
+from .search import search_routes
 from .trajectories import TRAJECTORY_STATE_LABELS, Versus, trajectories_blueprint
 from .views import view_routes
 
@@ -24,6 +25,7 @@ __all__ = [
     'rule_routes',
     'scope',
     'scope_errors',
+    'search_routes',
     'trajectories_blueprint',
     'view_routes',
 ]
